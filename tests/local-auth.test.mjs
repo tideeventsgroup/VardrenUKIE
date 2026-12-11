@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes, createHmac } from "node:crypto";
+import { createLocalAuth } from "../src/lib/local-auth/core.ts";
+
+const password = "Test-only-" + randomBytes(18).toString("hex");
+async function fixture() {
+  const directory = mkdtempSync(join(tmpdir(), "opero-auth-test-"));
+  const path = join(directory, "auth.sqlite");
+  const instance = await createLocalAuth(path, randomBytes(48).toString("base64url"), "http://localhost:3017");
+  const call = (path, body, cookie = "", origin = "http://localhost:3017") => instance.auth.handler(new Request("http://localhost:3017/api/auth" + path, {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie }, body: JSON.stringify(body),
+  }));
+  const close = () => { instance.database.close(); rmSync(directory, { recursive:true, force:true }); };
+  return { ...instance, path, call, close };
+}
+const cookies = (response) => response.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+const session = (auth, cookie) => auth.api.getSession({ headers:new Headers({ Cookie:cookie }) });
+
+test("local passwords are hashed; cookies and session revocation are enforced", async () => {
+  const f = await fixture();
+  try {
+    const signup = await f.call("/sign-up/email", { name:"Security Fixture",email:"local-auth@example.invalid",password });
+    assert.equal(signup.status,200);
+    const cookie = cookies(signup);
+    assert.match(signup.headers.getSetCookie().join(" "), /HttpOnly/i);
+    assert.match(signup.headers.getSetCookie().join(" "), /SameSite=lax/i);
+    assert.ok(await session(f.auth,cookie));
+    const account = f.database.prepare("SELECT password FROM account WHERE providerId='credential'").get();
+    assert.notEqual(account.password,password);
+    assert.ok(account.password.length > 64);
+    assert.equal(statSync(f.path).mode & 0o777,0o600);
+    const forbidden = await f.call("/sign-out",{},cookie,"https://untrusted.example");
+    assert.equal(forbidden.status,403);
+    assert.ok(await session(f.auth,cookie));
+    const signout = await f.call("/sign-out",{},cookie);
+    assert.equal(signout.status,200);
+    assert.equal(await session(f.auth,cookie),null);
+  } finally { f.close(); }
+});
+
+test("weak passwords and repeated password guesses are rejected", async () => {
+  const f = await fixture();
+  try {
+    const weak = await f.call("/sign-up/email",{name:"Fixture",email:"weak@example.invalid",password:"short"});
+    assert.equal(weak.status,400);
+    await f.call("/sign-up/email",{name:"Fixture",email:"limits@example.invalid",password});
+    let response;
+    for (let attempt=0;attempt<6;attempt++) response=await f.call("/sign-in/email",{email:"limits@example.invalid",password:"incorrect-password-value"});
+    assert.equal(response.status,429);
+  } finally { f.close(); }
+});
+
+function totp(uri) {
+  const url = new URL(uri);
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = [...url.searchParams.get("secret")].map((letter) => alphabet.indexOf(letter).toString(2).padStart(5,"0")).join("");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte)=>parseInt(byte,2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/1000/Number(url.searchParams.get("period") ?? 30))));
+  const digest=createHmac((url.searchParams.get("algorithm") ?? "SHA1").toLowerCase(),key).update(counter).digest();
+  const offset=digest[digest.length-1]&15;
+  const value=digest.readUInt32BE(offset)&0x7fffffff;
+  return String(value%10**Number(url.searchParams.get("digits") ?? 6)).padStart(Number(url.searchParams.get("digits") ?? 6),"0");
+}
+
+test("an enrolled authenticator is required before a session is issued", async () => {
+  const f=await fixture();
+  try {
+    const signup=await f.call("/sign-up/email",{name:"MFA Fixture",email:"mfa@example.invalid",password});
+    const cookie=cookies(signup);
+    const enrollment=await f.call("/two-factor/enable",{password},cookie);
+    assert.equal(enrollment.status,200);
+    const setup=await enrollment.json();
+    const enrolled=await f.call("/two-factor/verify-totp",{code:totp(setup.totpURI)},cookie);
+    assert.equal(enrolled.status,200);
+    const challenge=await f.call("/sign-in/email",{email:"mfa@example.invalid",password});
+    assert.equal(challenge.status,200);
+    assert.equal((await challenge.json()).twoFactorRedirect,true);
+    const challengeCookie=cookies(challenge);
+    assert.equal(await session(f.auth,challengeCookie),null);
+    const verified=await f.call("/two-factor/verify-totp",{code:totp(setup.totpURI)},challengeCookie);
+    assert.equal(verified.status,200);
+    assert.ok(await session(f.auth,cookies(verified)));
+  } finally { f.close(); }
+});

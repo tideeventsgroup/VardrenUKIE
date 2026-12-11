@@ -1,0 +1,37 @@
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/poppins/800.css";
+import "./globals.css";
+import { ThemeProvider } from "@/components/providers/theme-provider";
+import { Toaster } from "@/components/ui/toast";
+
+export const metadata: Metadata = {
+  title: { default: "Opero", template: "%s · Opero" },
+  description: "Opero. Empowering the frontline. One officer. One device. One platform.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#101D32",
+  width: "device-width",
+  initialScale: 1,
+};
+
+const themeScript = `try{var q=new URLSearchParams(location.search).get('theme');if(q==='dark'||q==='light')localStorage.setItem('opero-theme',q);var t=localStorage.getItem('opero-theme');document.documentElement.dataset.theme=(t==='dark'?'dark':'light')}catch(e){}`;
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en-GB" data-theme="light" suppressHydrationWarning className="h-full">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-full">
+        <ThemeProvider>
+          {children}
+          <Toaster />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

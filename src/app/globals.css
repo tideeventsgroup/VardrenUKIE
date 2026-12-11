@@ -1,0 +1,133 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Map semantic tokens into Tailwind utilities (bg-surface, text-primary, etc.) */
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-hover: var(--surface-hover);
+  --color-overlay: var(--overlay);
+
+  --color-fg: var(--text-primary);
+  --color-fg-secondary: var(--text-secondary);
+  --color-fg-muted: var(--text-muted);
+  --color-fg-disabled: var(--text-disabled);
+  --color-fg-inverse: var(--text-inverse);
+  --color-link: var(--text-link);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-focus: var(--border-focus);
+
+  --color-brand: var(--brand);
+  --color-brand-accent: var(--brand-accent);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-primary-subtle-foreground: var(--primary-subtle-foreground);
+
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-neutral-subtle-foreground: var(--neutral-subtle-foreground);
+
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-success-subtle: var(--success-subtle);
+  --color-success-subtle-foreground: var(--success-subtle-foreground);
+
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
+
+  --color-critical: var(--critical);
+  --color-critical-hover: var(--critical-hover);
+  --color-critical-text: var(--critical-text);
+  --color-critical-subtle: var(--critical-subtle);
+  --color-critical-subtle-foreground: var(--critical-subtle-foreground);
+
+  --color-nav: var(--nav);
+  --color-nav-foreground: var(--nav-foreground);
+  --color-nav-muted: var(--nav-muted);
+  --color-nav-hover: var(--nav-hover);
+  --color-nav-active: var(--nav-active);
+  --color-nav-border: var(--nav-border);
+
+  --color-light-blue: var(--opero-light-blue);
+  --color-electric-blue: var(--opero-electric-blue);
+  --color-navy-700: var(--navy-700);
+  --color-navy: var(--opero-midnight-navy);
+  --color-deep-navy: #080F1F;
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-overlay: var(--shadow-overlay);
+
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Poppins", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  /* Compact, legible type scale (px / line-height) */
+  --text-2xs: 0.6875rem;          /* 11 meta labels */
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;             /* 12 */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;           /* 13 dense UI */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.9375rem;         /* 15 body */
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem;                /* 16 mobile body / inputs */
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.125rem;            /* 18 section titles */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.25rem;             /* 20 page titles (mobile) */
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;             /* 24 page titles (desktop) */
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 1.875rem;           /* 30 brand moments only */
+  --text-3xl--line-height: 2.25rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--background);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,116 @@
+# Opero
+
+**Empowering the frontline.** One officer. One device. One platform.
+
+Opero retains the existing Mobile, Command and portal design while using an application-owned authentication server and a private Supabase database/file backend.
+
+## Run
+
+Use Node.js 24.15 or later. In PandaOS, configure these values in Credentials Manager:
+
+- `BETTER_AUTH_URL`: the app’s exact origin, currently `http://localhost:3017`.
+- `BETTER_AUTH_SECRET`: a persistent, randomly generated secret of at least 48 characters.
+- `SUPABASE_URL`: the private backend project URL.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-only; never give it a `NEXT_PUBLIC_` prefix.
+- `NEXT_PUBLIC_OPERO_DATA_SOURCE`: `api` for the connected app, or `mock` for fictional demonstration mode.
+
+```bash
+npm install
+PORT=3017 npm run dev
+```
+
+Open `http://localhost:3017/prototype`. The first local account can set up an organization and its first site. There is no default password or seeded administrator. Local signup requires at least 12 password characters and displays private account recovery codes once.
+
+## Local authentication
+
+Better Auth manages salted password hashes, HTTP-only cookies, persistent server sessions and authenticator verification. Sessions have an absolute eight-hour lifetime. Sign-out, password changes and account recovery revoke sessions. Authentication requests have persistent rate limits and origin checks.
+
+Accounts, password hashes, sessions and hashed recovery codes are stored in `.data/opero-auth.sqlite`, inside a directory restricted to the server’s operating-system user. Keep this directory and the auth secret on persistent storage and include them in protected backups. This setup requires a persistent Node server; an ephemeral serverless filesystem is not suitable for the local auth database.
+
+Account security supports password changes, TOTP enrollment, replacing backup/recovery codes and signing out other devices. Account recovery uses a saved recovery code rather than an email provider. Successful recovery invalidates old recovery codes, revokes sessions and resets authenticator enrollment.
+
+Supabase Auth is not used by the app. The browser does not receive database credentials or Supabase sessions. All workspace and evidence requests go through the local server, which validates the session, organization membership and capabilities. Direct application-table access by Supabase’s browser roles is revoked. Application user IDs reference `app_users`, not `auth.users`.
+
+The default direct-server configuration does not trust client-supplied IP headers. Its auth rate limits therefore share a per-path bucket. A deployment behind a trusted reverse proxy can configure the auth library’s trusted-IP handling for per-client limits.
+
+## Database and evidence
+
+Apply every migration in `supabase/migrations/` in order. The linked project is Opero (`evvohjojhiskocopejhv`, London). Preserve historical migrations; the later migrations replace the earlier Supabase Auth identity boundary.
+
+The backend stores organization data, sites, shifts, incidents, operational collections, form drafts, clinical reports, signatures, evidence and audit history. Locked notebook and clinical content is protected against rewriting. Sensitive medical, safeguarding and statement data is checked by server-owned permissions.
+
+Evidence originals go into the private `opero-evidence` bucket and receive a SHA-256 hash. Playback uses short-lived URLs; integrity verification downloads and rehashes the original. Approved external shares use the deployed `evidence-share` function and are revocable. A file URL already issued by that function can remain usable for up to 60 seconds after revocation.
+
+A bearer share link does not independently verify the recipient’s identity or prevent a viewer from saving content.
+
+## Offline records
+
+Pending operational records are AES-GCM encrypted in IndexedDB with non-extractable, browser-stored keys, scoped to the account and organization. They survive page reloads and retry after reconnection. The Activity screen shows pending writes and real local/server conflicts. Resolving a conflict requires an explicit choice; a stale write cannot silently replace a newer server version.
+
+Deleting browser site data also deletes unsynced records and their encryption keys. Offline queueing currently covers operational records; evidence file uploads require a connection. Opening the app after a browser restart still requires access to the running app server and a valid local session/sign-in.
+
+## Witness approvals
+
+The officer prepares a private link for a saved witness statement. The witness can read the frozen statement, sign it or request corrections. Tokens expire after seven days; only their hashes are stored. Responses are committed atomically with the statement state and audit record, and a token cannot be reused to submit another response.
+
+Links are generated for the current app origin. To share with someone on another device, run the app at an origin reachable by that person and configure `BETTER_AUTH_URL` accordingly. No approval emails are sent, as requested. There is no Supabase Auth callback to configure.
+
+## Media redaction
+
+Install Python 3.12 or later and FFmpeg/ffprobe, then run:
+
+```bash
+npm run setup:redaction
+```
+
+The processing service uses the project’s `.venv-redaction`; optional server settings `OPERO_REDACTION_PYTHON`, `FFMPEG_PATH` and `FFPROBE_PATH` can override executable locations through Credentials Manager.
+
+The existing redaction dialog supports automatic detected-face/plate masking, manual regions, audio removal/silencing and trimming. Originals are never changed; the output is a separately stored and hashed working copy. Video copies process sections of up to three minutes, at up to 4K input, within the 50 MB evidence limit. Concurrency and subprocess time are bounded, and temporary files are removed.
+
+Automatic cascade detection is a best-effort aid and can miss identifiers. Review the entire output and add manual masks as needed. A supervisor must confirm review before approving disclosure of a working copy.
+
+## Checks
+
+```bash
+npm run test:security
+npm run test:redaction
+npx tsc --noEmit
+npx eslint src
+npm run build
+```
+
+`tests/security-access.sql` verifies the database’s local-auth boundary without creating user data.
+
+Other prototype features, including device management, external police/ambulance integrations and some PDF export flows, remain outside these completed integrations. Opero does not call emergency services. The lone-worker timer is a local reminder rather than an automatic control-room escalation service.
+
+## Structure
+
+- `src/lib/local-auth/`: local account and session configuration.
+- `src/server/`: authenticated permissions, workspace operations, evidence, recovery and media processing.
+- `src/app/api/`: same-origin API routes and token-authenticated witness responses.
+- `src/lib/offline-outbox.ts`: encrypted durable pending writes.
+- `src/prototype/`: the existing screens, connected through service contracts.
+- `supabase/`: database migrations and public bearer-link functions.
+- `scripts/redaction/`: deterministic media processing and pinned Python dependencies.
+
+### Organisation administration
+
+Open **Administration** from the desktop portal or mobile Profile. Organisation settings, module availability, terminology, role permissions, forms, incident categories, approval assignments, link expiry, retention review periods, legal holds, branding and session policy are saved with revision checks. Users, site assignments, qualifications, sites, communications channels and session revocation use real organisation records. Invitations generate private seven-day links for local accounts; no invitation email is sent. Members can start direct channels with another active member. Only the participants can access the messages; administrators can see channel membership, and participants cannot be changed after creation.
+
+In-app notification rules apply to new events; failed delivery is logged and does not roll back the underlying record. Deputy roster data can be previewed by an administrator using a configured Deputy installation and encrypted access token. The preview is read-only and does not import shifts. CCTV and body-worn video can also be imported from a direct HTTPS video link when the source allows browser cross-origin downloads; automatic vendor synchronisation and other provider adapters still require implementation. The retention review list calculates due records when refreshed. A daily 02:00 UTC review also records aggregate counts; it does not destroy records. Clinical and person review periods are not included. Devices lists server sessions and supports revocation; it does not perform an MDM wipe.
+
+Regression SQL uses rolled-back fixtures: `tests/administration-access.sql` checks membership controls, `tests/document-history.sql` checks history capture, `tests/document-upload.sql` checks atomic upload and audit, and `tests/retention-review.sql` checks review counts and legal holds. `tests/security-access.sql` checks browser roles cannot directly access server-owned data. Run `npm run test:documents`, `npm run test:workflows` and `npm run test:security` for local checks.
+
+Shift handovers can be accepted by another authorised officer assigned to the site. Acceptance is recorded with the account and server time. This acknowledgement does not close a shift.
+
+### Operational documents
+
+Open Documents on mobile to browse published documents for the current site. Supervisors and control staff can create site-specific drafts from the built-in assignment instructions, operating procedure, risk assessment, emergency plan, briefing and blank templates. Administrators can also publish organisation-wide documents. Drafts are restricted to document managers. Open a document to read or download a PDF or text copy; templates can also be downloaded as PDFs from the template chooser. PDF pages include the organisation name, the logo configured in Admin → Branding, and a confidential footer; prior versions are preserved when a document changes. Saving a published document as a draft removes it from the published library until it is republished. The templates provide headings for local authors to complete; they are not approved operational procedures. Supervisors can upload PDF, UTF-8 text, PNG or JPEG files up to 10 MB; signed-in users with access can download the original. PDF notes create a new draft copy with an appended page, leaving the original unchanged; editing existing PDF page text is not implemented. The PDF font supports Latin text; for unsupported characters the app offers a text download.
+
+### Security operations and communications
+
+The live workspace defaults to security operations. Specialist clinical and event apps are hidden from the launcher unless enabled in Administration; hiding apps does not remove their records or change their permissions. The live overview and CSV reports use records available to the signed-in account.
+
+The daily occurrence book creates server-timestamped, site-scoped entries with the authenticated author and an atomic audit record. Entries cannot be edited or deleted; add a correction as a new entry. Recording requires a connection. Previously created entries without a site remain labelled as legacy, and only their author, supervisors or control can see them. The view and export contain up to the latest 1,000 accessible entries.
+
+Team members can start one-to-one direct messages with active colleagues. Only the two participants can read their conversation; administrators can see channel membership but do not automatically gain access to its messages. New site channels are restricted to their assigned site; older site channels without a site assignment remain organisation-wide. Channel scope and direct participants cannot be changed after creation. Messages refresh while communications is open, without replacing unsent local changes. Per-user unread counts cover the latest 1,000 loaded messages. File attachments support PDF, UTF-8 text, PNG and JPEG up to 10 MB and require a connection.

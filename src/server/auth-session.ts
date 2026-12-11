@@ -1,0 +1,34 @@
+import "server-only";
+import { getLocalAuth } from "@/lib/local-auth/server";
+import { database } from "./database";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string, public details?: unknown) { super(message); }
+}
+
+export async function requireLocalUser(headers: Headers) {
+  const { auth } = await getLocalAuth();
+  const session = await auth.api.getSession({ headers });
+  if (!session) throw new HttpError(401, "Sign in to Opero.");
+  return session;
+}
+
+export async function provisionIdentity(user: { id: string; name: string }) {
+  const db = database();
+  const { error } = await db.from("app_users").upsert({ id: user.id }, { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw new Error("Could not initialize the application identity.");
+  const { data: profile, error: lookupError } = await db.from("profiles").select("id").eq("id", user.id).maybeSingle();
+  if (lookupError) throw new Error("Could not load the application profile.");
+  if (!profile) {
+    const { error: createError } = await db.from("profiles").insert({ id: user.id, full_name: user.name });
+    if (createError) throw new Error("Could not initialize the application profile.");
+  }
+}
+
+export function verifySameOrigin(request: Request) {
+  const expected = new URL(process.env.BETTER_AUTH_URL ?? request.url).origin;
+  const origin = request.headers.get("origin");
+  if (origin !== expected || request.headers.get("sec-fetch-site") === "cross-site") {
+    throw new HttpError(403, "This request must come from the Opero application.");
+  }
+}

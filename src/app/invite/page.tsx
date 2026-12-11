@@ -1,0 +1,19 @@
+"use client";
+import * as React from "react";
+import {authClient} from "@/lib/local-auth/client";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Field} from "@/components/ui/field";
+export default function InvitationPage(){
+ const [invite,setInvite]=React.useState<{organization:string;email:string;role:string}|null>(null);
+ const [error,setError]=React.useState(""),[busy,setBusy]=React.useState(false),[create,setCreate]=React.useState(false),[name,setName]=React.useState(""),[password,setPassword]=React.useState(""),[mfa,setMfa]=React.useState(false),[code,setCode]=React.useState("");
+ const token=React.useRef("");
+ async function request(action:string){const response=await fetch("/api/invitations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,token:token.current})});const body=await response.json();if(!response.ok)throw new Error(body.error);return body.result;}
+ React.useEffect(()=>{token.current=window.location.hash.slice(1);void request("view").then(setInvite).catch((error)=>setError(error.message));},[]);
+ async function accept(){setBusy(true);setError("");try{
+   if(mfa){const result=await authClient.twoFactor.verifyTotp({code});if(result.error)throw new Error(result.error.message??"Invalid verification code.");}
+   else {const result=create?await authClient.signUp.email({email:invite!.email,password,name}):await authClient.signIn.email({email:invite!.email,password});if(result.error)throw new Error(result.error.message??"Sign-in failed.");if(result.data&&"twoFactorRedirect" in result.data&&result.data.twoFactorRedirect){setMfa(true);return;}}
+   const organizationId=await request("accept");sessionStorage.setItem("opero.selected-organization",organizationId);window.location.replace("/prototype");
+ }catch(error){setError(error instanceof Error?error.message:"Please retry.");}finally{setBusy(false);}}
+ return <main className="flex min-h-dvh items-center justify-center bg-background p-6"><section className="grid w-full max-w-md gap-4 rounded-xl border border-border bg-surface p-6"><h1 className="text-xl font-semibold">Join {invite?.organization??"Opero"}</h1>{error&&<p role="alert" className="text-sm text-critical-text">{error}</p>}{invite&&<><p className="text-sm text-fg-secondary">Invitation for {invite.email} · {invite.role}</p>{mfa?<Field label="Authenticator code"><Input inputMode="numeric" maxLength={6} value={code} onChange={(event)=>setCode(event.target.value)}/></Field>:<>{create&&<Field label="Full name"><Input autoComplete="name" value={name} onChange={(event)=>setName(event.target.value)}/></Field>}<Field label="Password" hint={create?"At least 12 characters":"Your existing Opero password"}><Input type="password" autoComplete={create?"new-password":"current-password"} value={password} onChange={(event)=>setPassword(event.target.value)}/></Field><button className="text-sm text-link" onClick={()=>setCreate(!create)}>{create?"Use an existing account":"Create an account"}</button></>}<Button loading={busy} disabled={mfa?code.length!==6:!password||(create&&(password.length<12||!name.trim()))} onClick={accept}>Accept invitation</Button></>}</section></main>;
+}

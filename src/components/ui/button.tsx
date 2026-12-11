@@ -1,0 +1,62 @@
+import * as React from "react";
+import { Slot } from "radix-ui";
+import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const buttonVariants = cva(
+  "inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors duration-[var(--duration-fast)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  {
+    variants: {
+      variant: {
+        primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        secondary: "border border-border-strong bg-surface text-fg hover:bg-surface-hover",
+        subtle: "bg-primary-subtle text-primary-subtle-foreground hover:bg-primary-subtle/70",
+        ghost: "text-fg-secondary hover:bg-surface-hover hover:text-fg",
+        /** Reserved: emergencies and destructive operations only. */
+        critical: "bg-critical text-white hover:bg-critical-hover",
+        "critical-outline": "border border-critical/40 bg-surface text-critical-text hover:bg-critical-subtle",
+        link: "h-auto px-0 text-link underline-offset-4 hover:underline",
+      },
+      size: {
+        sm: "h-8 px-3 text-sm [&_svg]:size-4",
+        md: "h-10 px-4 text-sm [&_svg]:size-4",
+        lg: "h-12 px-5 text-md [&_svg]:size-5", // mobile primary, >=48px target
+        icon: "size-10 [&_svg]:size-5",
+        "icon-sm": "size-8 [&_svg]:size-4",
+        "icon-lg": "size-12 [&_svg]:size-5",
+      },
+      block: { true: "w-full" },
+    },
+    defaultVariants: { variant: "primary", size: "md" },
+  },
+);
+
+export interface ButtonProps
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+    VariantProps<typeof buttonVariants> {
+  asChild?: boolean;
+  loading?: boolean;
+}
+
+export function Button({ className, variant, size, block, asChild, loading, children, disabled, ...props }: ButtonProps) {
+  const Comp = asChild ? Slot.Root : "button";
+  return (
+    <Comp
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size, block }), className)}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      {...props}
+    >
+      {asChild ? children : (
+        <>
+          {loading && <Loader2 className="animate-spin" aria-hidden />}
+          {children}
+        </>
+      )}
+    </Comp>
+  );
+}
+
+export { buttonVariants };

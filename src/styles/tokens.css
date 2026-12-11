@@ -1,0 +1,210 @@
+/*
+ * Opero design tokens
+ * ---------------------------------------------------------------
+ * Layer 1: primitives (raw palette from the Opero brand spec).
+ * Layer 2: semantic tokens (what components use), light + dark.
+ * Components must only reference semantic tokens.
+ */
+
+:root {
+  /* ---- Primitives: brand ---- */
+  --opero-midnight-navy: #101d32;
+  --opero-deep-navy: #080f1f;
+  --opero-signal-blue: #2563eb;
+  --opero-electric-blue: #0052ff;
+  --opero-light-blue: #60a5fa;
+  --opero-cloud-grey: #f1f5f9;
+  --opero-border-grey: #e2e8f0;
+  --opero-slate: #64748b;
+  --opero-white: #ffffff;
+  --opero-success: #16a34a;
+  --opero-warning: #d97706;
+  --opero-critical: #dc2626;
+
+  /* ---- Primitives: supporting ramps (derived, used sparingly) ---- */
+  --navy-950: #080f1f;
+  --navy-900: #101d32;
+  --navy-850: #14233b;
+  --navy-800: #1a2b46;
+  --navy-700: #243856;
+  --navy-600: #33496b;
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-700: #1d4ed8;
+  --blue-800: #1e40af;
+  --blue-300: #93c5fd;
+  --green-50: #f0fdf4;
+  --green-700: #15803d;
+  --green-800: #166534;
+  --green-400: #4ade80;
+  --amber-50: #fffbeb;
+  --amber-700: #b45309;
+  --amber-800: #92400e;
+  --amber-400: #fbbf24;
+  --red-50: #fef2f2;
+  --red-700: #b91c1c;
+  --red-800: #991b1b;
+  --red-400: #f87171;
+
+  /* ---- Radii (restrained 6-12px) ---- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  /* ---- Touch targets ---- */
+  --target-min: 44px;   /* minimum interactive size on touch devices */
+  --target-comfortable: 48px; /* primary mobile actions, gloved/rugged use */
+
+  /* ---- Motion: minimal and purposeful ---- */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* ===== Semantic tokens: LIGHT ===== */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  --background: var(--opero-cloud-grey);
+  --surface: var(--opero-white);
+  --surface-sunken: var(--slate-50);
+  --surface-raised: var(--opero-white);
+  --surface-hover: var(--slate-100);
+  --overlay: rgb(8 15 31 / 0.55);
+
+  --text-primary: var(--opero-midnight-navy);
+  --text-secondary: var(--slate-600);
+  --text-muted: var(--opero-slate);
+  --text-disabled: var(--slate-400);
+  --text-inverse: var(--opero-white);
+  --text-link: var(--blue-700);
+
+  --border: var(--opero-border-grey);
+  --border-strong: var(--slate-300);
+  --border-focus: var(--opero-signal-blue);
+
+  --brand: var(--opero-midnight-navy);
+  --brand-accent: var(--opero-electric-blue);
+
+  --primary: var(--opero-signal-blue);
+  --primary-hover: var(--blue-700);
+  --primary-foreground: var(--opero-white);
+  --primary-subtle: var(--blue-50);
+  --primary-subtle-foreground: var(--blue-800);
+
+  --neutral-subtle: var(--slate-100);
+  --neutral-subtle-foreground: var(--slate-700);
+
+  --success: var(--opero-success);
+  --success-text: var(--green-700);
+  --success-subtle: var(--green-50);
+  --success-subtle-foreground: var(--green-800);
+
+  --warning: var(--opero-warning);
+  --warning-text: var(--amber-700);
+  --warning-subtle: var(--amber-50);
+  --warning-subtle-foreground: var(--amber-800);
+
+  /* Critical: reserved for emergencies, critical alerts, destructive actions */
+  --critical: var(--opero-critical);
+  --critical-hover: var(--red-700);
+  --critical-text: var(--red-700);
+  --critical-subtle: var(--red-50);
+  --critical-subtle-foreground: var(--red-800);
+
+  /* Navigation chrome */
+  --nav: var(--opero-midnight-navy);
+  --nav-foreground: var(--opero-white);
+  --nav-muted: var(--slate-400);
+  --nav-hover: var(--navy-800);
+  --nav-active: var(--opero-signal-blue);
+  --nav-border: var(--navy-700);
+
+  /* Elevation: kept minimal */
+  --shadow-xs: 0 1px 2px rgb(16 29 50 / 0.06);
+  --shadow-overlay: 0 12px 32px -8px rgb(16 29 50 / 0.24), 0 2px 6px rgb(16 29 50 / 0.08);
+
+  /* Charts (categorical, validated for contrast on surface) */
+  --chart-1: #2563eb;
+  --chart-2: #101d32;
+  --chart-3: #60a5fa;
+  --chart-4: #64748b;
+  --chart-5: #d97706;
+}
+
+/* ===== Semantic tokens: DARK ===== */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: var(--opero-deep-navy);
+  --surface: var(--navy-900);
+  --surface-sunken: #0b1527;
+  --surface-raised: var(--navy-850);
+  --surface-hover: var(--navy-800);
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --text-primary: var(--slate-100);
+  --text-secondary: var(--slate-300);
+  --text-muted: var(--slate-400);
+  --text-disabled: var(--slate-600);
+  --text-inverse: var(--opero-midnight-navy);
+  --text-link: var(--opero-light-blue);
+
+  --border: var(--navy-700);
+  --border-strong: var(--navy-600);
+  --border-focus: var(--opero-light-blue);
+
+  --brand: var(--opero-white);
+  --brand-accent: var(--opero-electric-blue);
+
+  --primary: var(--opero-signal-blue);
+  --primary-hover: #3b74f0;
+  --primary-foreground: var(--opero-white);
+  --primary-subtle: rgb(37 99 235 / 0.18);
+  --primary-subtle-foreground: var(--blue-300);
+
+  --neutral-subtle: var(--navy-800);
+  --neutral-subtle-foreground: var(--slate-300);
+
+  --success: var(--opero-success);
+  --success-text: var(--green-400);
+  --success-subtle: rgb(22 163 74 / 0.16);
+  --success-subtle-foreground: var(--green-400);
+
+  --warning: var(--opero-warning);
+  --warning-text: var(--amber-400);
+  --warning-subtle: rgb(217 119 6 / 0.16);
+  --warning-subtle-foreground: var(--amber-400);
+
+  --critical: var(--opero-critical);
+  --critical-hover: #ef4444;
+  --critical-text: var(--red-400);
+  --critical-subtle: rgb(220 38 38 / 0.16);
+  --critical-subtle-foreground: var(--red-400);
+
+  --nav: #0b1527;
+  --nav-foreground: var(--opero-white);
+  --nav-muted: var(--slate-400);
+  --nav-hover: var(--navy-800);
+  --nav-active: var(--opero-light-blue);
+  --nav-border: var(--navy-800);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-overlay: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+
+  --chart-1: #60a5fa;
+  --chart-2: #cbd5e1;
+  --chart-3: #2563eb;
+  --chart-4: #64748b;
+  --chart-5: #fbbf24;
+}

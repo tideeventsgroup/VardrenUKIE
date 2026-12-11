@@ -1,0 +1,5 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {loadRemoteVideo} from "../src/prototype/evidence/remote-video.ts";
+test("imports a supported video without forwarding credentials",async()=>{let options;const video=await loadRemoteVideo("https://example.com/video",async(_url,init)=>{options=init;return new Response(new Uint8Array([1,2,3]),{headers:{"content-type":"video/mp4"}});});assert.equal(video.type,"video/mp4");assert.equal(video.size,3);assert.equal(options.credentials,"omit");assert.equal(options.redirect,"error");});
+test("rejects insecure addresses, unsuitable types and oversized videos",async()=>{await assert.rejects(loadRemoteVideo("http://example.com/video"),/HTTPS/);await assert.rejects(loadRemoteVideo("https://example.com/",async()=>new Response("text",{headers:{"content-type":"text/html"}})),/must be MP4/);await assert.rejects(loadRemoteVideo("https://example.com/",async()=>new Response("x",{headers:{"content-type":"video/mp4","content-length":"52428801"}})),/50 MB/);});
