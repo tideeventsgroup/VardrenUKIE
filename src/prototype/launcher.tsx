@@ -87,7 +87,7 @@ export function Launcher({ go }: { go: Go }) {
 
   const tile = (app: AppDef) => (
     <div key={app.id} className="group relative">
-      <button type="button" onClick={() => open(app)} className="flex h-full w-full items-center gap-3 rounded-xl border border-border bg-surface p-3.5 text-left transition hover:-translate-y-px hover:border-primary hover:shadow-md focus-visible:outline-2 focus-visible:outline-focus">
+      <button type="button" onClick={() => open(app)} className="flex h-full w-full items-center gap-3 rounded-lg border border-border bg-surface p-3.5 text-left shadow-xs transition hover:border-primary hover:shadow-overlay focus-visible:outline-2 focus-visible:outline-focus">
         <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary-subtle text-primary-subtle-foreground"><app.Icon className="size-5" /></span>
         <span className="min-w-0 flex-1 pr-6"><span className="block truncate text-sm font-semibold">{app.name}</span><span className="block truncate text-xs text-fg-muted">{app.short ?? groupNames[app.group]}</span></span>
         <ChevronRight className="size-4 shrink-0 text-fg-muted transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -112,17 +112,17 @@ export function Launcher({ go }: { go: Go }) {
 
   return (
     <div className="flex h-full bg-background">
-      <nav aria-label="Launcher" className={cn("hidden shrink-0 flex-col justify-between bg-nav py-3 text-nav-foreground transition-[width] md:flex", expanded ? "w-52" : "w-16")}>
+      <nav aria-label="Launcher" className={cn("hidden shrink-0 flex-col justify-between border-r border-border bg-surface py-3 text-fg-secondary transition-[width] md:flex", expanded ? "w-52" : "w-16")}>
         <ul className="grid gap-1 px-2">
           {railItems.map(({ id, label, Icon, badge, run, active }) => (
             <li key={id}><button type="button" onClick={run} aria-current={active ? "page" : undefined} title={label}
-              className={cn("relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-focus", active && "bg-white/15")}>
+              className={cn("relative flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus", active && "bg-primary-subtle text-primary")}>
               <Icon className="size-5 shrink-0" />{expanded && <span className="truncate">{label}</span>}
               {badge ? <span className={cn("grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-2xs font-semibold text-white", expanded ? "ml-auto" : "absolute right-1.5 top-1.5")}>{badge > 99 ? "99+" : badge}</span> : null}
             </button></li>
           ))}
         </ul>
-        <div className="px-2"><button type="button" onClick={() => setExpanded((value) => !value)} aria-label={expanded ? "Collapse menu" : "Expand menu"} className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-focus">
+        <div className="px-2"><button type="button" onClick={() => setExpanded((value) => !value)} aria-label={expanded ? "Collapse menu" : "Expand menu"} className="flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-focus">
           {expanded ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}{expanded && <span>Collapse</span>}
         </button></div>
       </nav>
@@ -141,10 +141,10 @@ export function Launcher({ go }: { go: Go }) {
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto grid max-w-[1400px] gap-6 p-4 pb-24 sm:p-6 md:pb-6 xl:grid-cols-[minmax(0,1fr)_320px]">
             <div className="grid content-start gap-7">
-              <section className="relative overflow-hidden rounded-2xl bg-nav p-6 text-nav-foreground sm:p-8" style={{ backgroundImage: "radial-gradient(120% 140% at 100% 0%, rgba(37,99,235,.55) 0%, rgba(37,99,235,0) 55%), linear-gradient(135deg,#101d32 0%,#16294a 100%)" }}>
-                <h1 className="font-brand text-2xl font-bold tracking-tight sm:text-3xl">{greeting}{firstName ? `, ${firstName}` : ""}</h1>
-                <p className="mt-1 text-sm text-white/75">Select an application to get started.</p>
-                <p className="mt-4 inline-flex rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">{s.role.name} · {s.site.name}</p>
+              <section className="rounded-lg border border-border bg-surface p-6 shadow-xs sm:p-8">
+                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{greeting}{firstName ? `, ${firstName}` : ""}</h1>
+                <p className="mt-1 text-sm text-fg-secondary">Select an application to get started.</p>
+                <p className="mt-4 inline-flex rounded-full bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-subtle-foreground">{s.role.name} · {s.site.name}</p>
               </section>
 
               {searching ? (groups.length ? groups.map(({ group, apps }) => section(groupNames[group], apps)) : <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-fg-muted">No applications match &ldquo;{query}&rdquo;.</p>) : tab === "favourites" ? (
@@ -156,8 +156,8 @@ export function Launcher({ go }: { go: Go }) {
                   <section className="grid gap-3"><h2 className="text-sm font-semibold uppercase tracking-wide text-fg-muted">Workspaces</h2>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
                       {workspaces.map(({ id, title, body, Icon, run }) => (
-                        <button key={id} type="button" onClick={run} className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-3.5 text-left transition hover:-translate-y-px hover:border-primary hover:shadow-md focus-visible:outline-2 focus-visible:outline-focus">
-                          <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-white"><Icon className="size-5" /></span>
+                        <button key={id} type="button" onClick={run} className="group flex items-center gap-3 rounded-lg border border-border bg-surface p-3.5 text-left shadow-xs transition hover:border-primary hover:shadow-overlay focus-visible:outline-2 focus-visible:outline-focus">
+                          <span className="grid size-11 shrink-0 place-items-center rounded-md bg-primary-subtle text-primary"><Icon className="size-5" /></span>
                           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{title}</span><span className="block truncate text-xs text-fg-muted">{body}</span></span>
                           <ChevronRight className="size-4 shrink-0 text-fg-muted" aria-hidden />
                         </button>
