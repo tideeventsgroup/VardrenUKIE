@@ -22,6 +22,7 @@ import { templates } from "@/config/forms/templates";
 import { appById } from "@/config/catalogue";
 import { AttachmentButton,MessageAttachment } from "../communications/attachments";
 import { DirectDialog } from "../communications/direct-dialog";
+import { GroupDialog } from "../communications/group-dialog";
 import { SignaturePad } from "../forms/widgets";
 import { useOpero, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
@@ -324,9 +325,10 @@ const chIcon = { direct: User, group: Users, site: Building2, regional: Radio, a
 export function Comms() {
   const s = useOpero();
   const [directOpen,setDirectOpen]=React.useState(false);
+  const [groupOpen,setGroupOpen]=React.useState(false);
   return (
     <>
-      <ScreenHeader title="Communications" subtitle="Secure operational messaging" actions={<Button size="sm" onClick={()=>setDirectOpen(true)}><Plus/> Direct message</Button>} />
+      <ScreenHeader title="Communications" subtitle="Secure operational messaging" actions={<div className="flex gap-1.5"><Button size="sm" variant="secondary" onClick={()=>setGroupOpen(true)} aria-label="New group"><Users/> Group</Button><Button size="sm" onClick={()=>setDirectOpen(true)} aria-label="New direct message"><Plus/> Message</Button></div>} />
       <Body>
         <Group>
           {D.channels.filter((c) => !c.restricted || s.can("ops.supervise") || s.can("command")).map((c) => {
@@ -340,6 +342,7 @@ export function Comms() {
         </Group>
       </Body>
       <DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(channel)=>s.nav.push("chat",{id:channel.id})}/>
+      <GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(channel)=>s.nav.push("chat",{id:channel.id})}/>
     </>
   );
 }

@@ -27,6 +27,7 @@ import { FlagChips } from "../records/rms";
 import { Occurrence } from "../mobile/ops";
 import { AttachmentButton,MessageAttachment } from "../communications/attachments";
 import { DirectDialog } from "../communications/direct-dialog";
+import { GroupDialog } from "../communications/group-dialog";
 import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import type { Incident, Intel } from "@/services/mock/data/ops";
@@ -357,17 +358,19 @@ function Connect() {
   const [ch, setCh] = React.useState("");
   const [channelQuery,setChannelQuery]=React.useState("");
   const [directOpen,setDirectOpen]=React.useState(false);
+  const [groupOpen,setGroupOpen]=React.useState(false);
   const [t, setT] = React.useState("");
   const channels=D.channels.filter((channel)=>!channel.restricted||s.can("ops.supervise")||s.can("command"));
   const channel = channels.find((c) => c.id === ch) ?? channels[0];
   const msgs = channel ? s.messages.filter((m) => m.channel === channel.id) : [];
   React.useEffect(()=>{if(channel&&!document.hidden)void s.markChannelRead(channel);},[channel?.id,channel?.unread,channel?.readThrough,s.markChannelRead]); // eslint-disable-line react-hooks/exhaustive-deps
-  if(!channel)return <><EmptyState title="No channels yet" body="Start a direct message or ask an administrator to create a channel." action={<Button onClick={()=>setDirectOpen(true)}>New direct message</Button>} /><DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(created)=>setCh(created.id)}/></>;
+  if(!channel)return <><EmptyState title="No channels yet" body="Start a direct message or group, or ask an administrator to create a channel." action={<div className="flex gap-2"><Button onClick={()=>setDirectOpen(true)}>New direct message</Button><Button variant="secondary" onClick={()=>setGroupOpen(true)}>New group</Button></div>} /><DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(created)=>setCh(created.id)}/><GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(created)=>setCh(created.id)}/></>;
   return (
     <div className="grid h-full grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)_280px]">
       <DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(created)=>setCh(created.id)}/>
+      <GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(created)=>setCh(created.id)}/>
       <aside className="flex flex-col border-r border-border bg-surface">
-        <div className="border-b border-border p-3"><div className="flex items-center justify-between gap-2"><p className="font-semibold">Opero Connect</p><Button size="sm" variant="secondary" onClick={()=>setDirectOpen(true)}>New message</Button></div><div className="mt-2"><SearchField value={channelQuery} onValueChange={setChannelQuery} placeholder="Search channels" aria-label="Search channels"/></div></div>
+        <div className="border-b border-border p-3"><p className="font-semibold">Opero Connect</p><div className="mt-2 grid grid-cols-2 gap-1.5"><Button size="sm" variant="secondary" onClick={()=>setDirectOpen(true)}>New message</Button><Button size="sm" variant="secondary" onClick={()=>setGroupOpen(true)}>New group</Button></div><div className="mt-2"><SearchField value={channelQuery} onValueChange={setChannelQuery} placeholder="Search channels" aria-label="Search channels"/></div></div>
         <nav className="min-h-0 flex-1 overflow-y-auto p-2">
           {(["announcement", "site", "regional", "group", "direct"] as const).map((k) => (
             <div key={k} className="mb-2">
