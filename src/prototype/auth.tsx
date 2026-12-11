@@ -49,9 +49,8 @@ export function AuthFlow() {
   const wait = (next: Step) => { setBusy(true); setTimeout(() => { setBusy(false); setStep(next); }, 700); };
   const finish = (siteId: string) => {
     s.setSiteId(siteId);
-    const role = s.role;
     s.nav.reset("home");
-    s.setSurface(role.surface === "command" ? "command" : role.surface === "portal" ? "portal" : "mobile");
+    s.setSurface("hub");
   };
 
   const progress = ["org", "credentials", "mfa", "device", "site"].indexOf(step);

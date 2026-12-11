@@ -242,15 +242,18 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const {data,error}=await ctx.db.rpc("mark_communication_read",{p_organization_id:ctx.organization.id,p_user_id:ctx.user.id,p_channel_reference:body.channelId,p_through:body.through,p_allow_restricted:can(ctx,"ops.supervise")||can(ctx,"command")});check(error);return data;
     }
     case "communications.fileUrl": {
-      const reference=z.string().min(1).max(160).parse(input);
+      const request=z.union([z.string().min(1).max(160),z.object({reference:z.string().min(1).max(160),purpose:z.enum(["download","preview","thumbnail"]).default("download")})]).parse(input);
+      const reference=typeof request==="string"?request:request.reference,purpose=typeof request==="string"?"download":request.purpose;
       const {data:row,error}=await ctx.db.from("operational_records").select("payload,created_by").eq("organization_id",ctx.organization.id).eq("record_type","messages").eq("reference",reference).maybeSingle();check(error);
       if(!row||!canReadRecord(ctx,"messages",row.payload as Record<string,unknown>,row.created_by))throw new HttpError(404,"Message not found.");
       const payload=row.payload as Record<string,unknown>;await requireMessageChannel(ctx,payload);
       const file=z.object({path:z.string().max(500),name:z.string().min(1).max(160)}).safeParse(payload.file);
       if(!file.success||!file.data.path.startsWith(ctx.organization.id+"/messages/"))throw new HttpError(404,"Attachment not found.");
-      const {data,error:signError}=await ctx.db.storage.from("opero-evidence").createSignedUrl(file.data.path,60,{download:file.data.name});
+      // Previews are served inline so images and PDFs render in the chat; downloads keep their file name.
+      const {data,error:signError}=await ctx.db.storage.from("opero-evidence").createSignedUrl(file.data.path,purpose==="download"?60:300,purpose==="download"?{download:file.data.name}:undefined);
       if(signError||!data)throw new HttpError(500,"Could not prepare the attachment.");
-      await audit(ctx,"Message attachment downloaded","message",reference);return {url:data.signedUrl};
+      if(purpose!=="thumbnail")await audit(ctx,purpose==="preview"?"Message attachment previewed":"Message attachment downloaded","message",reference);
+      return {url:data.signedUrl};
     }
     case "communications.people": {
       requireCapability(ctx,"ops.core");

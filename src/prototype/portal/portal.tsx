@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  AlertTriangle, Users, Clock, HeartPulse, Download, FileBarChart, ArrowUpRight, Paperclip, Send, Hash, Lock, Megaphone, User, Building2, Radio, Check,
+  AlertTriangle, Users, Clock, HeartPulse, Download, FileBarChart, Paperclip, Lock, Check,
   FileLock2, ShieldCheck, Eye, BookOpenText, ListChecks,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from "recharts";
@@ -15,7 +15,6 @@ import { PriorityBadge, InfoStatusBadge, RecordStateBadge, RestrictionBadge, Sta
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
 import { EvidencePreview } from "@/components/patterns/evidence-preview";
 import { Timeline } from "@/components/patterns/timeline";
@@ -25,9 +24,7 @@ import { services, dataSource } from "@/services";
 import { useOpero, D, R } from "../store";
 import { FlagChips } from "../records/rms";
 import { Occurrence } from "../mobile/ops";
-import { AttachmentButton,MessageAttachment } from "../communications/attachments";
-import { DirectDialog } from "../communications/direct-dialog";
-import { GroupDialog } from "../communications/group-dialog";
+import { ChatWorkspace } from "../communications/chat-workspace";
 import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import type { Incident, Intel } from "@/services/mock/data/ops";
@@ -352,68 +349,8 @@ function EvidencePage() {
 }
 
 /* ---------- Connect ---------- */
-const chIcon = { direct: User, group: Hash, site: Building2, regional: Radio, announcement: Megaphone } as const;
 function Connect() {
-  const s = useOpero();
-  const [ch, setCh] = React.useState("");
-  const [channelQuery,setChannelQuery]=React.useState("");
-  const [directOpen,setDirectOpen]=React.useState(false);
-  const [groupOpen,setGroupOpen]=React.useState(false);
-  const [t, setT] = React.useState("");
-  const channels=D.channels.filter((channel)=>!channel.restricted||s.can("ops.supervise")||s.can("command"));
-  const channel = channels.find((c) => c.id === ch) ?? channels[0];
-  const msgs = channel ? s.messages.filter((m) => m.channel === channel.id) : [];
-  React.useEffect(()=>{if(channel&&!document.hidden)void s.markChannelRead(channel);},[channel?.id,channel?.unread,channel?.readThrough,s.markChannelRead]); // eslint-disable-line react-hooks/exhaustive-deps
-  if(!channel)return <><EmptyState title="No channels yet" body="Start a direct message or group, or ask an administrator to create a channel." action={<div className="flex gap-2"><Button onClick={()=>setDirectOpen(true)}>New direct message</Button><Button variant="secondary" onClick={()=>setGroupOpen(true)}>New group</Button></div>} /><DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(created)=>setCh(created.id)}/><GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(created)=>setCh(created.id)}/></>;
-  return (
-    <div className="grid h-full grid-cols-[260px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)_280px]">
-      <DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(created)=>setCh(created.id)}/>
-      <GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(created)=>setCh(created.id)}/>
-      <aside className="flex flex-col border-r border-border bg-surface">
-        <div className="border-b border-border p-3"><p className="font-semibold">Opero Connect</p><div className="mt-2 grid grid-cols-2 gap-1.5"><Button size="sm" variant="secondary" onClick={()=>setDirectOpen(true)}>New message</Button><Button size="sm" variant="secondary" onClick={()=>setGroupOpen(true)}>New group</Button></div><div className="mt-2"><SearchField value={channelQuery} onValueChange={setChannelQuery} placeholder="Search channels" aria-label="Search channels"/></div></div>
-        <nav className="min-h-0 flex-1 overflow-y-auto p-2">
-          {(["announcement", "site", "regional", "group", "direct"] as const).map((k) => (
-            <div key={k} className="mb-2">
-              <p className="px-2 py-1 text-2xs font-semibold uppercase tracking-wide text-fg-muted">{{ announcement: "Announcements", site: "Sites", regional: "Regions", group: "Groups and incidents", direct: "Direct messages" }[k]}</p>
-              {channels.filter((c) => c.kind === k && c.name.toLowerCase().includes(channelQuery.trim().toLowerCase())).map((c) => { const I = c.incident ? Hash : chIcon[c.kind]; return (
-                <button key={c.id} onClick={() => setCh(c.id)} className={cn("flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm", channel.id === c.id ? "bg-primary-subtle font-medium text-primary-subtle-foreground" : "hover:bg-surface-hover")}>
-                  <I className="size-4 shrink-0 text-fg-muted" /><span className="min-w-0 flex-1 truncate">{c.name}</span>{c.restricted && <Lock className="size-3 text-fg-muted" />}{c.unread > 0 && <span className="rounded-full bg-primary px-1.5 text-2xs font-semibold text-white">{c.unread}</span>}
-                </button>
-              ); })}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <section className="flex min-h-0 flex-col">
-        <div className="flex items-center gap-2 border-b border-border bg-surface px-4 py-3"><p className="font-semibold">{channel.name}</p>{channel.incident && <Badge tone="info">Incident channel</Badge>}{channel.restricted && <RestrictionBadge level="restricted" />}</div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          {msgs.map((m) => (
-            <div key={m.id} className="flex gap-3">
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-subtle text-xs font-semibold">{m.from.split(" ").map((p) => p[0]).join("").slice(0, 2)}</span>
-              <div className="min-w-0"><p className="text-sm"><span className="font-semibold">{m.from}</span> <Timestamp iso={m.at} className="text-xs" /></p><p className="text-sm">{m.text}</p>
-                {m.file&&<div className="mt-2"><MessageAttachment message={m}/></div>}
-                {m.attachment && <p className="mt-1 inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs"><Paperclip className="size-3" /><Ref>{m.attachment}</Ref></p>}
-                {m.ack?.required && <p className="mt-1 text-xs text-fg-muted"><Check className="mr-1 inline size-3" />Acknowledged by {m.ack.by.join(", ")}</p>}</div>
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-border bg-surface p-3">
-          <div className="flex items-end gap-2 rounded-lg border border-border p-2"><AttachmentButton channelId={channel.id} disabled={channel.kind === "announcement" && !s.can("ops.supervise") && !s.can("command")}/><Textarea rows={1} value={t} onChange={(e) => setT(e.target.value)} placeholder={`Message ${channel.name}`} className="min-h-9 flex-1 resize-none border-0 shadow-none focus-visible:ring-0" />
-            <Button size="icon" aria-label="Send" disabled={!t.trim()||(channel.kind === "announcement" && !s.can("ops.supervise") && !s.can("command"))} onClick={() => { s.setMessages((x) => [...x, { id: crypto.randomUUID(), channel: channel.id, from: D.me.name, at: new Date().toISOString(), text: t.trim() }]); setT(""); }}><Send /></Button></div>
-          {s.sync.some((item)=>item.id==="messages")&&<p className="mt-1 text-xs text-warning-text">Messages are waiting to sync. Check Sync for details.</p>}
-          <p className="mt-1.5 text-2xs text-fg-muted">Messages are retained under your organisation&apos;s communications policy and may be disclosed in investigations.</p>
-        </div>
-      </section>
-      <aside className="hidden flex-col gap-3 overflow-y-auto border-l border-border bg-surface p-4 lg:flex">
-        <p className="text-sm font-semibold">Details</p>
-        {channel.incident && <Button variant="secondary" size="sm" onClick={() => s.setPortalSection("Incidents")}><ArrowUpRight /> Open {channel.incident}</Button>}
-        <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Access</p>
-        <p className="text-sm text-fg-secondary">{channel.kind==="direct"?"Only the two participants can read this conversation.":channel.kind==="group"&&channel.participantIds?"Only the selected participants can read this group.":channel.kind==="site"&&channel.siteId?"Available to members assigned to this site.":channel.kind==="site"?"This older channel is organisation-wide.":channel.restricted?"Supervisors and control can read this channel.":"Available to authorised members of the organisation."}</p>
-        <p className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Files</p>
-        {msgs.some((message)=>message.file||message.attachment)?msgs.filter((message)=>message.file||message.attachment).map((message)=><div key={message.id}>{message.file?<MessageAttachment message={message}/>:<p className="text-sm"><Paperclip className="inline size-4"/> {message.attachment}</p>}</div>):<p className="text-sm text-fg-muted">No files shared in this channel.</p>}
-      </aside>
-    </div>
-  );
+  return <ChatWorkspace className="h-full" />;
 }
 
 /* ---------- Reports ---------- */
