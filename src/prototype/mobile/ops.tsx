@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
 import {
-  Check, Clock, Megaphone, ScanLine, CircleCheck, CircleDashed, TriangleAlert, Building2, FileText, Download, Phone, MapPin, KeyRound,
-  Timer, HeartHandshake, Send, Paperclip, Lock, Hash, Users, User, Radio, Plus, Minus, ArrowRightLeft, BookOpenText,
+  Check, Clock, ScanLine, CircleCheck, CircleDashed, TriangleAlert, Building2, FileText, Download, Phone, MapPin, KeyRound,
+  Timer, HeartHandshake, Users, User, Radio, Plus, Minus, ArrowRightLeft, BookOpenText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {toCsv} from "@/lib/csv";
@@ -20,9 +20,7 @@ import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import { templates } from "@/config/forms/templates";
 import { appById } from "@/config/catalogue";
-import { AttachmentButton,MessageAttachment } from "../communications/attachments";
-import { DirectDialog } from "../communications/direct-dialog";
-import { GroupDialog } from "../communications/group-dialog";
+import { ChatWorkspace } from "../communications/chat-workspace";
 import { SignaturePad } from "../forms/widgets";
 import { useOpero, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
@@ -321,87 +319,13 @@ export function Safety() {
 }
 
 /* ---------- Communications ---------- */
-const chIcon = { direct: User, group: Users, site: Building2, regional: Radio, announcement: Megaphone } as const;
 export function Comms() {
-  const s = useOpero();
-  const [directOpen,setDirectOpen]=React.useState(false);
-  const [groupOpen,setGroupOpen]=React.useState(false);
-  return (
-    <>
-      <ScreenHeader title="Communications" subtitle="Secure operational messaging" actions={<div className="flex gap-1.5"><Button size="sm" variant="secondary" onClick={()=>setGroupOpen(true)} aria-label="New group"><Users/> Group</Button><Button size="sm" onClick={()=>setDirectOpen(true)} aria-label="New direct message"><Plus/> Message</Button></div>} />
-      <Body>
-        <Group>
-          {D.channels.filter((c) => !c.restricted || s.can("ops.supervise") || s.can("command")).map((c) => {
-            const last = [...s.messages].reverse().find((m) => m.channel === c.id);
-            return (
-              <ListRow key={c.id} icon={c.incident ? Hash : chIcon[c.kind]} title={<span className="flex items-center gap-1.5">{c.name}{c.restricted && <Lock className="size-3.5 text-fg-muted" />}</span>}
-                meta={last ? `${last.from}: ${last.text}` : "No messages"} right={c.unread > 0 ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-2xs font-semibold text-white">{c.unread}</span> : undefined}
-                onClick={() => s.nav.push("chat", { id: c.id })} />
-            );
-          })}
-        </Group>
-      </Body>
-      <DirectDialog open={directOpen} onOpenChange={setDirectOpen} onCreated={(channel)=>s.nav.push("chat",{id:channel.id})}/>
-      <GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(channel)=>s.nav.push("chat",{id:channel.id})}/>
-    </>
-  );
+  return <ChatWorkspace compact />;
 }
 
 export function Chat() {
   const s = useOpero();
-  const channels=D.channels.filter((channel)=>!channel.restricted||s.can("ops.supervise")||s.can("command"));
-  const ch = channels.find((c) => c.id === s.screen.params?.id) ?? channels[0];
-  const msgs = ch ? s.messages.filter((m) => m.channel === ch.id) : [];
-  const [text, setText] = React.useState("");
-  const end = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.length]);
-  React.useEffect(()=>{if(ch&&!document.hidden)void s.markChannelRead(ch);},[ch?.id,ch?.unread,ch?.readThrough,s.markChannelRead]); // eslint-disable-line react-hooks/exhaustive-deps
-  if(!ch)return <><ScreenHeader title="Communications"/><Body><EmptyState title="No channels yet" body="No communications channels are available for your account."/></Body></>;
-  const send = () => {
-    if (!text.trim()) return;
-    s.setMessages((m) => [...m, { id: crypto.randomUUID(), channel: ch.id, from: D.me.name, at: nowIso(), text }]);
-    setText("");
-    if (!s.online) toast({ tone: "warning", title: "Message queued", description: "It will send when you reconnect." });
-  };
-  return (
-    <div className="flex min-h-full flex-col">
-      <ScreenHeader title={ch.name} subtitle={ch.incident ? <>Linked to <Ref>{ch.incident}</Ref></> : ch.kind === "announcement" ? "Announcements · acknowledgement may be required" : `${ch.kind} channel`}
-        actions={ch.incident ? <Button size="sm" variant="ghost" onClick={() => { const i = s.incidents.find((x) => x.ref === ch.incident); if (i) s.nav.push("incident", { id: i.id }); }}>Open</Button> : undefined} />
-      <div className="grid flex-1 content-start gap-3 p-4">
-        {msgs.map((m) => {
-          const mine = m.from === D.me.name;
-          const acked = m.ack?.by.includes(D.me.name);
-          return (
-            <div key={m.id} className={cn("grid max-w-[85%] gap-1", mine && "justify-self-end")}>
-              {!mine && <span className="text-xs font-medium text-fg-muted">{m.from}</span>}
-              <div className={cn("rounded-lg px-3 py-2 text-sm", mine ? "bg-primary text-white" : "border border-border bg-surface")}>
-                {m.text}
-                {m.file && <div className="mt-2"><MessageAttachment message={m}/></div>}
-                {m.attachment && <span className="mt-1.5 flex items-center gap-1.5 rounded bg-black/5 px-2 py-1 text-xs dark:bg-white/10"><Paperclip className="size-3.5" /><Ref>{m.attachment}</Ref></span>}
-              </div>
-              <span className={cn("flex items-center gap-2 text-2xs text-fg-muted", mine && "justify-end")}>
-                <Timestamp iso={m.at} />
-                {m.ack?.required && (acked ? <Badge tone="success"><Check /> Acknowledged</Badge> : (
-                  <button className="font-semibold text-primary" onClick={() => s.setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, ack: { required: true, by: [...x.ack!.by, D.me.name] } } : x)))}>Acknowledge</button>
-                ))}
-                {m.ack?.required && <span>{m.ack.by.length} acknowledged</span>}
-              </span>
-            </div>
-          );
-        })}
-        <div ref={end} />
-      </div>
-      {ch.kind === "announcement" && !s.can("ops.supervise") && !s.can("command") ? (
-        <p className="border-t border-border bg-surface p-3 text-center text-xs text-fg-muted">Only supervisors and control can post announcements.</p>
-      ) : (
-        <div className="sticky bottom-0 flex items-end gap-2 border-t border-border bg-surface p-2">
-          <AttachmentButton channelId={ch.id} />
-          <Textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Message" className="min-h-11 flex-1 resize-none" onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} />
-          <Button size="icon" aria-label="Send" onClick={send} disabled={!text.trim()}><Send /></Button>
-        </div>
-      )}
-    </div>
-  );
+  return <ChatWorkspace compact initialId={s.screen.params?.id} onExit={() => s.nav.pop()} />;
 }
 
 /* ---------- Occurrence book / event control log ---------- */

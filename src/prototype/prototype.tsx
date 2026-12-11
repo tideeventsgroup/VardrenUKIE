@@ -1,7 +1,6 @@
 "use client";
 import * as React from "react";
-import { Smartphone, MonitorDot, LayoutDashboard, Settings2, LogIn, Stethoscope, Info, ArrowRight } from "lucide-react";
-import { Wordmark } from "@/components/brand/wordmark";
+import { Info, ArrowRight } from "lucide-react";
 import { Toaster } from "@/components/ui/toast";
 import { Switch } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,6 +12,7 @@ import { MobileApp } from "./mobile/shell";
 import { AuthFlow } from "./auth";
 import { CommandApp } from "./command/command";
 import { PortalApp } from "./portal/portal";
+import { Launcher } from "./launcher";
 import { dataSource } from "@/services";
 import { EmptyState, ErrorState } from "@/components/patterns/states";
 import { toast } from "@/components/ui/toast";
@@ -49,7 +49,7 @@ function Frame() {
         {dataSource === "api" && s.surface !== "auth" && !s.recordsReady
           ? (s.loadError ? <ErrorState title="Records could not load" body={s.loadError} onRetry={s.retryRecords} /> : <EmptyState title="Loading workspace…" body="Retrieving your organization's records." />)
           : <>
-        {s.surface === "hub" && <Hub go={go} />}
+        {s.surface === "hub" && <Launcher go={go} />}
         {s.surface === "auth" && <AuthFlow />}
         {s.surface === "mobile" && <MobileStage />}
         {s.surface === "command" && <CommandApp />}
@@ -120,45 +120,3 @@ function MobileStage() {
 }
 
 /* ---------- Hub ---------- */
-function Hub({ go }: { go: (id: Surface | "admin") => void }) {
-  const s = useOpero();
-  const cards = [
-    { id: "auth" as const, title: "Sign in", body: "Organisation, SSO, MFA, device registration and site selection.", Icon: LogIn },
-    { id: "mobile" as const, title: "Opero Mobile", body: "Role-based launcher, notebook, incidents, smart forms, records, comms and safety. Offline-first.", Icon: Smartphone },
-    { id: "command" as const, title: "Opero Command", body: "Multi-discipline control room: incident queue, resources, site map, timeline and escalation.", Icon: MonitorDot },
-    { id: "portal" as const, title: "Desktop portal", body: "Overview, incidents, intelligence, records, evidence, Connect and reports.", Icon: LayoutDashboard },
-    { id: "admin" as const, title: "Administration", body: "Environments, terminology, modules, roles, form builder, retention and audit.", Icon: Settings2 },
-  ];
-  return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-5xl gap-10 px-6 py-12">
-        <div className="grid gap-3">
-          <Wordmark tone="auto" height={44} />
-          <p className="font-brand text-2xl font-extrabold tracking-tight">Empowering the frontline.</p>
-          <p className="max-w-2xl text-fg-secondary">{dataSource === "api" ? "A frontline operations workspace connected to Supabase for sign-in, organization data, incidents and evidence." : `A universal operations platform for security, events, medical provision, patrols and public safety teams. This clickable prototype runs entirely in your browser with fictional data for ${s.env.name.toLowerCase()} and 18 other environments.`}</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map(({ id, title, body, Icon }) => (
-            <button key={id} onClick={() => go(id)} className="group grid content-start gap-2 rounded-lg border border-border bg-surface p-5 text-left transition-colors hover:border-primary">
-              <Icon className="size-6 text-primary" />
-              <span className="text-base font-semibold">{title}</span>
-              <span className="text-sm text-fg-secondary">{body}</span>
-              <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary">Open <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
-            </button>
-          ))}
-          <button onClick={() => { s.setRoleId("paramedic"); s.setEnvId("events"); s.setFavourites(null); s.nav.reset("home"); s.nav.push("medical"); go("mobile"); }} className="group grid content-start gap-2 rounded-lg border border-border bg-surface p-5 text-left transition-colors hover:border-primary">
-            <Stethoscope className="size-6 text-primary" />
-            <span className="text-base font-semibold">Opero Medical</span>
-            <span className="text-sm text-fg-secondary">Medical dashboard and full ePRF with observations, body map, consent and ATMIST/SBAR handover.</span>
-            <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary">Open as paramedic <ArrowRight className="size-4" /></span>
-          </button>
-        </div>
-        <div className="grid gap-2 rounded-lg border border-border bg-surface p-5 text-sm text-fg-secondary">
-          <p className="font-semibold text-fg">About this prototype</p>
-          <p>Every screen is clickable. Records you create appear across Mobile, Command and the portal. Switch role or environment to see the launcher, permissions and terminology change. Toggle Offline in the bar above to see queued records and honest sync states.</p>
-          <p>There is no real authentication, database, police, ambulance or medical integration. Opero does not suggest diagnoses or treatment.</p>
-        </div>
-      </div>
-    </div>
-  );
-}
