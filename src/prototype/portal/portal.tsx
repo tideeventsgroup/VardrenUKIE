@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import {
-  AlertTriangle, Users, Clock, HeartPulse, Download, FileBarChart, Paperclip, Lock, Check,
+  AlertTriangle, Users, Clock, HeartPulse, Download, FileBarChart, Paperclip, Lock, Check, Plus, ArrowUpRight,
   FileLock2, ShieldCheck, Eye, BookOpenText, ListChecks,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from "recharts";
@@ -25,6 +25,7 @@ import { useOpero, D, R } from "../store";
 import { FlagChips } from "../records/rms";
 import { Occurrence } from "../mobile/ops";
 import { ChatWorkspace } from "../communications/chat-workspace";
+import { IntelDialog, isExpired, useIntelDecision } from "../intel/intel-form";
 import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import type { Incident, Intel } from "@/services/mock/data/ops";
@@ -33,14 +34,10 @@ export function PortalApp() {
   const s = useOpero();
   const visible=portalNav.filter((section)=>{
     if(dataSource!=="api"||section==="Overview")return true;
-    if(section==="Operations")return s.can("command");
     if(section==="Incidents")return s.can("ops.core")&&!s.disabledApps.has("incidents");
     if(section==="Daily occurrence")return s.can("ops.core")&&!s.disabledApps.has("occurrence-book");
     if(section==="Intelligence")return s.can("intel.read")&&!s.disabledApps.has("intel");
-    if(section==="Records")return s.can("records.persons")&&!s.disabledApps.has("records");
-    if(section==="Evidence")return s.can("evidence")&&!s.disabledApps.has("evidence");
     if(section==="Communications")return s.can("ops.core")&&!s.disabledApps.has("comms");
-    if(section==="Reports")return s.can("reports")||s.can("admin");
     return s.can("admin");
   });
   const navKey=visible.join("|");
@@ -50,14 +47,10 @@ export function PortalApp() {
       <TopNav sections={visible} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>{s.setSurface("mobile");s.nav.reset("search");}} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
       <div className="min-h-0 flex-1 overflow-y-auto bg-background">
         {s.portalSection === "Overview" && <Overview />}
-        {s.portalSection === "Operations" && <div className="h-full"><CommandApp /></div>}
         {s.portalSection === "Incidents" && <Incidents />}
         {s.portalSection === "Daily occurrence" && <div className="mx-auto max-w-5xl"><Occurrence portal/></div>}
         {s.portalSection === "Intelligence" && <Intelligence />}
-        {s.portalSection === "Records" && <Records />}
-        {s.portalSection === "Evidence" && <EvidencePage />}
         {s.portalSection === "Communications" && <Connect />}
-        {s.portalSection === "Reports" && <Reports />}
         {s.portalSection === "Administration" && <AdminApp />}
       </div>
     </div>
@@ -122,7 +115,7 @@ function Overview() {
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-critical bg-critical-subtle p-3 text-sm">
           <StatusDot tone="critical" pulse label="" /><span className="font-semibold">Welfare alert:</span>
           {s.staff.filter((x) => x.status === "needs-assistance").map((x) => <span key={x.id}>{x.name} ({x.callsign}) needs assistance at {x.zone}</span>)}
-          <Button size="sm" variant="critical" className="ml-auto" onClick={() => s.setPortalSection("Operations")}>Open in Command</Button>
+          <Button size="sm" variant="critical" className="ml-auto" onClick={() => s.setPortalSection("Incidents")}>Open incidents</Button>
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-3">
@@ -160,38 +153,75 @@ function Overview() {
 }
 
 /* ---------- Incidents ---------- */
+function downloadCsv(name: string, rows: unknown[][]) {
+  const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url; link.download = name; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" onClick={onClick} aria-pressed={active} className={cn("rounded-full border px-3 py-1 text-sm font-medium", active ? "border-primary bg-primary-subtle text-primary-subtle-foreground" : "border-border text-fg-secondary hover:bg-surface-hover")}>{children}</button>;
+}
 function Incidents() {
   const s = useOpero();
   const [q, setQ] = React.useState("");
+  const [view, setView] = React.useState<"all" | "open" | "review" | "closed">("open");
+  const [urgentOnly, setUrgentOnly] = React.useState(false);
   const [sel, setSel] = React.useState<Incident | null>(null);
-  const rows = s.incidents.filter((i) => (i.title + i.ref + i.category).toLowerCase().includes(q.toLowerCase()));
+  const counts = { all: s.incidents.length, open: s.incidents.filter((i) => i.status !== "closed").length, review: s.incidents.filter((i) => i.status === "awaiting-review" || i.state === "in-review").length, closed: s.incidents.filter((i) => i.status === "closed").length };
+  const rows = s.incidents.filter((i) => {
+    if (view === "open" && i.status === "closed") return false;
+    if (view === "closed" && i.status !== "closed") return false;
+    if (view === "review" && !(i.status === "awaiting-review" || i.state === "in-review")) return false;
+    if (urgentOnly && i.priority === "routine") return false;
+    return `${i.title} ${i.ref} ${i.category} ${i.sub} ${i.reportedBy} ${i.summary}`.toLowerCase().includes(q.trim().toLowerCase());
+  });
+  const siteName = (id: string) => D.sites.find((x) => x.id === id);
   const cols: Column<Incident>[] = [
     { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref>, sortValue: (r) => r.ref },
     { key: "title", header: "Incident", cell: (r) => <span className="font-medium">{r.title}</span>, sortValue: (r) => r.title },
     { key: "cat", header: "Category", cell: (r) => `${r.category} · ${r.sub}`, sortValue: (r) => r.category },
-    { key: "site", header: "Site", cell: (r) => D.sites.find((x) => x.id === r.siteId)?.code, sortValue: (r) => r.siteId },
+    { key: "site", header: "Site", cell: (r) => siteName(r.siteId)?.code, sortValue: (r) => r.siteId },
     { key: "p", header: "Priority", cell: (r) => <PriorityBadge priority={r.priority} />, sortValue: (r) => ({ critical: 0, urgent: 1, routine: 2 })[r.priority] },
     { key: "state", header: "Report", cell: (r) => <RecordStateBadge state={r.state === "returned" ? "in-review" : r.state === "closed" ? "approved" : r.state} />, sortValue: (r) => r.state },
-    { key: "linked", header: "Linked", cell: (r) => <span className="font-mono tabular">{r.linked.length}</span>, sortValue: (r) => r.linked.length },
     { key: "at", header: "Reported", cell: (r) => <Timestamp iso={r.reportedAt} withDate />, sortValue: (r) => r.reportedAt },
   ];
+  const exportRows = () => {
+    if (!rows.length) { toast({ tone: "warning", title: "Nothing to export", description: "Change the filters to include at least one incident." }); return; }
+    downloadCsv(`incidents-${new Date().toISOString().slice(0, 10)}.csv`, [["Reference", "Title", "Category", "Sub-category", "Site", "Zone", "Priority", "Status", "Report state", "Reported at", "Reported by", "Assigned", "Police reference", "Summary"],
+      ...rows.map((i) => [i.ref, i.title, i.category, i.sub, siteName(i.siteId)?.name ?? "", i.zone, i.priority, i.status, i.state, i.reportedAt, i.reportedBy, i.assigned.join("; "), i.police ?? "", i.summary])]);
+    s.log("Incident register exported", `${rows.length} incidents`);
+    toast({ tone: "success", title: "Export ready", description: `${rows.length} incident${rows.length === 1 ? "" : "s"} saved as CSV. The export is recorded in the audit log.` });
+  };
+  const channel = sel ? D.channels.find((c) => c.incident === sel.ref) : undefined;
   return (
-    <Page title="Incidents" sub="Universal incident register across every discipline" actions={<Button variant="secondary" onClick={() => toast({ title: "Export started", description: "CSV export is audited." })}><Download /> Export</Button>}>
-      <div className="max-w-sm"><SearchField value={q} onValueChange={setQ} placeholder="Search reference, title or category" /></div>
-      <DataTable columns={cols} rows={rows} selectable pageSize={10} onRowClick={setSel} activeId={sel?.id} />
+    <Page title="Incidents" sub="Every incident reported across your sites" actions={<Button variant="secondary" onClick={exportRows}><Download /> Export CSV</Button>}>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[["Open", counts.open, AlertTriangle], ["Awaiting review", counts.review, Eye], ["Closed", counts.closed, Check]].map(([label, value, Icon]) => { const I = Icon as React.ElementType; return <div key={label as string} className="flex items-center justify-between rounded-lg border border-border bg-surface p-4"><span className="text-sm text-fg-secondary">{label as string}</span><span className="flex items-center gap-2 text-2xl font-semibold tabular"><I className="size-5 text-fg-muted" />{value as number}</span></div>; })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full max-w-sm"><SearchField value={q} onValueChange={setQ} placeholder="Search reference, title, category or officer" /></div>
+        {(["open", "review", "closed", "all"] as const).map((key) => <Chip key={key} active={view === key} onClick={() => setView(key)}>{{ open: "Open", review: "Awaiting review", closed: "Closed", all: "All" }[key]} <span className="text-fg-muted">{counts[key]}</span></Chip>)}
+        <Chip active={urgentOnly} onClick={() => setUrgentOnly((v) => !v)}>Urgent and critical only</Chip>
+      </div>
+      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <DataTable columns={cols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />}
       <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel?.ref}>
           {sel && <div className="grid gap-4 p-5">
-            <div className="flex flex-wrap gap-1.5"><PriorityBadge priority={sel.priority} /><Badge tone="outline">{sel.category} · {sel.sub}</Badge><Badge tone="outline">{sel.discipline}</Badge></div>
-            <p className="text-sm">{sel.summary}</p>
-            <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm"><dt className="text-fg-muted">Site</dt><dd>{D.sites.find((x) => x.id === sel.siteId)?.name} · {sel.zone}</dd><dt className="text-fg-muted">Reported by</dt><dd>{sel.reportedBy}</dd><dt className="text-fg-muted">Assigned</dt><dd>{sel.assigned.join(", ") || "—"}</dd>{sel.police && <><dt className="text-fg-muted">Police ref</dt><dd className="font-mono text-[13px]">{sel.police}</dd></>}</dl>
-            <div><p className="mb-2 text-sm font-semibold">Linked records</p>
+            <div className="flex flex-wrap gap-1.5"><PriorityBadge priority={sel.priority} /><Badge tone="outline">{sel.category} · {sel.sub}</Badge><Badge tone="outline">{sel.status.replace("-", " ")}</Badge></div>
+            <p className="whitespace-pre-wrap text-sm">{sel.summary}</p>
+            <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm"><dt className="text-fg-muted">Site</dt><dd>{siteName(sel.siteId)?.name} · {sel.zone}</dd><dt className="text-fg-muted">Reported by</dt><dd>{sel.reportedBy}</dd><dt className="text-fg-muted">Assigned</dt><dd>{sel.assigned.join(", ") || "Nobody yet"}</dd>{sel.police && <><dt className="text-fg-muted">Police ref</dt><dd className="font-mono text-[13px]">{sel.police}</dd></>}</dl>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => { s.setSurface("mobile"); s.nav.reset("home"); s.nav.push("incident", { id: sel.id }); }}><ArrowUpRight /> Open full record</Button>
+              {channel && <Button size="sm" variant="secondary" onClick={() => { setSel(null); s.setPortalSection("Communications"); }}>Open incident channel</Button>}
+            </div>
+            {sel.linked.length > 0 && <div><p className="mb-2 text-sm font-semibold">Linked records</p>
               <ul className="divide-y divide-border rounded-lg border border-border text-sm">{sel.linked.map((l) => {
                 const blocked = l.requires && !s.can(l.requires);
-                return <li key={l.id} className="flex items-center gap-2 px-3 py-2">{blocked ? <Lock className="size-4 text-fg-muted" /> : <Check className="size-4 text-success" />}<span className="min-w-0 flex-1 truncate">{blocked && l.access === "medical" ? "Medical assistance provided" : l.title}</span><Ref>{l.ref}</Ref></li>;
+                return <li key={l.id} className="flex items-center gap-2 px-3 py-2">{blocked ? <Lock className="size-4 text-fg-muted" /> : <Check className="size-4 text-success" />}<span className="min-w-0 flex-1 truncate">{blocked && l.access === "medical" ? "Restricted record" : l.title}</span><Ref>{l.ref}</Ref></li>;
               })}</ul>
-              <p className="mt-1.5 text-xs text-fg-muted">Each linked record keeps its own permissions. Medical records show as a redacted summary unless you hold clinical access.</p>
-            </div>
+              <p className="mt-1.5 text-xs text-fg-muted">Each linked record keeps its own permissions.</p>
+            </div>}
             <div><p className="mb-2 text-sm font-semibold">Timeline</p><Timeline items={sel.timeline.map((t, i) => ({ id: String(i), at: t.at, title: t.text, body: t.by }))} /></div>
           </div>}
         </DrawerContent>
@@ -202,30 +232,50 @@ function Incidents() {
 
 /* ---------- Intelligence ---------- */
 function Intelligence() {
-  const [list, setList] = React.useState(D.intel);
-  const [sel, setSel] = React.useState<Intel | null>(null);
+  const s = useOpero();
+  const decide = useIntelDecision();
+  const [q, setQ] = React.useState("");
+  const [view, setView] = React.useState<"feed" | "alerts" | "pending" | "all">("feed");
+  const [selId, setSelId] = React.useState<string | null>(null);
+  const [newOpen, setNewOpen] = React.useState(false);
+  const approver = s.can("intel.approve");
+  const visible = s.intel.filter((item) => !item.restricted || s.can("ops.supervise"));
+  const pending = visible.filter((item) => item.status === "pending");
+  const rows = visible.filter((item) => {
+    if (view === "feed" && !(item.status === "approved" && !isExpired(item))) return false;
+    if (view === "alerts" && !(item.kind === "Operational alert" && item.status === "approved" && !isExpired(item))) return false;
+    if (view === "pending" && item.status !== "pending") return false;
+    if (view === "all" && item.status === "rejected" && !approver) return false;
+    return `${item.title} ${item.ref} ${item.body} ${item.source} ${item.kind}`.toLowerCase().includes(q.trim().toLowerCase());
+  }).sort((a, b) => b.at.localeCompare(a.at));
+  const sel = s.intel.find((item) => item.id === selId) ?? null;
   const cols: Column<Intel>[] = [
     { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref>, sortValue: (r) => r.ref },
     { key: "title", header: "Title", cell: (r) => <span className="flex items-center gap-1.5 font-medium">{r.restricted && <FileLock2 className="size-3.5 text-fg-muted" />}{r.title}</span>, sortValue: (r) => r.title },
     { key: "kind", header: "Type", cell: (r) => r.kind, sortValue: (r) => r.kind },
     { key: "grade", header: "Grade", cell: (r) => <span className="font-mono">{r.grade}</span> },
     { key: "info", header: "Basis", cell: (r) => <InfoStatusBadge status={r.info} /> },
-    { key: "status", header: "Status", cell: (r) => <Badge tone={r.status === "approved" ? "success" : r.status === "pending" ? "warning" : "neutral"}>{r.status}</Badge>, sortValue: (r) => r.status },
+    { key: "status", header: "Status", cell: (r) => <Badge tone={r.status === "approved" ? (isExpired(r) ? "neutral" : "success") : r.status === "pending" ? "warning" : "neutral"}>{r.status === "approved" && isExpired(r) ? "expired" : r.status}</Badge>, sortValue: (r) => r.status },
     { key: "exp", header: "Review / expiry", cell: (r) => <span className="font-mono text-[13px]">{r.expires}</span>, sortValue: (r) => r.expires },
   ];
   return (
-    <Page title="Intelligence" sub="Reports, alerts and briefings. Grading follows your organisation's handling code.">
-      <DataTable columns={cols} rows={list} onRowClick={setSel} activeId={sel?.id} />
-      <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
+    <Page title="Intelligence" sub="Reports, alerts and briefings. Grading follows your organisation's handling code." actions={s.can("intel.write") ? <Button onClick={() => setNewOpen(true)}><Plus /> New intelligence</Button> : undefined}>
+      <IntelDialog open={newOpen} onOpenChange={setNewOpen} onCreated={(item) => { setView(item.status === "pending" ? "pending" : "feed"); setSelId(item.id); }} />
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="w-full max-w-sm"><SearchField value={q} onValueChange={setQ} placeholder="Search title, reference, source or text" /></div>
+        <Chip active={view === "feed"} onClick={() => setView("feed")}>Current feed</Chip>
+        <Chip active={view === "alerts"} onClick={() => setView("alerts")}>Alerts</Chip>
+        {(approver || pending.length > 0) && <Chip active={view === "pending"} onClick={() => setView("pending")}>Pending approval <span className="text-fg-muted">{pending.length}</span></Chip>}
+        <Chip active={view === "all"} onClick={() => setView("all")}>Everything</Chip>
+      </div>
+      {rows.length === 0 ? <EmptyState title="No intelligence here" body={s.intel.length ? "Nothing matches this view. Try another tab or search." : s.can("intel.write") ? "Create the first report with New intelligence." : "Approved intelligence for your sites will appear here."} /> : <DataTable columns={cols} rows={rows} pageSize={10} onRowClick={(row) => setSelId(row.id)} activeId={sel?.id} />}
+      <Drawer open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel ? `${sel.kind} · ${sel.ref}` : ""}>
           {sel && <div className="grid gap-4 p-5 text-sm">
-            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}</div>
-            <p>{sel.body}</p>
-            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Expires</dt><dd>{sel.expires}</dd></dl>
-            {sel.status === "pending" && <div className="flex gap-2">
-              <Button onClick={() => { setList((l) => l.map((x) => (x.id === sel.id ? { ...x, status: "approved" } : x))); setSel(null); toast({ tone: "success", title: "Approved for distribution" }); }}><Check /> Approve</Button>
-              <Button variant="secondary" onClick={() => { setList((l) => l.map((x) => (x.id === sel.id ? { ...x, status: "rejected" } : x))); setSel(null); }}>Reject</Button>
-            </div>}
+            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}{isExpired(sel) && <Badge tone="neutral">Past review date</Badge>}</div>
+            <p className="whitespace-pre-wrap">{sel.body}</p>
+            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Recorded</dt><dd><Timestamp iso={sel.at} withDate /></dd><dt className="text-fg-muted">Review by</dt><dd>{sel.expires}</dd></dl>
+            {sel.status === "pending" && (approver ? <div className="flex gap-2"><Button onClick={() => decide(sel, "approved")}><Check /> Approve</Button><Button variant="secondary" onClick={() => decide(sel, "rejected")}>Reject</Button></div> : <p className="rounded-lg bg-surface-sunken p-3 text-fg-secondary">Waiting for an approver to review this report.</p>)}
           </div>}
         </DrawerContent>
       </Drawer>
@@ -233,157 +283,9 @@ function Intelligence() {
   );
 }
 
-/* ---------- Records ---------- */
-function Records() {
-  const s = useOpero();
-  const openRecord = (ref: string) => { s.setSurface("mobile"); s.nav.reset("record", { ref }); };
-  return (
-    <Page title="Records" sub="One record per person, vehicle, location, organisation and item of property, linked to every incident it appears in. Access is role-based and every view is audited.">
-      <Tabs defaultValue="index">
-        <TabsList variant="line"><TabsTrigger value="index">Opero Records</TabsTrigger><TabsTrigger value="reviews">Review queue</TabsTrigger><TabsTrigger value="problems">Problems</TabsTrigger><TabsTrigger value="quality">Data quality</TabsTrigger><TabsTrigger value="exclusions">Exclusions</TabsTrigger><TabsTrigger value="forms">Form submissions</TabsTrigger><TabsTrigger value="medical">Medical</TabsTrigger></TabsList>
-        <TabsContent value="index" className="pt-4"><DataTable rows={s.records.filter((r) => !r.mergedInto)} onRowClick={(r) => openRecord(r.ref)} columns={[
-          { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "k", header: "Type", cell: (r) => R.kindLabel[r.kind] },
-          { key: "t", header: "Record", cell: (r) => (r.access === "restricted" && !s.can("records.persons") ? <span className="text-fg-muted">Restricted</span> : <span className={cn("font-medium", r.kind === "vehicle" && "font-mono")}>{r.title}</span>) },
-          { key: "f", header: "Flags", cell: (r) => <FlagChips r={r} max={2} /> }, { key: "inv", header: "Involvements", cell: (r) => <span className="font-mono text-[13px]">{r.involvements.length}</span> },
-          { key: "basis", header: "Basis", cell: (r) => <InfoStatusBadge status={r.info} /> }, { key: "rev", header: "Review by", cell: (r) => <span className="font-mono text-[13px]">{r.review}</span> },
-        ]} /></TabsContent>
-        <TabsContent value="reviews" className="pt-4"><DataTable rows={s.reviews} columns={[
-          { key: "ref", header: "Record", cell: (r) => <Ref>{r.recordRef}</Ref> }, { key: "ty", header: "Type", cell: (r) => r.recordType }, { key: "t", header: "Title", cell: (r) => r.title }, { key: "by", header: "Submitted by", cell: (r) => r.by },
-          { key: "c", header: "Checks", cell: (r) => <span className="text-xs">{r.checks.length} · {r.checks.filter((c) => /outstanding|No |not /i.test(c)).length} to look at</span> },
-          { key: "st", header: "State", cell: (r) => <Badge tone={r.state === "awaiting" ? "warning" : r.state === "approved" ? "success" : "neutral"}>{r.state}</Badge> },
-        ]} /></TabsContent>
-        <TabsContent value="problems" className="pt-4"><DataTable rows={s.problems} columns={[
-          { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "t", header: "Problem", cell: (r) => <span className="font-medium">{r.title}</span> }, { key: "o", header: "Owner", cell: (r) => r.owner },
-          { key: "a", header: "Actions done", cell: (r) => <span className="font-mono text-[13px]">{r.actions.filter((x) => x.done).length}/{r.actions.length}</span> }, { key: "i", header: "Incidents", cell: (r) => r.incidents.length },
-          { key: "st", header: "Status", cell: (r) => <Badge tone={r.status === "open" ? "warning" : "info"}>{r.status}</Badge> }, { key: "rv", header: "Review", cell: (r) => <span className="font-mono text-[13px]">{r.review}</span> },
-        ]} /></TabsContent>
-        <TabsContent value="quality" className="pt-4"><DataQuality /></TabsContent>
-        <TabsContent value="exclusions" className="pt-4"><DataTable rows={D.exclusions} columns={[
-          { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "sub", header: "Subject", cell: (r) => r.subject }, { key: "scope", header: "Scope", cell: (r) => r.scope.join(", ") },
-          { key: "st", header: "Status", cell: (r) => <Badge tone={r.status === "active" ? "info" : r.status === "pending" ? "warning" : "neutral"}>{r.status}</Badge> }, { key: "end", header: "Ends", cell: (r) => <span className="font-mono text-[13px]">{r.end}</span> }, { key: "b", header: "Breaches", cell: (r) => r.breaches },
-        ]} /></TabsContent>
-        <TabsContent value="forms" className="pt-4"><DataTable rows={s.submissions} columns={[
-          { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "t", header: "Form", cell: (r) => r.title }, { key: "inc", header: "Incident", cell: (r) => (r.incidentRef ? <Ref>{r.incidentRef}</Ref> : "—") },
-          { key: "st", header: "State", cell: (r) => <Badge tone={r.state === "queued" ? "warning" : "success"}>{r.state === "queued" ? "On device" : r.state}</Badge> }, { key: "at", header: "Submitted", cell: (r) => <Timestamp iso={r.at} withDate /> },
-        ]} /></TabsContent>
-        <TabsContent value="medical" className="pt-4">
-          {s.can("medical.clinical") ? <DataTable rows={s.medical} columns={[
-            { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "p", header: "Patient", cell: (r) => r.patientInitials }, { key: "c", header: "Complaint", cell: (r) => r.complaint }, { key: "d", header: "Documentation", cell: (r) => r.documentation },
-          ]} /> : <div className="grid gap-4">
-            <RestrictedState reason="Medical records are held in a separate clinical store. Your role sees counts and redacted summaries only." />
-            <DataTable rows={s.medical} columns={[
-              { key: "ref", header: "Reference", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "inc", header: "Incident", cell: (r) => (r.incidentRef ? <Ref>{r.incidentRef}</Ref> : "—") },
-              { key: "sum", header: "Summary", cell: () => <span className="text-fg-muted">Medical assistance provided</span> }, { key: "at", header: "Time", cell: (r) => <Timestamp iso={r.reportedAt} /> },
-            ]} />
-          </div>}
-        </TabsContent>
-      </Tabs>
-    </Page>
-  );
-}
-
-/** Possible duplicates (same first name, surname sounds alike) and flags due for review. */
-function DataQuality() {
-  const s = useOpero();
-  const people = s.records.filter((r) => r.kind === "person" && !r.mergedInto);
-  const pairs: [typeof people[number], typeof people[number]][] = [];
-  people.forEach((a, i) => people.slice(i + 1).forEach((b) => { if (a.title.split(" ")[0].toUpperCase() === b.title.split(" ")[0].toUpperCase() && R.soundsLike(a.title.split(" ").pop()!) === R.soundsLike(b.title.split(" ").pop()!)) pairs.push([a, b]); }));
-  const due = s.records.flatMap((r) => r.flags.filter((f) => f.until <= "2027-01-31").map((f) => ({ id: `${r.ref}-${f.id}`, r, f })));
-  return (
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Panel title={`Possible duplicates · ${pairs.length}`}>
-        {pairs.length ? pairs.map(([a, b]) => (
-          <div key={a.ref + b.ref} className="flex items-center justify-between gap-3 rounded-md border border-border p-3 text-sm">
-            <span><Ref>{a.ref}</Ref> {a.title} <span className="text-fg-muted">({a.involvements.length} link{a.involvements.length === 1 ? "" : "s"})</span><br /><Ref>{b.ref}</Ref> {b.title} <span className="text-fg-muted">({b.involvements.length} link{b.involvements.length === 1 ? "" : "s"})</span></span>
-            <Button size="sm" variant="secondary" disabled={!s.can("ops.supervise")} onClick={() => { const [keep, drop] = a.involvements.length >= b.involvements.length ? [a, b] : [b, a]; s.setRecords((xs) => xs.map((x) => x.ref === keep.ref ? { ...x, involvements: [...x.involvements, ...drop.involvements], flags: [...x.flags, ...drop.flags], fields: [...x.fields, ["Also recorded as", drop.title] as [string, string]] } : x.ref === drop.ref ? { ...x, mergedInto: keep.ref } : x)); s.log(`Merged ${drop.ref} into this record`, keep.ref); toast({ tone: "success", title: "Merged", description: `${drop.ref} merged into ${keep.ref}.` }); }}>Merge</Button>
-          </div>)) : <p className="text-sm text-fg-muted">No possible duplicates.</p>}
-        {!s.can("ops.supervise") && <p className="text-xs text-fg-muted">Only supervisors can merge records.</p>}
-      </Panel>
-      <Panel title={`Flags due for review · ${due.length}`}>
-        <DataTable rows={due} columns={[{ key: "r", header: "Record", cell: (x) => <Ref>{x.r.ref}</Ref> }, { key: "f", header: "Flag", cell: (x) => x.f.label }, { key: "u", header: "Review by", cell: (x) => <span className="font-mono text-[13px]">{x.f.until}</span> }, { key: "b", header: "Set by", cell: (x) => x.f.by }]} />
-      </Panel>
-    </div>
-  );
-}
-
-/* ---------- Evidence ---------- */
-function EvidencePage() {
-  const s = useOpero();
-  const [selId, setSelId] = React.useState(s.evidence[0]?.id ?? "");
-  const sel = s.evidence.find((x) => x.id === selId) ?? s.evidence[0];
-  if(!sel)return (
-    <Page title="Opero Evidence" sub="Body-worn video, CCTV, photos and uploads in one place. Originals are hashed on upload and never changed. Every view, copy and share is in the chain of custody.">
-      <EmptyState title="No evidence yet" body="Captured or uploaded evidence will appear here." action={s.can("evidence")?<Button onClick={()=>{s.setSurface("mobile");s.nav.reset("evidence-new");}}><Paperclip/>Add evidence</Button>:undefined}/>
-    </Page>
-  );
-  const live = (sel.shares ?? []).filter((x) => !x.revoked);
-  return (
-    <Page title="Opero Evidence" sub="Body-worn video, CCTV, photos and uploads in one place. Originals are hashed on upload and never changed. Every view, copy and share is in the chain of custody.">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-        <DataTable rows={s.evidence} onRowClick={(r) => setSelId(r.id)} activeId={sel.id} columns={[
-          { key: "ref", header: "Evidence ID", cell: (r) => <Ref>{r.ref}</Ref> }, { key: "t", header: "Item", cell: (r) => <span className="font-medium">{r.title}</span> }, { key: "k", header: "Type", cell: (r) => r.kind.toUpperCase() },
-          { key: "c", header: "Copy", cell: (r) => <Badge tone={r.copy === "original" ? "solid" : "outline"}>{r.copy}</Badge> }, { key: "inc", header: "Incident", cell: (r) => (r.incident ? <Ref>{r.incident}</Ref> : <Badge tone="warning">Untagged</Badge>) },
-          { key: "cat", header: "Categories", cell: (r) => <span className="text-xs">{(r.categories ?? []).join(", ") || "None"}</span> }, { key: "sh", header: "Shared", cell: (r) => <span className="font-mono text-xs">{(r.shares ?? []).filter((x) => !x.revoked).length}</span> },
-        ]} />
-        <Panel title={sel.title} action={<Ref>{sel.ref}</Ref>}>
-          <EvidencePreview kind={sel.kind} copy={sel.copy} reference={sel.ref} title={sel.title} duration={sel.duration} hash={sel.hash} />
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs"><dt className="text-fg-muted">Source</dt><dd>{sel.origin ?? "Upload"}</dd><dt className="text-fg-muted">Owner</dt><dd>{sel.owner ?? "Unknown"}</dd><dt className="text-fg-muted">Retention</dt><dd>{sel.retention ?? "Default"}</dd>{sel.derivedFrom && <><dt className="text-fg-muted">Copy of</dt><dd className="font-mono">{sel.derivedFrom}</dd></>}</dl>
-          {live.length > 0 && <div className="grid gap-1 text-xs"><p className="text-sm font-semibold">Shared with police</p>{live.map((x) => <p key={x.id}>{x.to}, {x.force}{x.policeRef ? ` (${x.policeRef})` : ""}{x.pending ? " · awaiting approval" : ""} · expires {x.expires.slice(0, 10)}</p>)}</div>}
-          <p className="text-sm font-semibold">Chain of custody</p>
-          <ol className="grid gap-2 text-sm">{sel.custody.map((c, i) => <li key={i} className="flex gap-2"><Timestamp iso={c.at} /><span>{c.action}<span className="block text-xs text-fg-muted">{c.who}</span></span></li>)}</ol>
-          <div className="flex gap-2"><Button variant="secondary" size="sm" onClick={() => { s.setSurface("mobile"); s.nav.reset("evidence-item", { id: sel.id }); }}>Open in viewer</Button><Button variant="secondary" size="sm" onClick={async () => {
-            try {
-              await services.evidence.recordAction(sel.ref, "Chain of custody exported as CSV");
-              const item = await services.evidence.get(sel.ref);
-              if (!item) throw new Error("Evidence is no longer available.");
-              const rows = [["Evidence reference","Time","Officer","Action"],...item.custody.map((entry)=>[item.ref,entry.at,entry.who,entry.action])];
-              const url=URL.createObjectURL(new Blob([toCsv(rows)],{type:"text/csv;charset=utf-8"}));
-              const link=document.createElement("a");link.href=url;link.download=`${item.ref}-custody.csv`;link.click();URL.revokeObjectURL(url);
-              toast({title:"Custody report downloaded"});
-            } catch(error) {toast({tone:"critical",title:"Custody report unavailable",description:error instanceof Error?error.message:"Try again."});}
-          }}><ShieldCheck /> Custody report (CSV)</Button></div>
-        </Panel>
-      </div>
-    </Page>
-  );
-}
-
 /* ---------- Connect ---------- */
 function Connect() {
   return <ChatWorkspace className="h-full" />;
-}
-
-/* ---------- Reports ---------- */
-function SecurityReports(){
-  const s=useOpero();
-  if(!s.can("reports")&&!s.can("admin"))return <RestrictedState reason="Your role does not have access to reports."/>;
-  const download=(name:string,rows:unknown[][])=>{const url=URL.createObjectURL(new Blob([toCsv(rows)],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download=name;link.click();URL.revokeObjectURL(url);};
-  return <Page title="Security reports" sub="Download the records currently available to your account. These exports contain sensitive operational information.">
-    <Panel title="Incident register"><p className="text-sm text-fg-secondary">Up to the latest 1,000 incidents from sites your account can access.</p><Button variant="secondary" onClick={()=>download("opero-incidents.csv",[["Reference","Title","Category","Priority","Status","Site ID","Reported at"],...s.incidents.map((item)=>[item.ref,item.title,item.category,item.priority,item.status,item.siteId,item.reportedAt])])}><Download/>Download incidents CSV</Button></Panel>
-    <Panel title="Daily occurrence register"><p className="text-sm text-fg-secondary">Occurrence entries currently loaded for your account. Use the daily occurrence book to filter by site or date.</p><Button variant="secondary" onClick={()=>download("opero-occurrences.csv",[["Reference","Recorded at","Site ID","Author","Category","Entry"],...s.occurrences.map((item)=>[item.ref??item.id,item.at,item.siteId??"Unassigned legacy entry",item.by,item.type,item.text])])}><Download/>Download occurrence CSV</Button></Panel>
-  </Page>;
-}
-
-function Reports() {
-  if(dataSource==="api")return <SecurityReports/>;
-  const reports = [
-    ...R.REPORTS.map((x) => [x.name, x.desc, x.schedule]),
-    ["Daily operational summary", "All sites · PDF", "Scheduled 06:00 daily"], ["Incident trends by category", "Last 90 days · interactive", "On demand"], ["Patrol compliance", "By site and officer", "Weekly, Monday"],
-    ["Response times", "Median and 90th percentile by discipline", "Weekly"], ["Medical activity (aggregate)", "No patient-identifiable data", "Per event"], ["Exclusions and breaches", "Active, expiring, breached", "Monthly"],
-    ["Evidence disclosure log", "Requests and releases", "Monthly"], ["Officer welfare", "Lone working, assistance requests, check-ins", "Weekly"], ["Audit and access", "Restricted record access with justifications", "Monthly"],
-  ];
-  return (
-    <Page title="Reports" sub="Scheduled and on-demand reports. Exports are watermarked and audited.">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {reports.map(([t, d, w]) => (
-          <div key={t} className="grid content-start gap-2 rounded-lg border border-border bg-surface p-4">
-            <FileBarChart className="size-5 text-primary" /><p className="font-semibold">{t}</p><p className="text-sm text-fg-secondary">{d}</p><p className="text-xs text-fg-muted">{w}</p>
-            <div className="mt-1 flex gap-2"><Button size="sm" variant="secondary" onClick={() => toast({ title: "Generating report", description: t })}><Eye /> View</Button><Button size="sm" variant="ghost" onClick={() => toast({ title: "Export queued", description: `${t} (PDF, audited)` })}><Download /> Export</Button></div>
-          </div>
-        ))}
-      </div>
-    </Page>
-  );
 }
 
 export type { PortalSection };

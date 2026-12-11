@@ -22,7 +22,7 @@ import { applyRuntimePreferences } from "./preferences";
 import { useOperationalCollection, flushOperationalWrites, persistOperationalWrites, restoreOperationalWrites, usePendingWrites, resolveOperationalConflict } from "./operational-collection";
 
 export type Surface = "hub" | "auth" | "mobile" | "command" | "portal";
-export type PortalSection = "Overview" | "Operations" | "Incidents" | "Intelligence" | "Records" | "Evidence" | "Communications" | "Daily occurrence" | "Reports" | "Administration";
+export type PortalSection = "Overview" | "Incidents" | "Intelligence" | "Communications" | "Daily occurrence" | "Administration";
 export type Screen = { name: string; params?: Record<string, string> };
 export type Submission = { id: string; ref: string; templateId: string; title: string; at: string; values: Record<string, unknown>; state: "draft" | "queued" | "submitted" | "awaiting-approval" | "returned" | "handed-over"; siteId?: string; incidentRef?: string; note?: string };
 /** A link from a notebook entry or statement to an item in Opero Evidence. Incidents link by tagging. */
@@ -124,6 +124,7 @@ function useStoreState() {
   const [medical, setMedical, replaceMedical] = useOperationalCollection("medical", D.medical, dataSource === "api" ? backendIdentity : null);
   const [staff, setStaff, replaceStaff] = useOperationalCollection("staff", D.staff, dataSource === "api" ? backendIdentity : null);
   const [documents, setDocuments, replaceDocuments] = useOperationalCollection<OperationalDocument>("documents", D.documents.map((item) => ({id:item.id,ref:item.id,title:item.title,kind:item.kind,content:"",status:"published" as const,siteId:item.site === "all" ? undefined : item.site,templateId:"blank",updatedAt:item.updated,updatedBy:""})), dataSource === "api" ? backendIdentity : null);
+  const [intel, setIntel, replaceIntel] = useOperationalCollection("intel", D.intel, dataSource === "api" ? backendIdentity : null);
   const [notifications, setNotifications, replaceNotifications] = useOperationalCollection("notifications", D.notifications, dataSource === "api" ? backendIdentity : null);
   const [audit, setAudit] = React.useState(dataSource === "api" ? [] : D.audit);
   const [submissions, setSubmissions, replaceSubmissions] = useOperationalCollection<Submission>("submissions", [
@@ -173,7 +174,7 @@ function useStoreState() {
       D.notifications.splice(0, D.notifications.length, ...(collections.notifications ?? []) as typeof D.notifications);
       D.persons.splice(0, D.persons.length, ...(collections.persons ?? []) as typeof D.persons);
       D.vehicles.splice(0, D.vehicles.length, ...(collections.vehicles ?? []) as typeof D.vehicles);
-      D.intel.splice(0, D.intel.length, ...(collections.intel ?? []) as typeof D.intel);
+      replaceIntel((collections.intel ?? []) as typeof D.intel);
       D.exclusions.splice(0, D.exclusions.length, ...(collections.exclusions ?? []) as typeof D.exclusions);
       replaceDocuments((collections.documents ?? []) as OperationalDocument[]);
       D.channels.splice(0, D.channels.length, ...(collections.channels ?? []) as typeof D.channels);
@@ -183,7 +184,7 @@ function useStoreState() {
       setLoadError(null);
     }).catch((error) => { if (current) setLoadError(error instanceof Error ? error.message : "Reconnect and try again."); });
     return () => { current = false; };
-  }, [backendUser, backendIdentity, loadAttempt, replaceDocuments, replaceClinicalReports, replaceBriefings, replaceEvidenceLinks, replaceMedical, replaceMessages, replaceNotebook, replaceNotifications, replaceOccurrences, replacePatrols, replaceProblems, replaceRecords, replaceReviews, replaceStaff, replaceSubmissions, replaceSync, replaceTasks]);
+  }, [backendUser, backendIdentity, loadAttempt, replaceDocuments, replaceClinicalReports, replaceBriefings, replaceEvidenceLinks, replaceMedical, replaceMessages, replaceNotebook, replaceNotifications, replaceIntel, replaceOccurrences, replacePatrols, replaceProblems, replaceRecords, replaceReviews, replaceStaff, replaceSubmissions, replaceSync, replaceTasks]);
 
   React.useEffect(()=>{
     const screenName=stack[stack.length-1]?.name;
@@ -316,7 +317,7 @@ function useStoreState() {
     surface, setSurface, backendUser, setBackendUser, portalSection, setPortalSection, roleId, setRoleId, role, envId, setEnvId, env, terms, siteId, setSiteId, site, online, setOnline, duty, setDuty, locked, setLocked,
     disabledApps, setDisabledApps, termOverrides, setTermOverrides, favs, setFavourites, apps, hiddenCount, can, justified, setJustified, jurisdictionBySite, setJurisdictionBySite, jurisdictionFor, jurisdiction,
     stack, screen: stack[stack.length - 1], nav, openApp, addChannel, markChannelRead,
-    incidents, setIncidents, replaceIncidents, notebook, setNotebook, tasks, setTasks, briefings, setBriefings, patrols, setPatrols, occurrences, setOccurrences, beginOccurrenceRefresh, finishOccurrenceRefresh,
+    incidents, setIncidents, replaceIncidents, intel, setIntel, notebook, setNotebook, tasks, setTasks, briefings, setBriefings, patrols, setPatrols, occurrences, setOccurrences, beginOccurrenceRefresh, finishOccurrenceRefresh,
     clinicalReports, setClinicalReports, messages, setMessages, beginMessageRefresh, finishMessageRefresh, medical, setMedical, staff, setStaff, notifications, setNotifications, audit, setAudit, log, submissions, setSubmissions,
     sync: dataSource === "api" ? pendingWrites.map((item) => ({ id: item.collection, ref: item.conflicts[0]?.reference ?? item.collection, label: item.collection, state: item.state === "saving" ? "syncing" as const : item.state === "conflict" ? "conflict" as const : item.state === "failed" ? "failed" as const : "queued" as const })) : sync, setSync, commit, flushSync, lastSync, unfinished, notify, evidence, setEvidence, evidenceLinks, setEvidenceLinks, custody,
     documents, setDocuments, records, setRecords, recordBy, involvedIn, problems, setProblems, reviews, setReviews,

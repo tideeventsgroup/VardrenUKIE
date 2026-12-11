@@ -1,8 +1,8 @@
 "use client";
 import * as React from "react";
 import {
-  AlertTriangle, Bell, ChevronLeft, ChevronRight, CircleHelp, Clock, LayoutDashboard, LayoutGrid, ListChecks, LogIn, MessagesSquare, MonitorDot,
-  Phone, Settings2, Smartphone, Star, Stethoscope, FilePlus2,
+  AlertTriangle, Bell, ChevronLeft, ChevronRight, CircleHelp, Clock, LayoutDashboard, LayoutGrid, LogIn, MessagesSquare,
+  NotebookPen, Settings2, Smartphone, Star, FilePlus2, Check,
 } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Avatar } from "@/components/ui/avatar";
@@ -37,7 +37,8 @@ export function Launcher({ go }: { go: Go }) {
   const unreadChat = D.channels.filter((channel) => !channel.restricted || canSupervise).reduce((sum, channel) => sum + channel.unread, 0);
   const unreadNotifications = s.notifications.filter((item) => !item.read).length;
   const openIncidents = s.incidents.filter((item) => item.status !== "closed");
-  const pendingTasks = s.tasks.filter((item) => !item.done);
+  const visibleIds = new Set(D.channels.filter((channel) => !channel.restricted || canSupervise).map((channel) => channel.id));
+  const needsAck = s.messages.filter((message) => message.ack?.required && !message.ack.by.includes(D.me.name) && visibleIds.has(message.channel)).length;
 
   const firstName = dataSource === "api" ? (s.backendUser && !s.backendUser.includes("@") ? s.backendUser.split(" ")[0] : "") : D.me.name.split(" ")[0];
   const greeting = hour === null ? "Welcome" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -63,8 +64,7 @@ export function Launcher({ go }: { go: Go }) {
 
   const workspaces = [
     { id: "mobile", title: "Opero Mobile", body: "Your shift, notebook and forms", Icon: Smartphone, run: () => go("mobile") },
-    { id: "command", title: "Opero Command", body: "Control room and live incidents", Icon: MonitorDot, run: () => go("command") },
-    { id: "portal", title: "Desktop portal", body: "Records, evidence and reports", Icon: LayoutDashboard, run: () => go("portal") },
+    { id: "portal", title: "Desktop portal", body: "Incidents, intelligence and occurrences", Icon: LayoutDashboard, run: () => go("portal") },
     { id: "chat", title: "Chat", body: unreadChat ? `${unreadChat} unread` : "Messages and shared files", Icon: MessagesSquare, run: openChat },
     { id: "admin", title: "Administration", body: "People, modules and audit", Icon: Settings2, run: () => go("admin") },
   ];
@@ -72,7 +72,7 @@ export function Launcher({ go }: { go: Go }) {
   const quick = [
     { label: "Report an incident", Icon: AlertTriangle, run: () => { const app = byId.get("incidents"); if (app) open(app); else go("mobile"); } },
     { label: "Write an occurrence entry", Icon: FilePlus2, run: () => { const app = byId.get("occurrence-book"); if (app) open(app); else go("mobile"); } },
-    { label: `Contact ${s.terms.control}`, Icon: Phone, run: () => { s.nav.reset("home"); s.nav.push("safety"); go("mobile"); } },
+    { label: "Write a notebook entry", Icon: NotebookPen, run: () => { s.nav.reset("home"); s.nav.push("notebook-new"); go("mobile"); } },
     { label: "Open chat", Icon: MessagesSquare, run: openChat },
     { label: "Help and support", Icon: CircleHelp, run: () => setHelpOpen(true) },
   ];
@@ -106,7 +106,7 @@ export function Launcher({ go }: { go: Go }) {
   const status = [
     { label: "Open incidents", value: openIncidents.length, Icon: AlertTriangle, run: () => { s.setPortalSection("Incidents"); go("portal"); } },
     { label: "Unread messages", value: unreadChat, Icon: MessagesSquare, run: openChat },
-    { label: "Outstanding tasks", value: pendingTasks.length, Icon: ListChecks, run: () => { s.nav.reset("home"); s.nav.push("tasks"); go("mobile"); } },
+    { label: "Awaiting your acknowledgement", value: needsAck, Icon: Check, run: openChat },
     { label: "Unread notifications", value: unreadNotifications, Icon: Bell, run: () => { s.nav.reset("activity"); go("mobile"); } },
   ];
 
@@ -167,11 +167,6 @@ export function Launcher({ go }: { go: Go }) {
                   {favApps.length > 0 && section("Favourites", favApps)}
                   {groups.map(({ group, apps }) => section(groupNames[group], apps))}
                   {s.hiddenCount > 0 && <p className="text-xs text-fg-muted">{s.hiddenCount} more application{s.hiddenCount === 1 ? " is" : "s are"} not available for your role.</p>}
-                  {dataSource === "mock" && (
-                    <button type="button" onClick={() => { s.setRoleId("paramedic"); s.setEnvId("events"); s.setFavourites(null); s.nav.reset("home"); s.nav.push("medical"); go("mobile"); }} className="flex items-center gap-3 rounded-xl border border-dashed border-border p-3.5 text-left text-sm hover:border-primary">
-                      <Stethoscope className="size-5 text-primary" /><span><span className="font-semibold">Try Opero Medical</span><span className="block text-xs text-fg-muted">Open the demonstration as a paramedic with the full ePRF.</span></span>
-                    </button>
-                  )}
                 </>
               )}
             </div>

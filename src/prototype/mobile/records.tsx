@@ -17,6 +17,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { useOpero, D } from "../store";
+import { IntelDialog, useIntelDecision } from "../intel/intel-form";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
 
 function Gate({ cap, reason, children }: { cap: Parameters<ReturnType<typeof useOpero>["can"]>[0]; reason: string; children: React.ReactNode }) {
@@ -37,12 +38,14 @@ function Photo({ label }: { label: string }) {
 export function IntelFeed() {
   const s = useOpero();
   const [f, setF] = React.useState<"all" | "alerts" | "pending">("all");
-  const list = D.intel.filter((x) => (f === "all" ? x.status === "approved" || s.can("intel.approve") : f === "alerts" ? x.kind === "Operational alert" : x.status === "pending"));
+  const [newOpen, setNewOpen] = React.useState(false);
+  const list = s.intel.filter((x) => (f === "all" ? x.status === "approved" || s.can("intel.approve") : f === "alerts" ? x.kind === "Operational alert" : x.status === "pending"));
   return (
     <Gate cap="intel.read" reason="Intelligence is limited to authorised roles.">
-      <ScreenHeader title="Intelligence" subtitle="Feed for your region and sites" actions={s.can("intel.write") ? <Button size="sm" onClick={() => s.nav.push("app", { appId: "sightings", mode: "new" })}><Plus /> Submit</Button> : undefined} />
+      <ScreenHeader title="Intelligence" subtitle="Feed for your region and sites" actions={s.can("intel.write") ? <Button size="sm" onClick={() => setNewOpen(true)}><Plus /> New</Button> : undefined} />
+      <IntelDialog open={newOpen} onOpenChange={setNewOpen} />
       <Body>
-        <Chips value={f} onChange={setF} options={[{ id: "all", label: "Feed" }, { id: "alerts", label: "Alerts" }, ...(s.can("intel.approve") ? [{ id: "pending" as const, label: "Pending approval", count: D.intel.filter((x) => x.status === "pending").length }] : [])]} />
+        <Chips value={f} onChange={setF} options={[{ id: "all", label: "Feed" }, { id: "alerts", label: "Alerts" }, ...(s.can("intel.approve") ? [{ id: "pending" as const, label: "Pending approval", count: s.intel.filter((x) => x.status === "pending").length }] : [])]} />
         {list.map((x) => (
           <button key={x.id} onClick={() => s.nav.push("intel-detail", { id: x.id })} className="grid gap-1 rounded-lg border border-border bg-surface p-3.5 text-left hover:border-border-strong">
             <span className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-wide text-fg-muted"><span>{x.kind} · <Ref className="normal-case">{x.ref}</Ref></span><Timestamp iso={x.at} /></span>
@@ -57,27 +60,27 @@ export function IntelFeed() {
 }
 export function IntelDetail() {
   const s = useOpero();
-  const x = D.intel.find((i) => i.id === s.screen.params?.id)!;
-  const [status, setStatus] = React.useState(x.status);
+  const decide = useIntelDecision();
+  const x = s.intel.find((i) => i.id === s.screen.params?.id);
+  if (!x) return <><ScreenHeader title="Intelligence" /><Body><p className="text-sm text-fg-muted">This item is no longer available.</p></Body></>;
   if (x.restricted && !s.can("ops.supervise")) return <><ScreenHeader title={x.ref} /><Body><RestrictedState reason="This intelligence has restricted distribution." /></Body></>;
   return (
     <>
       <ScreenHeader title={x.ref} subtitle={x.kind} />
       <Body>
         <h2 className="text-lg font-semibold">{x.title}</h2>
-        <div className="flex flex-wrap gap-1"><InfoStatusBadge status={x.info} /><Badge tone="outline">Grade {x.grade}</Badge>{status === "pending" ? <Badge tone="warning">Pending approval</Badge> : status === "approved" ? <Badge tone="success">Approved</Badge> : <Badge tone="neutral">Rejected</Badge>}</div>
-        <p className="rounded-lg border border-border bg-surface p-4 text-md leading-relaxed">{x.body}</p>
+        <div className="flex flex-wrap gap-1"><InfoStatusBadge status={x.info} /><Badge tone="outline">Grade {x.grade}</Badge>{x.status === "pending" ? <Badge tone="warning">Pending approval</Badge> : x.status === "approved" ? <Badge tone="success">Approved</Badge> : <Badge tone="neutral">Rejected</Badge>}{x.restricted && <RestrictionBadge level="restricted" />}</div>
+        <p className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-4 text-md leading-relaxed">{x.body}</p>
         <Group>
           <KV k="Source" v={x.source} /><KV k="Grade" v={`${x.grade} (source reliability / information assessment)`} /><KV k="Recorded" v={<Timestamp iso={x.at} withDate className="text-sm text-fg" />} />
           <KV k="Review / expiry" v={x.expires} /><KV k="Distribution" v={x.distribution} />
         </Group>
-        {s.can("intel.approve") && status === "pending" && (
+        {s.can("intel.approve") && x.status === "pending" && (
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={() => { setStatus("rejected"); s.log("Rejected", x.ref); toast({ title: "Intelligence rejected" }); }}><X /> Reject</Button>
-            <Button onClick={() => { setStatus("approved"); s.log("Approved for distribution", x.ref); toast({ tone: "success", title: "Approved", description: `Distributed to ${x.distribution}.` }); }}><Check /> Approve</Button>
+            <Button variant="secondary" onClick={() => decide(x, "rejected")}><X /> Reject</Button>
+            <Button onClick={() => decide(x, "approved")}><Check /> Approve</Button>
           </div>
         )}
-        <Button variant="ghost" onClick={() => toast({ title: "Acknowledged", description: "Recorded against your shift." })}><ShieldCheck /> Acknowledge</Button>
       </Body>
     </>
   );

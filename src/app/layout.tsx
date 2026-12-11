@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
   title: { default: "Opero · Operational software for UK security companies", template: "%s · Opero" },
   description: "Opero. Empowering the frontline. One officer. One device. One platform.",
-  openGraph: { siteName: "Opero", type: "website", locale: "en_GB", title: "Opero · Empowering the frontline", description: "One secure platform for incidents, evidence, witness statements and control room operations." },
+  openGraph: { siteName: "Opero", type: "website", locale: "en_GB", title: "Opero · Empowering the frontline", description: "One secure platform for incidents, the occurrence book, notebooks, intelligence and tracked communications." },
 };
 
 export const viewport: Viewport = {

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { NotebookPen, AlertTriangle, Eye, FileSignature, Camera, ClipboardList, Stethoscope, HeartHandshake, TriangleAlert, PackageSearch, Lock, Delete } from "lucide-react";
+import { NotebookPen, AlertTriangle, BookOpenText, Radar, MessagesSquare, Lock, Delete } from "lucide-react";
 import { MobileHeader } from "@/components/shell/mobile-header";
 import { BottomNav, type BottomTab } from "@/components/shell/bottom-nav";
 import { OfflineBanner } from "@/components/patterns/states";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useOpero, D } from "../store";
 import { screens } from "./screens";
 
-const tabs: BottomTab[] = ["home", "search", "activity", "profile"];
+const tabs: BottomTab[] = ["home", "comms", "activity", "profile"];
 
 export function MobileApp() {
   const s = useOpero();
@@ -26,14 +26,9 @@ export function MobileApp() {
   const quick = [
     { label: "Notebook entry", Icon: NotebookPen, go: () => s.nav.push("notebook-new"), show: true },
     { label: s.terms.incident, Icon: AlertTriangle, go: () => s.nav.push("incident-new"), show: true },
-    { label: "Sighting", Icon: Eye, go: () => s.nav.push("app", { appId: "sightings", mode: "new" }), show: s.can("intel.read") },
-    { label: "Statement", Icon: FileSignature, go: () => s.nav.push("app", { appId: "witness-statement", mode: "new" }), show: true },
-    { label: "Evidence", Icon: Camera, go: () => s.nav.push("evidence-new"), show: s.can("evidence") },
-    { label: "Medical", Icon: Stethoscope, go: () => s.nav.push(s.can("medical.clinical") ? "eprf" : "app", s.can("medical.clinical") ? { id: "new" } : { appId: "first-aid", mode: "new" }), show: s.can("medical.firstaid") },
-    { label: "Welfare check", Icon: HeartHandshake, go: () => s.nav.push("app", { appId: "welfare-check", mode: "new" }), show: true },
-    { label: "Hazard", Icon: TriangleAlert, go: () => s.nav.push("app", { appId: "hazard", mode: "new" }), show: s.can("safety") },
-    { label: "Lost property", Icon: PackageSearch, go: () => s.nav.push("record-new", { kind: "property" }), show: true },
-    { label: "Other form", Icon: ClipboardList, go: () => s.nav.push("forms"), show: true },
+    { label: "Occurrence entry", Icon: BookOpenText, go: () => s.nav.push("occurrence"), show: true },
+    { label: "Intelligence", Icon: Radar, go: () => s.nav.push("intel"), show: s.can("intel.read") },
+    { label: "New message", Icon: MessagesSquare, go: () => s.nav.push("comms"), show: true },
   ].filter((q) => q.show);
 
   return (

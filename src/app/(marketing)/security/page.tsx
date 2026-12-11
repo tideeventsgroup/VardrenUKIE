@@ -4,14 +4,14 @@ import { ButtonLink, Container, Eyebrow, Heading, Lead, Section } from "@/compon
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "How Opero protects security operations data: authentication, access control, evidence integrity, audit history and retention.",
+  description: "How Opero protects security operations data: authentication, access control, communications integrity, audit history and retention.",
 };
 
 const areas = [
   { icon: KeyRound, title: "Authentication", points: ["Salted password hashing and HTTP-only session cookies", "Authenticator-app two-factor verification, which administrators can require", "Sessions with an absolute eight-hour lifetime by default", "Saved recovery codes. Using one signs out every session and resets the authenticator", "Rate limits on sign-in, sign-up and recovery"] },
-  { icon: UsersRound, title: "Access control", points: ["Permissions by role, adjustable by your administrators", "People only see the sites they are assigned to", "Medical and safeguarding content limited to qualified, permitted staff", "Approval workflows for incidents, intelligence, exclusions, clinical records and evidence", "Review and sign out of devices and sessions from the admin area"] },
-  { icon: FolderLock, title: "Evidence integrity", points: ["Files stored privately and fingerprinted with SHA-256 on upload", "Originals are never altered. Copies are separate, linked records", "Integrity can be re-checked against the stored hash on demand", "Chain of custody recorded for views, copies and shares", "Sharing is approved, time-limited and revocable"] },
-  { icon: ScrollText, title: "Audit and retention", points: ["Audit history for sensitive actions and administrative changes", "Locked notebook and clinical content protected against rewriting", "Retention review on a schedule you set. Nothing is deleted automatically", "Witness approval links expire and can only be used once"] },
+  { icon: UsersRound, title: "Access control", points: ["Permissions by role, adjustable by your administrators", "People only see the sites they are assigned to", "Restricted intelligence limited to supervisors", "Approval workflows for incidents and intelligence", "Review and sign out of devices and sessions from the admin area"] },
+  { icon: FolderLock, title: "Communications integrity", points: ["Sent messages cannot be edited or deleted", "Acknowledgements are recorded against the person who gave them", "Shared files are stored privately and opened through short-lived links", "Previews and downloads of shared files are written to the audit history", "Restricted channels are limited to supervisors and control"] },
+  { icon: ScrollText, title: "Audit and retention", points: ["Audit history for sensitive actions and administrative changes", "Finalised notebook entries are locked, and amendments are recorded alongside the original", "Retention review on a schedule you set. Nothing is deleted automatically"] },
   { icon: Lock, title: "Data protection", points: ["Application data held in a private database and storage, accessed only through the Opero server", "Integration credentials encrypted before they are stored", "The browser never receives database credentials", "Database access for public roles is removed from application tables"] },
   { icon: WifiOff, title: "Working offline", points: ["Pending records are encrypted on the device with non-extractable keys", "Records are scoped to the person’s account and organisation", "Conflicts are shown and resolved by a person, not overwritten", "Clearing browser data also clears unsent records, so sync promptly"] },
 ];
@@ -23,7 +23,7 @@ export default function SecurityPage() {
         <Container>
           <Eyebrow tone="dark">Security</Eyebrow>
           <Heading as="h1" tone="dark" className="mt-4 max-w-3xl">Built for records that matter.</Heading>
-          <Lead tone="dark" className="mt-5 max-w-2xl">Security companies hold sensitive information about people, incidents and evidence. Opero is designed so that your organisation controls who can reach it, and every important action leaves a trace.</Lead>
+          <Lead tone="dark" className="mt-5 max-w-2xl">Security companies hold sensitive information about people, incidents and intelligence. Opero is designed so that your organisation controls who can reach it, and every important action leaves a trace.</Lead>
         </Container>
       </section>
 
@@ -50,8 +50,8 @@ export default function SecurityPage() {
           <div className="flex items-center gap-3"><ClipboardList className="size-6 text-(--opero-signal-blue)" aria-hidden /><Eyebrow>Good to know</Eyebrow></div>
           <Heading className="mt-3">Honest about what the platform does and doesn’t do.</Heading>
           <div className="mt-6 grid gap-4 leading-relaxed text-slate-700">
-            <p>A share link for evidence is a bearer link. It does not independently confirm who opens it, and a viewer can save what they can see, so only share it with the people who should have it.</p>
-            <p>Opero helps your organisation keep and protect its records. It does not replace your own policies, data protection assessments or legal advice, and statement wording should be reviewed by your own legal adviser for each jurisdiction before you rely on it.</p>
+            <p>Anyone who can open a conversation can save the files shared in it, so add people to channels and groups with care. Emergency alerts are messages in Opero. They do not contact the emergency services and are not a monitored alarm.</p>
+            <p>Opero helps your organisation keep and protect its records. It does not replace your own policies, data protection assessments or legal advice.</p>
           </div>
           <ButtonLink href="/contact" arrow className="mt-8">Ask us a security question</ButtonLink>
         </div>

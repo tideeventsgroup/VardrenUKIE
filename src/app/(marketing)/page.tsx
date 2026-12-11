@@ -2,46 +2,46 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BellRing, ClipboardCheck, FileSignature, Lock, MessagesSquare, Radio, Settings2, ShieldCheck, Smartphone, UsersRound, Building2, Store, Ticket, ArrowRight, FolderLock, WifiOff, ScrollText } from "lucide-react";
 import { ButtonLink, Container, Eyebrow, Heading, Lead, Section } from "@/components/marketing/ui";
-import { ConsoleMock, IntegrityMock, OfflineMock, PhoneMock } from "@/components/marketing/visuals";
+import { ConsoleMock, OfflineMock, PhoneMock } from "@/components/marketing/visuals";
 
 export const metadata: Metadata = {
   title: "Operational software for UK security companies",
-  description: "Opero gives security companies one secure platform for incidents, evidence, witness statements, handovers and control room operations. One officer. One device. One platform.",
+  description: "Opero gives security companies one secure platform for incidents, the daily occurrence book, officer notebooks, intelligence and tracked communications. One officer. One device. One platform.",
 };
 
 const problems = [
   { title: "Paper notebooks and photos", body: "Handwritten notes are hard to search, easy to lose and slow to turn into something a client or a court can use." },
-  { title: "Messaging apps and spreadsheets", body: "Evidence in personal phones, incidents in chat threads and handovers in a spreadsheet leave you without a single, reliable record." },
+  { title: "Messaging apps and spreadsheets", body: "Instructions in personal chat threads and incidents in spreadsheets leave you unable to prove who was told what, and when." },
   { title: "Tools that stop at the control room", body: "Control sees one picture and officers see another. Supervisors chase updates by phone instead of seeing them as they happen." },
 ];
 
 const modules = [
-  { icon: Smartphone, name: "Opero Mobile", body: "A focused workspace on the officer’s own device: notebook, incidents, patrols, handover and an emergency alert within reach." },
-  { icon: Radio, name: "Opero Command", body: "A live operational picture for control rooms and supervisors, so everyone works from the same record." },
-  { icon: FolderLock, name: "Opero Evidence", body: "Evidence is hashed on upload, originals stay locked, and every action is added to the chain of custody." },
-  { icon: FileSignature, name: "Witness statements", body: "Statements follow the wording rules for the site’s jurisdiction and can be shared with a witness by private link to sign or query." },
-  { icon: MessagesSquare, name: "Opero Connect", body: "Direct messages, groups and announcements tied to your sites, with files and read receipts kept inside your organisation." },
-  { icon: Settings2, name: "Opero Admin", body: "Roles, sites, members, retention and integrations managed by your own administrators, without a call to a vendor." },
+  { icon: Smartphone, name: "Opero Mobile", body: "A focused workspace on the officer’s own device: notebook, incidents, the occurrence book and chat, with an emergency alert within reach." },
+  { icon: ScrollText, name: "Incidents", body: "Report, review and close incidents with priorities, timelines and a linked chat channel. Export the register to CSV for clients." },
+  { icon: ClipboardCheck, name: "Daily occurrence book", body: "A tamper-evident daily log for each site. Entries cannot be edited or deleted, and corrections are added as new entries." },
+  { icon: FileSignature, name: "Officer notebook", body: "Pocket-notebook entries that are finalised and locked, with amendments recorded alongside the original." },
+  { icon: Radio, name: "Intelligence", body: "Reports, alerts and briefings graded by source and information, approved before they are shared, with review dates." },
+  { icon: MessagesSquare, name: "Opero Chat", body: "Direct messages, groups, site and incident channels, priority broadcasts with tracked acknowledgement, check-ins and file previews." },
 ];
 
 const audiences = [
   { icon: Building2, title: "Contract guarding", body: "Run many sites and clients from one platform, with each officer seeing only the sites they are assigned to." },
-  { icon: Store, title: "Retail and loss prevention", body: "Record incidents, person and vehicle information and exclusions consistently, and package evidence for the police." },
-  { icon: Ticket, title: "Events and door supervision", body: "Event control logs, briefings, zones, medical coordination and emergency escalation in one place." },
-  { icon: UsersRound, title: "Control rooms", body: "Dispatch and monitor incidents, welfare checks and communications without re-keying anything from paper." },
+  { icon: Store, title: "Retail and loss prevention", body: "Record incidents consistently and share graded intelligence with the stores that need it." },
+  { icon: Ticket, title: "Events and door supervision", body: "Send tracked broadcasts to every channel at once and see who has acknowledged." },
+  { icon: UsersRound, title: "Control rooms", body: "Brief, check on and coordinate officers from one conversation view, with incidents linked in." },
 ];
 
 const steps = [
-  { n: "01", title: "Capture it once", body: "Officers record incidents, notes, photos and statements on their device with guided forms. Records are saved as they type." },
+  { n: "01", title: "Capture it once", body: "Officers record incidents, notebook entries and occurrences on their device. Records are saved as they type and queued if the signal drops." },
   { n: "02", title: "Control it live", body: "Supervisors and control see updates as they arrive, review and approve through workflows you configure, and keep everyone informed." },
-  { n: "03", title: "Close it out properly", body: "Evidence, statements and the audit trail stay together, ready for the client, the police or your own review." },
+  { n: "03", title: "Close it out properly", body: "The record, the conversation and the audit trail stay together, ready for the client, the police or your own review." },
 ];
 
 const controls = [
   "Sign-in with authenticator-app two-factor verification",
   "Role-based access, limited to the sites a person works at",
   "Eight-hour sessions, with sign-out of other devices",
-  "Private evidence storage with short-lived access links",
+  "Private file storage with short-lived access links",
   "Audit history for sensitive actions and approvals",
   "Retention review you schedule. No automatic deletion",
 ];
@@ -55,7 +55,7 @@ export default function Home() {
           <div>
             <Eyebrow tone="dark">Operational software for security companies</Eyebrow>
             <Heading as="h1" tone="dark" className="mt-5">Empowering the frontline.</Heading>
-            <Lead tone="dark" className="mt-6 max-w-xl">Opero gives your officers, supervisors and control room one secure platform for incidents, evidence, witness statements and handovers. Captured once, on the officer’s device, and ready when the client or the police ask for it.</Lead>
+            <Lead tone="dark" className="mt-6 max-w-xl">Opero gives your officers, supervisors and control room one secure platform for incidents, the occurrence book, notebooks, intelligence and tracked communications. Captured once, on the officer’s device, and ready when the client or the police ask for it.</Lead>
             <div className="mt-9 flex flex-wrap gap-3">
               <ButtonLink href="/contact" arrow>Request a demo</ButtonLink>
               <ButtonLink href="/platform" variant="secondaryDark">Explore the platform</ButtonLink>
@@ -120,19 +120,17 @@ export default function Home() {
       </Section>
 
       <Section tone="navy">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div>
-            <Eyebrow tone="dark">Evidence you can stand behind</Eyebrow>
-            <Heading tone="dark" className="mt-3">Originals stay untouched. Every step is recorded.</Heading>
-            <Lead tone="dark" className="mt-4">Files are fingerprinted with a SHA-256 hash when they are uploaded and can be re-checked at any time. Copies are separate records linked back to the original, and sharing with the police is approved, time-limited and revocable.</Lead>
-            <ul className="mt-6 grid gap-3 text-slate-200">
-              {["Chain of custody for every viewing, copy and share", "Integrity check on demand against the stored hash", "Supervisor approval before anything is disclosed"].map((item) => (
-                <li key={item} className="flex gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-(--opero-light-blue)" aria-hidden />{item}</li>
-              ))}
-            </ul>
-          </div>
-          <IntegrityMock />
+        <div className="max-w-3xl">
+          <Eyebrow tone="dark">Communications built for security</Eyebrow>
+          <Heading tone="dark" className="mt-3">Know who was told, who has read it and who needs a call.</Heading>
+          <Lead tone="dark" className="mt-4">Opero Chat keeps operational messaging inside your organisation, with the controls a control room expects. Messages cannot be edited or deleted after they are sent.</Lead>
         </div>
+        <ul className="mt-10 grid gap-4 text-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+          {["Priority levels: normal, urgent and critical", "Broadcasts to several channels with acknowledgement tracking", "Welfare check-in requests answered with one tap", "Emergency alerts that must be acknowledged", "Incident channels with the incident linked in", "Image, PDF and text previews inside the conversation"].map((item) => (
+            <li key={item} className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-4"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-(--opero-light-blue)" aria-hidden />{item}</li>
+          ))}
+        </ul>
+        <p className="mt-6 max-w-3xl text-sm text-slate-400">Emergency alerts are messages in Opero. They do not contact the emergency services and are not a monitored alarm. Call 999 if anyone is in danger.</p>
       </Section>
 
       <Section>
@@ -170,7 +168,7 @@ export default function Home() {
           <div>
             <Eyebrow>Security and control</Eyebrow>
             <Heading className="mt-3">You decide who sees what.</Heading>
-            <Lead className="mt-4">Sensitive records such as medical, safeguarding and statements are protected by permissions your organisation controls, with the actions that matter written to an audit history.</Lead>
+            <Lead className="mt-4">Sensitive records such as restricted intelligence are protected by permissions your organisation controls, with the actions that matter written to an audit history.</Lead>
             <ButtonLink href="/security" variant="secondaryLight" arrow className="mt-8">How Opero protects your data</ButtonLink>
           </div>
           <ul className="grid gap-3 sm:grid-cols-2">
