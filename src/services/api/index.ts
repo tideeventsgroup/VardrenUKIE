@@ -128,6 +128,7 @@ export const apiServices: OperoServices = {
     async uploadFile(file,channelId,requestId,scope){return sendFile("/api/communications/attachment",file,{organizationId:scope.split("/")[0],expectedUserId:scope.split("/")[1],channelId,requestId},scope.split("/")[0],"File could not be sent.");}
   },
   handovers: { accept: (reference) => rpc("handovers.accept",reference) },
+  references: { allocate: (type) => rpc("references.allocate",{type}), async link(from,to,relation="related"){await rpc("links.add",{from,to,relation});}, links: (reference) => rpc("links.list",{reference}) },
   statements: {
     approvalStatus: (reference) => rpc("statements.approvalStatus", reference),
     async issueApproval(reference) {
