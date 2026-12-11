@@ -8,6 +8,6 @@ export function Input({ className, type = "text", ...props }: React.InputHTMLAtt
   return <input type={type} data-slot="input" className={cn(inputBase, "h-11 sm:h-10", className)} {...props} />;
 }
 
-export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return <textarea data-slot="textarea" className={cn(inputBase, "min-h-28 py-2.5 leading-relaxed", className)} {...props} />;
 }

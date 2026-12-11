@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/patterns/states";
 import { services, dataSource } from "@/services";
+import { isEvent } from "@/domain/message-thread";
 import { useOpero, D, nextRef } from "../store";
 import type { Incident, Person, ResourceStatus } from "@/services/mock/data/ops";
 
@@ -299,7 +300,7 @@ function ResourceBoard({ siteId, onAssign, canAssign }: { siteId: string; onAssi
 function Comms({ incRef }: { incRef?: string }) {
   const s = useOpero();
   const ch = D.channels.find((c) => !!incRef && c.incident === incRef) ?? (dataSource === "mock" ? D.channels.find((c) => c.id === "ch-rva") : undefined);
-  const msgs = ch ? s.messages.filter((m) => m.channel === ch.id).slice(-6) : [];
+  const msgs = ch ? s.messages.filter((m) => m.channel === ch.id && !isEvent(m)).slice(-6) : [];
   const [t, setT] = React.useState("");
   const send = () => { if(!ch || !t.trim())return; s.setMessages((m) => [...m, { id: crypto.randomUUID(), channel: ch.id, from: D.me.name, at: nowIso(), text: t.trim() }]); setT(""); };
   return (
