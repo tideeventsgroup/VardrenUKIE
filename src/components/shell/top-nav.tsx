@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { AlertTriangle, Bell, BookOpenText, BookMarked, Radio, FolderLock, ChevronDown, Eye, HelpCircle, LayoutDashboard, MessagesSquare, Search, Moon, Settings2, Sun } from "lucide-react";
+import { AlertTriangle, Bell, BookOpenText, BookMarked, Radio, FolderLock, BarChart3, ChevronDown, Eye, HelpCircle, LayoutDashboard, MessagesSquare, Search, Moon, Settings2, Sun } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { useInstall } from "@/components/providers/pwa";
 import { toast } from "@/components/ui/toast";
 
-export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Control", "Records", "Codes", "Administration"] as const;
+export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Control", "Records", "Insights", "Codes", "Administration"] as const;
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */
@@ -64,7 +64,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   );
 }
 
-const railIcons = { Overview: LayoutDashboard, Incidents: AlertTriangle, "Daily occurrence": BookOpenText, Intelligence: Eye, Communications: MessagesSquare, Control: Radio, Records: FolderLock, Codes: BookMarked, Administration: Settings2 } as const;
+const railIcons = { Overview: LayoutDashboard, Incidents: AlertTriangle, "Daily occurrence": BookOpenText, Intelligence: Eye, Communications: MessagesSquare, Control: Radio, Records: FolderLock, Insights: BarChart3, Codes: BookMarked, Administration: Settings2 } as const;
 
 /** Left navigation rail for the desktop portal (Microsoft 365 style). Small screens use the tab row in TopNav. */
 export function PortalRail({ active, sections, onChange, badges = {} }: { active: PortalSection; sections: readonly PortalSection[]; onChange: (s: PortalSection) => void; badges?: Partial<Record<PortalSection, number>> }) {
