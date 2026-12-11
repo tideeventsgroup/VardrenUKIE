@@ -19,7 +19,9 @@ import { documentSchema } from "@/domain/document";
 import { handoverEligibility } from "@/domain/handover";
 import { workspacePreferences } from "@/domain/admin";
 import { referencePrefixes, organisationCode, parseReference } from "@/domain/codes";
+import { kindById, registerProblem, type RegisterRecord } from "@/domain/registers";
 
+const isSupervisorOrCommand = (ctx: Context) => can(ctx, "ops.supervise") || can(ctx, "command");
 const object = z.record(z.string(), z.unknown());
 const collectionInput = z.object({ collection: z.string().max(64), previous: z.array(object).max(5000), next: z.array(object).max(5000) });
 const incidentInput = z.object({
@@ -99,6 +101,22 @@ async function syncCollection(ctx: Context, raw: unknown) {
     check(error);
     assertWrite(ctx, collection, payload, original?.created_by ?? ctx.user.id);
     if (original && !canReadRecord(ctx, collection, original.payload as Record<string, unknown>, original.created_by)) throw new HttpError(403, "This record is restricted.");
+    if (collection === "registers") {
+      const next = payload as unknown as RegisterRecord;
+      const kind = kindById(String(next.kind));
+      if (!kind) throw new HttpError(400, "Unknown record kind.");
+      if (next.ref !== reference) throw new HttpError(400, "A record's reference cannot be changed.");
+      if (kind.supervisorWrites && !isSupervisorOrCommand(ctx)) throw new HttpError(403, `Only supervisors or control can manage ${kind.plural.toLowerCase()}.`);
+      const problem = registerProblem(original ? (original.payload as unknown as RegisterRecord) : null, next);
+      if (problem) throw new HttpError(400, problem);
+      if (next.history.at(-1)?.by !== ctx.officer.name) throw new HttpError(400, "History entries must be made by the signed-in account.");
+      if (!original) {
+        if (next.createdBy !== ctx.user.id) throw new HttpError(400, "The author must be the signed-in account.");
+        const loose = ctx.db as unknown as { from(table: string): { select(cols: string): { eq(col: string, value: string): { eq(col: string, value: string): { maybeSingle(): Promise<{ data: { allocated_by: string } | null }> } } } } };
+        const { data: registered } = await loose.from("record_registry").select("allocated_by").eq("organization_id", ctx.organization.id).eq("reference", reference).maybeSingle();
+        if (!registered || registered.allocated_by !== ctx.user.id) throw new HttpError(400, "Allocate a reference from the server before saving this record.");
+      }
+    }
     if(collection === "documents"){
       const doc=documentSchema.parse(payload);
       if(!documentFileUnchanged(original ? original.payload as Record<string,unknown> : null,doc))throw new HttpError(403,"Files must be added through the document upload workflow.");
