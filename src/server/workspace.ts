@@ -18,6 +18,7 @@ import { documentFileUnchanged } from "./document-integrity";
 import { documentSchema } from "@/domain/document";
 import { handoverEligibility } from "@/domain/handover";
 import { workspacePreferences } from "@/domain/admin";
+import { referencePrefixes, organisationCode, parseReference } from "@/domain/codes";
 
 const object = z.record(z.string(), z.unknown());
 const collectionInput = z.object({ collection: z.string().max(64), previous: z.array(object).max(5000), next: z.array(object).max(5000) });
@@ -254,6 +255,36 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const entry=z.object({requestId:z.uuid(),siteId:z.uuid(),type:z.enum(["General","Shift","Operational","Incident","Health and safety","Visitor"]),text:z.string().trim().min(1).max(10000)}).parse(input);
       if(!ctx.sites.some((site)=>site.id===entry.siteId))throw new HttpError(403,"This site is not available to your account.");
       const {data,error}=await ctx.db.rpc("create_occurrence_entry",{p_organization_id:ctx.organization.id,p_site_id:entry.siteId,p_actor_id:ctx.user.id,p_request_id:entry.requestId,p_type:entry.type,p_text:entry.text});check(error);return data;
+    }
+    case "references.allocate": {
+      requireCapability(ctx,"ops.core");
+      const body=z.object({type:z.string().length(3)}).parse(input);
+      if(!referencePrefixes.some((prefix)=>prefix.code===body.type))throw new HttpError(400,"Choose a supported record type.");
+      const loose=ctx.db as unknown as {rpc(name:string,args:Record<string,unknown>):Promise<{data:unknown;error:{message:string}|null}>};
+      const {data,error}=await loose.rpc("allocate_reference",{p_organization_id:ctx.organization.id,p_actor_id:ctx.user.id,p_type:body.type,p_org_code:organisationCode(ctx.organization.slug),p_year:new Date().getUTCFullYear()});
+      if(error||typeof data!=="string")throw new HttpError(409,"A reference could not be allocated. Retry.");
+      await audit(ctx,"Reference allocated",body.type,data);
+      return data;
+    }
+    case "links.add": {
+      requireCapability(ctx,"ops.core");
+      const body=z.object({from:z.string().max(40),to:z.string().max(40),relation:z.string().regex(/^[a-z-]{2,40}$/).default("related")}).parse(input);
+      const a=parseReference(body.from),b=parseReference(body.to);
+      if(!a||!b)throw new HttpError(400,"Both records need a valid Opero reference.");
+      const loose=ctx.db as unknown as {from(table:string):{insert(row:Record<string,unknown>):Promise<{error:{code?:string;message:string}|null}>}};
+      const {error}=await loose.from("record_links").insert({organization_id:ctx.organization.id,from_reference:body.from,to_reference:body.to,relation:body.relation,created_by:ctx.user.id});
+      if(error&&error.code!=="23505")throw new HttpError(409,"The link could not be saved.");
+      await audit(ctx,"Records linked","link",`${body.from} > ${body.to}`);
+      return {ok:true};
+    }
+    case "links.list": {
+      requireCapability(ctx,"ops.core");
+      const body=z.object({reference:z.string().max(40)}).parse(input);
+      if(!parseReference(body.reference))throw new HttpError(400,"Enter a valid Opero reference.");
+      const loose=ctx.db as unknown as {from(table:string):{select(cols:string):{eq(col:string,value:string):{or(filter:string):{limit(count:number):Promise<{data:Record<string,string>[]|null;error:{message:string}|null}>}}}}};
+      const {data,error}=await loose.from("record_links").select("from_reference,to_reference,relation,created_at").eq("organization_id",ctx.organization.id).or(`from_reference.eq.${body.reference},to_reference.eq.${body.reference}`).limit(200);
+      if(error)throw new HttpError(409,"Links could not be loaded.");
+      return data??[];
     }
     case "communications.markRead": {
       const body=z.object({channelId:z.string().min(1).max(160),through:z.iso.datetime({offset:true})}).parse(input);

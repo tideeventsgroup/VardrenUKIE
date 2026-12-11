@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { AlertTriangle, Bell, BookOpenText, ChevronDown, Eye, HelpCircle, LayoutDashboard, MessagesSquare, Search, Moon, Settings2, Sun } from "lucide-react";
+import { AlertTriangle, Bell, BookOpenText, BookMarked, ChevronDown, Eye, HelpCircle, LayoutDashboard, MessagesSquare, Search, Moon, Settings2, Sun } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { useTheme } from "@/components/providers/theme-provider";
 import { useInstall } from "@/components/providers/pwa";
 import { toast } from "@/components/ui/toast";
 
-export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Administration"] as const;
+export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Codes", "Administration"] as const;
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */
@@ -64,7 +64,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   );
 }
 
-const railIcons = { Overview: LayoutDashboard, Incidents: AlertTriangle, "Daily occurrence": BookOpenText, Intelligence: Eye, Communications: MessagesSquare, Administration: Settings2 } as const;
+const railIcons = { Overview: LayoutDashboard, Incidents: AlertTriangle, "Daily occurrence": BookOpenText, Intelligence: Eye, Communications: MessagesSquare, Codes: BookMarked, Administration: Settings2 } as const;
 
 /** Left navigation rail for the desktop portal (Microsoft 365 style). Small screens use the tab row in TopNav. */
 export function PortalRail({ active, sections, onChange, badges = {} }: { active: PortalSection; sections: readonly PortalSection[]; onChange: (s: PortalSection) => void; badges?: Partial<Record<PortalSection, number>> }) {
@@ -76,7 +76,7 @@ export function PortalRail({ active, sections, onChange, badges = {} }: { active
           <button key={section} type="button" onClick={() => onChange(section)} aria-current={on ? "page" : undefined} title={section}
             className={cn("relative mx-1.5 flex flex-col items-center gap-1 rounded-md px-1 py-2 text-2xs font-medium leading-tight transition-colors", on ? "bg-primary-subtle text-primary" : "text-fg-secondary hover:bg-surface-hover hover:text-fg")}>
             {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
-            <Icon className="size-5" /><span className="text-center">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section}</span>
+            <Icon className="size-5" /><span className="text-center">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section === "Codes" ? "Codes" : section}</span>
             {badge ? <span className="absolute right-2 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
           </button>
         );
@@ -95,7 +95,7 @@ export function PortalBottomBar({ active, sections, onChange, badges = {} }: { a
           <button key={section} type="button" onClick={() => onChange(section)} aria-current={on ? "page" : undefined}
             className={cn("relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-medium", on ? "text-primary" : "text-fg-muted")}>
             {on && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b-full bg-primary" />}
-            <Icon className="size-5" /><span className="max-w-full truncate">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section}</span>
+            <Icon className="size-5" /><span className="max-w-full truncate">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section === "Codes" ? "Codes" : section}</span>
             {badge ? <span className="absolute right-1/4 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
           </button>
         );
