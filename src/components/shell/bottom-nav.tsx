@@ -1,12 +1,12 @@
 "use client";
 import * as React from "react";
-import { Home, Search, Plus, Activity, UserRound } from "lucide-react";
+import { Home, MessagesSquare, Plus, Activity, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type BottomTab = "home" | "search" | "create" | "activity" | "profile";
+export type BottomTab = "home" | "comms" | "create" | "activity" | "profile";
 const tabs: { id: BottomTab; label: string; Icon: React.ElementType }[] = [
   { id: "home", label: "Home", Icon: Home },
-  { id: "search", label: "Search", Icon: Search },
+  { id: "comms", label: "Chat", Icon: MessagesSquare },
   { id: "create", label: "Create", Icon: Plus },
   { id: "activity", label: "Activity", Icon: Activity },
   { id: "profile", label: "Profile", Icon: UserRound },

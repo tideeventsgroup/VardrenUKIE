@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { AlertTriangle, ListChecks, NotebookPen, Radar, ChevronRight, Pencil, Clock3, LayoutGrid, Check, Search as SearchIcon, History, X, FileLock2, Building2, ShieldCheck, Smartphone, LogOut, Lock, Moon, Sun, Wifi, WifiOff, RefreshCw, AlertCircle, UserRound, GitMerge, FolderOpen } from "lucide-react";
+import { AlertTriangle, MessagesSquare, NotebookPen, Radar, ChevronRight, Pencil, Clock3, LayoutGrid, Check, Search as SearchIcon, History, X, FileLock2, Building2, ShieldCheck, Smartphone, LogOut, Lock, Moon, Sun, Wifi, WifiOff, RefreshCw, AlertCircle, UserRound, GitMerge, FolderOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,8 +28,7 @@ import { Body, SectionTitle, Group, ListRow, ScreenHeader, Chips, KV } from "./k
 export function Home() {
   const s = useOpero();
   const mySiteIncidents = s.incidents.filter((i) => i.siteId === s.siteId && i.status !== "closed");
-  const openTasks = s.tasks.filter((t) => !t.done);
-  const alerts = D.intel.filter((x) => x.status === "approved" && x.kind !== "Site information");
+  const alerts = s.intel.filter((x) => x.status === "approved" && x.kind !== "Site information");
   const [endOpen, setEndOpen] = React.useState(false);
   const [activeShift,setActiveShift]=React.useState<import("@/domain/types").Shift | null>(null);
   const [shiftStatus,setShiftStatus]=React.useState("Loading…");
@@ -58,32 +57,13 @@ export function Home() {
         </div>
       </section>
 
-      {/* Next up: task-led actions that open the right form, already filled in */}
-      {openTasks.some((t) => t.action) && (
-        <section className="grid gap-2">
-          <SectionTitle action={<button onClick={() => s.nav.push("tasks")} className="text-sm font-medium text-link">All tasks</button>}>Next up</SectionTitle>
-          <div className="overflow-hidden rounded-lg border border-brand bg-surface dark:border-primary">
-            {openTasks.filter((t) => t.action).slice(0, 3).map((t, i) => (
-              <button key={t.id} onClick={() => s.nav.push(t.action!.screen, t.action!.params)} className={cn("flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-surface-hover", i > 0 && "border-t border-border", i === 0 && "bg-brand text-white hover:bg-navy-700 dark:bg-primary dark:hover:bg-primary-hover")}>
-                <span className="min-w-0 flex-1">
-                  <span className={cn("block font-mono text-2xs uppercase tracking-wide", i === 0 ? "text-light-blue dark:text-white/80" : "text-fg-muted")}>Due <Timestamp iso={t.due} className={i === 0 ? "text-inherit" : undefined} /> · {t.from}</span>
-                  <span className="block truncate font-semibold">{t.action!.label}</span>
-                  <span className={cn("block truncate text-xs", i === 0 ? "text-white/75" : "text-fg-muted")}>{t.title}</span>
-                </span>
-                <ChevronRight className="size-5 shrink-0" />
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* Counters */}
       <div className="grid grid-cols-3 gap-2">
         {[
           { label: "Shift folder", n: s.unfinished.length, Icon: FolderOpen, go: () => s.nav.push("shift"), sub: "to finish", warn: s.unfinished.length > 0 },
-          { label: "Tasks", n: openTasks.length, Icon: ListChecks, go: () => s.nav.push("tasks") },
+          { label: "Unread chat", n: D.channels.filter((c) => !c.restricted || s.can("ops.supervise") || s.can("command")).reduce((sum, c) => sum + c.unread, 0), Icon: MessagesSquare, go: () => s.nav.push("comms"), warn: false },
           { label: `Active ${s.terms.incidents.toLowerCase()}`, n: mySiteIncidents.length, Icon: AlertTriangle, go: () => s.nav.push("incidents") },
-        ].map(({ label, n, Icon, go, sub, warn }: { label: string; n: number; Icon: typeof ListChecks; go: () => void; sub?: string; warn?: boolean }) => (
+        ].map(({ label, n, Icon, go, sub, warn }: { label: string; n: number; Icon: React.ElementType; go: () => void; sub?: string; warn?: boolean }) => (
           <button key={label} onClick={go} className={cn("rounded-lg border bg-surface p-3 text-left hover:border-border-strong", warn ? "border-warning" : "border-border")}>
             <Icon className={cn("size-4", warn ? "text-warning-text" : "text-fg-muted")} />
             <p className="mt-1.5 text-xl font-semibold tabular">{n}</p>
@@ -240,7 +220,7 @@ export function SearchScreen() {
     ...s.records.filter((r) => !r.mergedInto).map((r) => { const hide = r.access === "restricted" && !s.can("records.persons"); return { type: (r.kind === "person" ? "Persons" : r.kind === "vehicle" ? "Vehicles" : "Records") as Cat, ref: r.ref, title: hide ? `Restricted ${r.kind} record` : r.title, meta: hide ? "" : r.subtitle, source: r.source, info: r.info, restricted: r.access === "restricted", locked: hide, go: () => s.nav.push("record", { ref: r.ref }) }; }),
     ...s.incidents.map((i) => ({ type: "Incidents" as Cat, ref: i.ref, title: i.title, meta: `${i.category} · ${i.sub}`, source: D.sites.find((x) => x.id === i.siteId)!.name, go: () => s.nav.push("incident", { id: i.id }) })),
     ...D.exclusions.map((e) => ({ type: "Exclusions" as Cat, ref: e.ref, title: e.subject, meta: `${e.status} · ${e.scope[0]}`, source: "Meridian Security", restricted: true, locked: !s.can("security.ops"), go: () => s.nav.push("exclusion", { id: e.id }) })),
-    ...D.intel.map((x) => ({ type: "Intelligence" as Cat, ref: x.ref, title: x.title, meta: `${x.kind} · grade ${x.grade}`, source: x.source, info: x.info, restricted: x.restricted, locked: !s.can("intel.read") || (x.restricted && !s.can("ops.supervise")), go: () => s.nav.push("intel-detail", { id: x.id }) })),
+    ...s.intel.map((x) => ({ type: "Intelligence" as Cat, ref: x.ref, title: x.title, meta: `${x.kind} · grade ${x.grade}`, source: x.source, info: x.info, restricted: x.restricted, locked: !s.can("intel.read") || (x.restricted && !s.can("ops.supervise")), go: () => s.nav.push("intel-detail", { id: x.id }) })),
     ...s.notebook.map((n) => ({ type: "Notebook" as Cat, ref: n.ref, title: n.text, meta: n.category, source: "My notebook", go: () => s.nav.push("notebook-entry", { id: n.id }) })),
     ...s.evidence.map((e) => ({ type: "Evidence" as Cat, ref: e.ref, title: e.title, meta: e.copy === "original" ? "Original" : "Working copy", source: e.incident, restricted: true, locked: !s.can("evidence"), go: () => s.nav.push("evidence-item", { id: e.id }) })),
     ...s.documents.filter((d) => d.status === "published" && (!d.siteId || d.siteId === s.site.id)).map((d) => ({ type: "Documents" as Cat, ref: d.ref, title: d.title, meta: `Updated ${d.updatedAt.slice(0,10)}`, source: "Document library", go: () => s.nav.push("documents", {ref:d.ref}) })),

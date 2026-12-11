@@ -4,19 +4,15 @@ import { catalogue, groupNames, type AppGroup } from "@/config/catalogue";
 
 export const metadata: Metadata = {
   title: "Platform",
-  description: "Every module in Opero: incidents, notebooks, evidence, statements, medical and welfare records, health and safety, and event control.",
+  description: "Opero modules: incidents, the daily occurrence book, officer notebooks, intelligence, communications and administration.",
 };
 
-const groupBlurbs: Record<AppGroup, string> = {
-  core: "The everyday record: notes, incidents, tasks, patrols, handover and documents.",
-  intel: "Intelligence reports, person and vehicle records, sightings, investigations and cases, with evidence and statements attached.",
-  medical: "Medical incidents, welfare and safeguarding, restricted to people with the right qualification and permission.",
-  security: "Access, keys, alarms and the records that follow physical interventions, ejections and searches.",
-  safety: "Inspections, risk assessments, near misses, fire safety and RIDDOR review in one place.",
-  events: "Event control logs, zones, capacity, briefings, escalation and debriefing.",
+const groupBlurbs: Partial<Record<AppGroup, string>> = {
+  core: "The everyday record: notebook entries, incidents, the daily occurrence book and chat.",
+  intel: "Graded intelligence reports, alerts and briefings with approval and review dates.",
 };
 
-const order: AppGroup[] = ["core", "intel", "security", "medical", "safety", "events"];
+const order: AppGroup[] = ["core", "intel"];
 
 export default function PlatformPage() {
   return (
@@ -25,16 +21,16 @@ export default function PlatformPage() {
         <Container>
           <Eyebrow tone="dark">Platform</Eyebrow>
           <Heading as="h1" tone="dark" className="mt-4 max-w-3xl">One platform for the whole operation.</Heading>
-          <Lead tone="dark" className="mt-5 max-w-2xl">Officers use Opero Mobile, control rooms use Opero Command, and administrators configure the rest. They all read and write the same record, so what an officer saves is what control and supervisors see.</Lead>
+          <Lead tone="dark" className="mt-5 max-w-2xl">Officers use Opero Mobile, supervisors and control use the desktop portal, and administrators configure the rest. They all read and write the same record, so what an officer saves is what control and supervisors see.</Lead>
         </Container>
       </section>
 
       <Section>
         <div className="grid gap-8 md:grid-cols-3">
           {[
-            ["Opero Mobile", "The officer’s workspace on their own device. Guided forms, a notebook, incident reporting, patrol and handover, with an emergency alert always within reach."],
-            ["Opero Command", "A live picture of incidents and communications for control rooms and supervisors, with review queues and approvals."],
-            ["Opero Admin", "Organisation set-up for your administrators: sites, members, roles, retention, integrations and the evidence and approval rules."],
+            ["Opero Mobile", "The officer’s workspace on their own device: a notebook, incident reporting, the occurrence book and chat, with an emergency alert always within reach."],
+            ["Desktop portal", "Incidents, the occurrence book, intelligence approvals and chat for supervisors and control rooms."],
+            ["Opero Admin", "Organisation set-up for your administrators: sites, members, roles, retention, integrations and approval rules."],
           ].map(([name, body]) => (
             <div key={name} className="rounded-2xl border border-slate-200 bg-(--opero-cloud-grey) p-6">
               <h2 className="text-xl font-semibold text-(--opero-midnight-navy)">{name}</h2>
@@ -56,7 +52,7 @@ export default function PlatformPage() {
             return (
               <section key={group} aria-labelledby={`group-${group}`} className="rounded-2xl border border-slate-200 bg-white p-6">
                 <h3 id={`group-${group}`} className="text-lg font-semibold text-(--opero-midnight-navy)">{groupNames[group]}</h3>
-                <p className="mt-1 text-[15px] leading-relaxed text-slate-600">{groupBlurbs[group]}</p>
+                <p className="mt-1 text-[15px] leading-relaxed text-slate-600">{groupBlurbs[group] ?? ""}</p>
                 <ul className="mt-5 grid gap-2 sm:grid-cols-2">
                   {apps.map(({ id, name, Icon }) => (
                     <li key={id} className="flex items-center gap-2.5 text-[15px] text-slate-700">
@@ -73,8 +69,8 @@ export default function PlatformPage() {
       <Section>
         <div className="grid gap-10 lg:grid-cols-3">
           {[
-            ["Roles that match your structure", "Security officers, supervisors, control room operators, medical responders, clinical leads and administrators each get the tools and permissions their job needs, and your administrators can adjust them."],
-            ["Statements by jurisdiction", "Witness and officer statements follow the terminology and signing approach for Scotland, England, Wales or Northern Ireland, based on where the site is."],
+            ["Roles that match your structure", "Security officers, supervisors, control room operators and administrators each get the tools and permissions their job needs, and your administrators can adjust them."],
+            ["Approvals you control", "Choose which roles can approve incidents and intelligence, and who can send broadcasts and check-in requests."],
             ["Connect your other systems", "Store integration credentials securely for rostering and other tools, and preview a roster before you rely on it."],
           ].map(([title, body]) => (
             <div key={title}>

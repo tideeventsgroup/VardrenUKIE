@@ -123,7 +123,11 @@ async function syncCollection(ctx: Context, raw: unknown) {
         if(!isDeepStrictEqual(original.payload,base.get(reference))&&!isDeepStrictEqual(original.payload,payload))await conflict(ctx,collection,reference);
       }
       if(channel.kind==="announcement"&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only control or supervisors can post announcements.");
-      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500)}).optional()}).passthrough().parse(payload);
+      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500)}).optional(),priority:z.enum(["normal","urgent","critical"]).optional(),kind:z.enum(["message","broadcast","checkin","alert","status"]).optional()}).passthrough().parse(payload);
+      if(!original){
+        if((message.kind==="broadcast"||message.kind==="checkin")&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors or control can send broadcasts and check-in requests.");
+        if((message.priority==="critical"||message.kind==="broadcast"||message.kind==="checkin"||message.kind==="alert")&&message.ack?.required!==true)throw new HttpError(400,"Critical messages, broadcasts, check-ins and alerts must require acknowledgement.");
+      }
       if(message.id!==reference)throw new HttpError(400,"Message reference cannot be changed.");
       if(!original&&payload.file!==undefined)throw new HttpError(403,"Files must be sent through the attachment workflow.");
       if(!original&&(message.from!==ctx.officer.name||message.ack?.by.length))throw new HttpError(400,"Messages must identify their sender and start with no acknowledgements.");

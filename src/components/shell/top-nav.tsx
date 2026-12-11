@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/components/providers/theme-provider";
 
-export const portalNav = ["Overview", "Operations", "Incidents", "Daily occurrence", "Intelligence", "Records", "Evidence", "Communications", "Reports", "Administration"] as const;
+export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Administration"] as const;
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */

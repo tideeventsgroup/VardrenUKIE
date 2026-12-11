@@ -332,9 +332,9 @@ export function Chat() {
 const localDateKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
 export function Occurrence({portal=false}:{portal?:boolean}) {
   const s=useOpero();
-  const [text,setText]=React.useState(""),[type,setType]=React.useState("General"),[date,setDate]=React.useState(()=>localDateKey(new Date())),[query,setQuery]=React.useState(""),[busy,setBusy]=React.useState(false);
+  const [text,setText]=React.useState(""),[type,setType]=React.useState("General"),[date,setDate]=React.useState(()=>localDateKey(new Date())),[query,setQuery]=React.useState(""),[typeFilter,setTypeFilter]=React.useState("all"),[busy,setBusy]=React.useState(false);
   const requestId=React.useRef<string | null>(null);
-  const entries=s.occurrences.filter((entry)=>(!entry.siteId||entry.siteId===s.siteId)&&(!date||localDateKey(new Date(entry.at))===date)&&`${entry.text} ${entry.by} ${entry.type} ${entry.ref??entry.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>b.at.localeCompare(a.at));
+  const entries=s.occurrences.filter((entry)=>(typeFilter==="all"||entry.type===typeFilter)&&(!entry.siteId||entry.siteId===s.siteId)&&(!date||localDateKey(new Date(entry.at))===date)&&`${entry.text} ${entry.by} ${entry.type} ${entry.ref??entry.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>b.at.localeCompare(a.at));
   const add=async()=>{
     if(!text.trim()||busy)return;
     if(dataSource==="api"&&(!s.online||!s.backendIdentity)){toast({tone:"warning",title:"Connection required",description:"Connect to record a new occurrence."});return;}
@@ -366,6 +366,7 @@ export function Occurrence({portal=false}:{portal?:boolean}) {
         {!s.online&&<p className="text-xs text-warning-text">Connect to record a new entry.</p>}
       </fieldset>
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"><Field label="Date"><input className="h-10 rounded-md border border-border bg-surface px-3 text-sm" type="date" value={date} onChange={(event)=>setDate(event.target.value)}/></Field><Field label="Search"><SearchField value={query} onValueChange={setQuery} placeholder="Reference, author or text"/></Field><Button variant="secondary" className="self-end" onClick={exportCsv}><Download/> Export CSV</Button></div>
+      <Chips value={typeFilter} onChange={setTypeFilter} options={[{id:"all",label:"All types"},...["General","Shift","Operational","Incident","Health and safety","Visitor"].map((value)=>({id:value,label:value}))]}/>
       <p className="text-xs text-fg-muted">Showing {entries.length} matching entries from the latest 1,000 available to your account. Times use this device’s time zone. Corrections are added as new entries.</p>
       {entries.length?<ol className="grid rounded-lg border border-border bg-surface">{entries.map((entry)=><li key={entry.id} className="grid gap-1 border-b border-border px-3.5 py-3 last:border-0"><div className="flex flex-wrap items-center gap-2 text-xs text-fg-muted"><Timestamp iso={entry.at} withDate/><span>· {entry.by}</span><Badge tone="outline">{entry.type}</Badge>{!entry.siteId&&<Badge tone="warning">Legacy · site unassigned</Badge>}</div><p className="whitespace-pre-wrap text-sm">{entry.text}</p><div className="flex items-center justify-between gap-3"><Ref>{entry.ref??entry.id}</Ref>{entry.siteId===s.siteId&&<Button size="sm" variant="ghost" onClick={()=>{setType("General");setText(`Correction to ${entry.ref??entry.id}: `);requestId.current=null;}}>Add correction</Button>}</div></li>)}</ol>:<p className="text-sm text-fg-muted">No entries match this date and search.</p>}
     </Body>
