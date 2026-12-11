@@ -13,6 +13,7 @@ import { evidenceList } from "./evidence";
 import { channelReadState } from "@/domain/channel-access";
 import { directChannelReference } from "./direct-channel";
 import { messageUpdateAllowed } from "./message-integrity";
+import { eventProblem, isEventKind } from "@/domain/message-thread";
 import { documentFileUnchanged } from "./document-integrity";
 import { documentSchema } from "@/domain/document";
 import { handoverEligibility } from "@/domain/handover";
@@ -123,10 +124,23 @@ async function syncCollection(ctx: Context, raw: unknown) {
         if(!isDeepStrictEqual(original.payload,base.get(reference))&&!isDeepStrictEqual(original.payload,payload))await conflict(ctx,collection,reference);
       }
       if(channel.kind==="announcement"&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only control or supervisors can post announcements.");
-      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500)}).optional(),priority:z.enum(["normal","urgent","critical"]).optional(),kind:z.enum(["message","broadcast","checkin","alert","status"]).optional()}).passthrough().parse(payload);
+      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500)}).optional(),priority:z.enum(["normal","urgent","critical"]).optional(),kind:z.enum(["message","broadcast","checkin","alert","status","reaction","edit","withdraw","pin"]).optional(),replyTo:z.string().min(1).max(160).optional(),mentions:z.array(z.string().min(1).max(200)).max(50).optional(),targetId:z.string().min(1).max(160).optional(),emoji:z.string().min(1).max(16).optional(),op:z.enum(["add","remove"]).optional()}).passthrough().parse(payload);
       if(!original){
         if((message.kind==="broadcast"||message.kind==="checkin")&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors or control can send broadcasts and check-in requests.");
         if((message.priority==="critical"||message.kind==="broadcast"||message.kind==="checkin"||message.kind==="alert")&&message.ack?.required!==true)throw new HttpError(400,"Critical messages, broadcasts, check-ins and alerts must require acknowledgement.");
+      }
+      if(!original){
+        const lookup=async(id:string)=>{const {data,error}=await ctx.db.from("operational_records").select("payload").eq("organization_id",ctx.organization.id).eq("record_type","messages").eq("reference",id).maybeSingle();check(error);return data?(data.payload as Record<string,unknown>):null;};
+        if(isEventKind(message.kind)){
+          if(!message.targetId)throw new HttpError(400,"This action needs a message to act on.");
+          if(payload.file!==undefined||(message.priority!==undefined&&message.priority!=="normal")||message.replyTo||message.mentions?.length)throw new HttpError(400,"Invalid message action.");
+          const canPin=can(ctx,"ops.supervise")||can(ctx,"command")||channel.kind==="direct"||channel.kind==="group";
+          const problem=eventProblem({kind:message.kind,from:message.from,channel:message.channel,emoji:message.emoji,op:message.op,text:message.text,ack:message.ack},await lookup(message.targetId),canPin);
+          if(problem)throw new HttpError(403,problem);
+        }else{
+          if(message.targetId||message.emoji||message.op)throw new HttpError(400,"Invalid message fields.");
+          if(message.replyTo){const quoted=await lookup(message.replyTo);if(!quoted||quoted.channel!==message.channel||isEventKind(quoted.kind))throw new HttpError(400,"The message you replied to is not in this conversation.");}
+        }
       }
       if(message.id!==reference)throw new HttpError(400,"Message reference cannot be changed.");
       if(!original&&payload.file!==undefined)throw new HttpError(403,"Files must be sent through the attachment workflow.");
@@ -319,7 +333,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const records=batches.flatMap((batch)=>batch.data??[]).filter((row)=>canReadRecord(ctx,"messages",row.payload as Record<string,unknown>,row.created_by)).sort((a,b)=>a.created_at<b.created_at?-1:a.created_at>b.created_at?1:0).slice(-1000);
       const readPositions=new Map((readResult.data??[]).map((row)=>[row.channel_reference,row.read_through]));
       const byChannel=new Map<string,{createdAt:string;authorId:string}[]>();
-      for(const row of records){const id=String((row.payload as Record<string,unknown>).channel);const group=byChannel.get(id)??[];group.push({createdAt:row.created_at,authorId:row.created_by});byChannel.set(id,group);}
+      for(const row of records){if(isEventKind((row.payload as Record<string,unknown>).kind))continue;const id=String((row.payload as Record<string,unknown>).channel);const group=byChannel.get(id)??[];group.push({createdAt:row.created_at,authorId:row.created_by});byChannel.set(id,group);}
       const channelsWithUnread=channels.map((value)=>{const channel=value as Record<string,unknown>,id=String(channel.id);return {...channel,...channelReadState(byChannel.get(id)??[],ctx.user.id,readPositions.get(id))};});
       return {channels:channelsWithUnread,messages:records.map((row)=>row.payload)};
     }

@@ -8,6 +8,7 @@ import { roles } from "@/config/roles";
 import { environments } from "@/config/environments";
 import { jurisdictions, type JurisdictionId } from "@/config/jurisdictions";
 import { OperoStore, useOpero, type Surface } from "./store";
+import { ChatAlerts } from "./communications/chat-alerts";
 import { MobileApp } from "./mobile/shell";
 import { AuthFlow } from "./auth";
 import { CommandApp } from "./command/command";
@@ -49,6 +50,7 @@ function Frame() {
         {dataSource === "api" && s.surface !== "auth" && !s.recordsReady
           ? (s.loadError ? <ErrorState title="Records could not load" body={s.loadError} onRetry={s.retryRecords} /> : <EmptyState title="Loading workspace…" body="Retrieving your organization's records." />)
           : <>
+        {s.surface !== "auth" && <ChatAlerts />}
         {s.surface === "hub" && <Launcher go={go} />}
         {s.surface === "auth" && <AuthFlow />}
         {s.surface === "mobile" && <MobileStage />}
