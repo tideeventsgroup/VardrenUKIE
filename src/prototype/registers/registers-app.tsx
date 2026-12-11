@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { services } from "@/services";
 import { kindById, registerKinds, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
 import { useOpero, D } from "../store";
+import { LiveBoard } from "./live-board";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -106,11 +107,12 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
   const s = useOpero();
   const staff = s.can("ops.supervise") || s.can("command");
   const kinds = registerKinds.filter((kind) => kind.group === group && (kind.access !== "supervisor" || staff) && (kind.access !== "medical" || s.can("medical.firstaid") || s.can("medical.clinical")));
-  const [kindId, setKindId] = React.useState(kinds[0]?.id ?? "");
+  const [kindId, setKindId] = React.useState(group === "control" ? "board" : (kinds[0]?.id ?? ""));
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("");
   const [open, setOpen] = React.useState<{ record: RegisterRecord | null } | null>(null);
-  const kind = kindById(kindId) ?? kinds[0];
+  const showBoard = group === "control" && kindId === "board";
+  const kind = showBoard ? kinds[0] : (kindById(kindId) ?? kinds[0]);
   if (!kind) return <div className="p-6 text-sm text-fg-muted">Nothing is available to your role here.</div>;
   const canWrite = !kind.supervisorWrites || staff;
   const needle = query.trim().toLowerCase();
@@ -121,11 +123,13 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
     <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1><p className="text-sm text-fg-secondary">{group === "control" ? "Dispatch, welfare, patrols, briefings and handovers." : "Medical, evidence, statements, cases, exclusions and client requests."}</p></div>
-        {canWrite && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
+        {canWrite && !showBoard && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
       </div>
       <div role="tablist" aria-label={`${title} registers`} className="flex gap-1 overflow-x-auto border-b border-border">
-        {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind.id === item.id} onClick={() => { setKindId(item.id); setFilter(""); }} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", kind.id === item.id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>{item.plural}<span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{s.registers.filter((record) => record.kind === item.id).length}</span></button>)}
+        {group === "control" && <button type="button" role="tab" aria-selected={showBoard} onClick={() => setKindId("board")} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", showBoard ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>Live board</button>}
+        {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={!showBoard && kind.id === item.id} onClick={() => { setKindId(item.id); setFilter(""); }} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", !showBoard && kind.id === item.id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>{item.plural}<span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{s.registers.filter((record) => record.kind === item.id).length}</span></button>)}
       </div>
+      {showBoard ? <LiveBoard records={s.registers} onOpen={(ref, id) => { const found = s.registers.find((item) => item.ref === ref); if (found) { setKindId(id); setOpen({ record: found }); } }} /> : <>
       {kind.note && <p className="rounded-lg bg-primary-subtle p-3 text-sm text-primary-subtle-foreground">{kind.note}</p>}
       <div className="flex flex-wrap gap-2">
         <SearchField value={query} onValueChange={setQuery} placeholder={`Search ${kind.plural.toLowerCase()}`} aria-label="Search" className="min-w-0 flex-1 sm:max-w-sm" />
@@ -142,6 +146,7 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
           ))}
         </ul>
       )}
+      </>}
       {open && <RecordDialog key={open.record?.ref ?? "new"} kind={kind} record={open.record} canWrite={canWrite} onClose={() => setOpen(null)} />}
     </div>
   );
