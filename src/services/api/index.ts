@@ -124,6 +124,7 @@ export const apiServices: OperoServices = {
   },
   occurrences: { recent:(scope)=>rpc("occurrences.recent",null,scope),create:(input,scope)=>rpc("occurrences.create",input,scope) },
   communications: { async markRead(channelId,through,scope){await rpc("communications.markRead",{channelId,through},scope);}, people:()=>rpc("communications.people"), startDirect:(userId)=>rpc("communications.startDirect",userId),startGroup:(input)=>rpc("communications.startGroup",input),fileUrl:(reference,purpose="download")=>rpc("communications.fileUrl",{reference,purpose}),
+    async issueClientLink(channelId,label,days){const result=await rpc<{token:string;expires:string}>("clientLinks.issue",{channelId,label,days});return {url:new URL("/client#"+result.token,window.location.origin).toString(),expires:result.expires};},clientLinks:(channelId)=>rpc("clientLinks.list",{channelId}),async revokeClientLink(id){await rpc("clientLinks.revoke",id);},
     async uploadFile(file,channelId,requestId,scope){return sendFile("/api/communications/attachment",file,{organizationId:scope.split("/")[0],expectedUserId:scope.split("/")[1],channelId,requestId},scope.split("/")[0],"File could not be sent.");}
   },
   handovers: { accept: (reference) => rpc("handovers.accept",reference) },

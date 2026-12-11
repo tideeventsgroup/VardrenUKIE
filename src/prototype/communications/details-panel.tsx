@@ -1,11 +1,14 @@
 "use client";
 import * as React from "react";
-import { Bell, BellOff, FileText, Info, Pin, Users, X } from "lucide-react";
+import { Bell, BellOff, Download, FileText, Info, Pin, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { shownText, type Thread, type ThreadMessage } from "@/domain/message-thread";
-import { D } from "../store";
+import { toast } from "@/components/ui/toast";
+import { useOpero, D } from "../store";
+import { ClientLinks } from "./client-links";
+import { conversationRecordPdf, saveBlob } from "./export-record";
 import { formatBytes } from "./file-preview";
 import { useChatPrefs } from "./chat-prefs";
 import { usePeople } from "./people";
@@ -13,10 +16,12 @@ import type { Channel } from "@/services/mock/data/ops";
 
 type Tab = "info" | "members" | "files" | "pins";
 
-export function DetailsPanel({ channel, thread, files, onClose, onPreview, onJump }: {
-  channel: Channel; thread: Thread; files: (ThreadMessage & { file: NonNullable<ThreadMessage["file"]> })[]; onClose: () => void; onPreview: (id: string) => void; onJump: (id: string) => void;
+export function DetailsPanel({ channel, thread, canSupervise, isPrivate, files, onClose, onPreview, onJump }: {
+  channel: Channel; thread: Thread; canSupervise: boolean; isPrivate: boolean; files: (ThreadMessage & { file: NonNullable<ThreadMessage["file"]> })[]; onClose: () => void; onPreview: (id: string) => void; onJump: (id: string) => void;
 }) {
+  const s = useOpero();
   const [tab, setTab] = React.useState<Tab>("info");
+  const [exporting, setExporting] = React.useState(false);
   const prefs = useChatPrefs();
   const people = usePeople();
   const pinned = prefs.pinned.includes(channel.id), muted = prefs.muted.includes(channel.id);
@@ -39,6 +44,16 @@ export function DetailsPanel({ channel, thread, files, onClose, onPreview, onJum
       return { id, me, name: known?.name ?? (me ? D.me.name : "Colleague") };
     }).sort((a, b) => a.name.localeCompare(b.name))
     : null;
+  const exportRecord = async () => {
+    setExporting(true);
+    try {
+      const { bytes, hash, count } = await conversationRecordPdf({ channelId: channel.id, channelName: channel.name, scope: access, organisation: D.ORG.name, exportedBy: D.me.name, thread, messages: s.messages, logoUrl: s.preferences?.branding.logo || "/brand/opero-wordmark.png", accent: s.preferences?.branding.accent });
+      saveBlob(bytes, `conversation-record-${channel.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) || "chat"}-${hash.slice(0, 8)}.pdf`, "application/pdf");
+      s.log("Conversation record exported", channel.name, `${count} records, hash ${hash.slice(0, 16)}`);
+      toast({ tone: "success", title: "Record exported", description: `${count} records. The export is in the audit log.` });
+    } catch (error) { toast({ tone: "critical", title: "Export failed", description: error instanceof Error ? error.message : "Try again." }); }
+    finally { setExporting(false); }
+  };
   const tabs: { id: Tab; label: string; icon: typeof Info; count?: number }[] = [
     { id: "info", label: "Info", icon: Info }, { id: "members", label: "People", icon: Users }, { id: "files", label: "Files", icon: FileText, count: files.length }, { id: "pins", label: "Pinned", icon: Pin, count: thread.pins.length },
   ];
@@ -62,6 +77,10 @@ export function DetailsPanel({ channel, thread, files, onClose, onPreview, onJum
               <Button variant="secondary" size="sm" onClick={() => prefs.toggle("muted", channel.id)}>{muted ? <Bell /> : <BellOff />}{muted ? "Unmute notifications" : "Mute notifications"}</Button>
               <p className="text-xs text-fg-muted">Muting silences desktop alerts and unread highlights here. Emergency alerts, critical messages and @mentions always come through.</p>
             </section>
+            {canSupervise && <section className="grid gap-2"><h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Evidence</h3>
+              <Button variant="secondary" size="sm" loading={exporting} onClick={() => void exportRecord()}><Download />Export conversation record (PDF)</Button>
+              <p className="text-xs text-fg-muted">Every message with exact times, edits, withdrawals, acknowledgements and file fingerprints, sealed with a SHA-256 integrity hash. Exports are logged.</p></section>}
+            {canSupervise && !isPrivate && <ClientLinks channel={channel} />}
             <section><h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Record keeping</h3><p className="mt-1 text-fg-secondary">Messages cannot be deleted. Edits and withdrawals keep the original wording on record for supervisors and investigations.</p></section>
           </div>
         )}

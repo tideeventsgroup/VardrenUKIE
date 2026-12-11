@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Ban, Check, CheckCheck, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
+import { Ban, Building2, Check, CheckCheck, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Ref } from "@/components/ui/ref";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { isEditable, isWithdrawable, shownText, type ThreadMessage } from "@/domain/message-thread";
+import { levelLabels, formatElapsed, type EscalationState } from "@/domain/escalation";
 import { D } from "../store";
 import { priorityLabel, reactionEmoji } from "./compose";
 import { RichText } from "./rich-text";
@@ -24,14 +25,15 @@ export type RowActions = {
   onEdit: (message: ThreadMessage) => void;
   onWithdraw: (message: ThreadMessage) => void;
   onPin: (message: ThreadMessage) => void;
+  onShare: (message: ThreadMessage) => void;
   onAck: (message: ThreadMessage) => void;
   onJump: (id: string) => void;
   onPreview: (id: string) => void;
   onOpenIncident: () => void;
 };
 
-export function MessageRow({ message, grouped, quoted, mentionNames, canPin, canSeeOriginal, search, flash, actions }: {
-  message: ThreadMessage; grouped: boolean; quoted?: ThreadMessage; mentionNames: string[]; canPin: boolean; canSeeOriginal: boolean; search: string; flash: boolean; actions: RowActions;
+export function MessageRow({ message, grouped, quoted, mentionNames, canPin, canShare, canSeeOriginal, search, flash, escalation, actions }: {
+  message: ThreadMessage; grouped: boolean; quoted?: ThreadMessage; mentionNames: string[]; canPin: boolean; canShare: boolean; canSeeOriginal: boolean; search: string; flash: boolean; escalation?: EscalationState | null; actions: RowActions;
 }) {
   const mine = message.from === D.me.name;
   const [tools, setTools] = React.useState(false);
@@ -44,7 +46,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
   const withdrawable = mine && isWithdrawable(message) && !message.withdrawn;
   const names = mentionNames.concat(message.mentions ?? []);
   const mentionsMe = Boolean(message.mentions?.includes(D.me.name)) && !mine;
-  const label = message.kind === "alert" ? "Emergency alert" : message.kind === "checkin" ? "Check-in request" : message.kind === "broadcast" ? "Broadcast" : "";
+  const label = message.kind === "client" ? "Client request" : message.kind === "alert" ? "Emergency alert" : message.kind === "checkin" ? "Check-in request" : message.kind === "broadcast" ? "Broadcast" : "";
 
   if (message.withdrawn) {
     return (
@@ -70,6 +72,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
       {!mine && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={message.from} size={32} className="mt-5" />)}
       <div className={cn("relative grid max-w-[85%] gap-0.5 sm:max-w-[70%]", mine ? "justify-items-end" : "justify-items-start")}>
         {!grouped && !mine && <span className="px-1 text-xs font-semibold text-fg-secondary">{message.from}</span>}
+        {message.shared && <span className="inline-flex items-center gap-1 px-1 text-2xs font-medium text-fg-muted"><Building2 className="size-3" />Shown on client page</span>}
         {message.pinned && <span className="inline-flex items-center gap-1 px-1 text-2xs font-medium text-fg-muted"><Pin className="size-3" />Pinned by {message.pinned.by === D.me.name ? "you" : message.pinned.by}</span>}
 
         <div className={cn("absolute -top-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5 shadow-overlay transition-opacity", mine ? "right-0" : "left-0", tools ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100")}>
@@ -81,6 +84,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
               <DropdownMenuItem onSelect={() => actions.onReply(message)}><Reply /> Reply</DropdownMenuItem>
               {!message.file && <DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(text); }}><Copy /> Copy text</DropdownMenuItem>}
               {canPin && <DropdownMenuItem onSelect={() => actions.onPin(message)}>{message.pinned ? <><PinOff /> Unpin</> : <><Pin /> Pin to conversation</>}</DropdownMenuItem>}
+              {canShare && !message.file && message.kind !== "client" && <DropdownMenuItem onSelect={() => actions.onShare(message)}><Building2 /> {message.shared ? "Remove from client page" : "Show on client page"}</DropdownMenuItem>}
               {(editable || withdrawable) && <DropdownMenuSeparator />}
               {editable && <DropdownMenuItem onSelect={() => actions.onEdit(message)}><Pencil /> Edit</DropdownMenuItem>}
               {withdrawable && <DropdownMenuItem tone="critical" onSelect={() => actions.onWithdraw(message)}><Ban /> Withdraw</DropdownMenuItem>}
@@ -100,7 +104,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
             {message.replyTo && !quoted && <span className={cn("mb-1.5 block rounded-lg border-l-4 px-2 py-1 text-xs", onTint ? "border-white/70 bg-white/15" : "border-border bg-surface-sunken text-fg-muted")}>Earlier message not loaded</span>}
             {(label || message.priority && message.priority !== "normal") && (
               <span className="mb-1 flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wide">
-                {message.kind === "alert" ? <ShieldAlert className="size-3.5" /> : message.kind === "broadcast" || message.kind === "checkin" ? <Megaphone className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
+                {message.kind === "alert" ? <ShieldAlert className="size-3.5" /> : message.kind === "client" ? <Building2 className="size-3.5" /> : message.kind === "broadcast" || message.kind === "checkin" ? <Megaphone className="size-3.5" /> : <TriangleAlert className="size-3.5" />}
                 {label}{label && message.priority && message.priority !== "normal" ? " · " : ""}{message.priority && message.priority !== "normal" ? priorityLabel[message.priority] : ""}
               </span>
             )}
@@ -131,6 +135,12 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
             {acked ? <Badge tone="success"><Check /> {message.kind === "checkin" ? "You confirmed" : "Acknowledged"}</Badge> : !mine && <Button size="sm" variant={message.kind === "checkin" ? "primary" : "secondary"} onClick={() => actions.onAck(message)}>{message.kind === "checkin" ? "I'm safe" : "Acknowledge"}</Button>}
             <span title={message.ack.by.join(", ") || "Nobody yet"}>{message.ack.by.length ? `${message.ack.by.length} acknowledged: ${message.ack.by.slice(0, 3).join(", ")}${message.ack.by.length > 3 ? ` +${message.ack.by.length - 3}` : ""}` : "No acknowledgements yet"}</span>
           </div>
+        )}
+        {escalation && (
+          <p role="status" className={cn("flex flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold", escalation.level >= 2 ? "bg-critical text-white" : escalation.level === 1 ? "bg-warning-subtle text-fg ring-1 ring-warning" : "bg-surface-sunken text-fg-secondary")}>
+            <TriangleAlert className="size-3.5" />Unanswered {formatElapsed(escalation.elapsedSec)} · {levelLabels[escalation.level]}
+            {escalation.missing.length > 0 && <span className="font-normal">· waiting for {escalation.missing.slice(0, 4).join(", ")}{escalation.missing.length > 4 ? ` +${escalation.missing.length - 4}` : ""}</span>}
+          </p>
         )}
         <span className="flex items-center gap-1 px-1 text-2xs text-fg-muted" title={fullTime(message.at)}>
           {clock(message.at)}{message.edited && <span title={`Edited ${fullTime(message.edited.at)}`}>· edited</span>}{mine && <CheckCheck className="size-3.5 text-primary" aria-label="Sent" />}

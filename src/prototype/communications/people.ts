@@ -18,3 +18,10 @@ export function usePeople(): Person[] {
   }, []);
   return people;
 }
+
+/** Who must confirm a check-in or broadcast: everyone in a private group. Open channels have no fixed list. */
+export function expectedNames(channel: { participantIds?: string[] }, people: Person[], me: { id: string; name: string }): string[] | undefined {
+  if (!channel.participantIds) return undefined;
+  const names = channel.participantIds.map((id) => (id === me.id ? me.name : people.find((person) => person.id === id)?.name));
+  return names.every((name): name is string => Boolean(name)) ? names : undefined;
+}

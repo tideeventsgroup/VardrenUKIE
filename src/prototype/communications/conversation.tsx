@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Ref } from "@/components/ui/ref";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isEditable, shownText, type Thread, type ThreadMessage } from "@/domain/message-thread";
+import { escalationState } from "@/domain/escalation";
 import { useOpero, D } from "../store";
 import { makeEvent } from "./compose";
 import { Composer, type ComposerHandle } from "./composer";
 import { MessageRow, type RowActions } from "./message-row";
 import { DetailsPanel } from "./details-panel";
+import { expectedNames, usePeople } from "./people";
+import { useNow } from "./use-escalations";
 import { FilePreviewDialog, hasFile } from "./file-preview";
 import type { Channel } from "@/services/mock/data/ops";
 
@@ -47,6 +50,11 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
   const canSupervise = s.can("ops.supervise") || s.can("command");
   const blocked = channel.kind === "announcement" && !canSupervise;
   const canPin = canSupervise || channel.kind === "direct" || channel.kind === "group";
+  const isPrivate = channel.kind === "direct" || (channel.kind === "group" && Boolean(channel.participantIds));
+  const canShare = canSupervise && !isPrivate;
+  const now = useNow();
+  const people = usePeople();
+  const expected = React.useMemo(() => expectedNames(channel, people, D.me), [channel, people]);
   const { items, byId, pins } = thread;
   const files = React.useMemo(() => items.filter((item): item is Attached => hasFile(item) && !item.withdrawn), [items]);
   const senders = React.useMemo(() => [...new Set(items.map((item) => item.from))], [items]);
@@ -92,8 +100,9 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
     onReact: (message, emoji) => { const own = message.reactions.find((reaction) => reaction.emoji === emoji)?.by.includes(D.me.name); send(makeEvent({ channel: channel.id, kind: "reaction", targetId: message.id, emoji, op: own ? "remove" : "add" })); },
     onEdit: (message) => { setReplyId(null); setEditId(message.id); },
     onWithdraw: (message) => setWithdrawId(message.id),
+    onShare: (message) => send(makeEvent({ channel: channel.id, kind: "share", targetId: message.id, op: message.shared ? "remove" : "add" })),
     onPin: (message) => send(makeEvent({ channel: channel.id, kind: "pin", targetId: message.id, op: message.pinned ? "remove" : "add" })),
-    onAck: (message) => s.setMessages((all) => all.map((item) => (item.id === message.id && item.ack ? { ...item, ack: { required: true, by: [...item.ack.by, D.me.name] } } : item))),
+    onAck: (message) => s.setMessages((all) => all.map((item) => (item.id === message.id && item.ack && !item.ack.by.includes(D.me.name) ? { ...item, ack: { required: true, by: [...item.ack.by, D.me.name], at: { ...(item.ack.at ?? {}), [D.me.name]: new Date().toISOString() } } } : item))),
     onJump: jump,
     onPreview: onPreview,
     onOpenIncident: () => { if (s.surface === "mobile") s.nav.push("incidents"); else s.setPortalSection("Incidents"); },
@@ -108,7 +117,7 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
     const grouped = !newDay && previous?.from === message.from && message.id !== firstUnread && new Date(message.at).getTime() - new Date(previous.at).getTime() < 5 * 60_000;
     if (newDay) rows.push(<div key={"day-" + message.id} className="sticky top-1 z-10 my-3 flex justify-center"><span className="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-fg-muted shadow-sm ring-1 ring-border">{dayLabel(message.at)}</span></div>);
     if (message.id === firstUnread) rows.push(<div key={"new-" + message.id} className="my-3 flex items-center gap-3 text-2xs font-semibold uppercase tracking-wide text-primary"><span className="h-px flex-1 bg-primary/40" />New messages<span className="h-px flex-1 bg-primary/40" /></div>);
-    rows.push(<MessageRow key={message.id} message={message} grouped={grouped} quoted={message.replyTo ? byId.get(message.replyTo) : undefined} mentionNames={senders} canPin={canPin} canSeeOriginal={canSupervise} search={needle} flash={flash === message.id} actions={actions} />);
+    rows.push(<MessageRow key={message.id} message={message} grouped={grouped} quoted={message.replyTo ? byId.get(message.replyTo) : undefined} mentionNames={senders} canPin={canPin} canShare={canShare} canSeeOriginal={canSupervise} escalation={escalationState(message, now, expected)} search={needle} flash={flash === message.id} actions={actions} />);
     previous = message;
   }
 
@@ -162,10 +171,10 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
             </button>
           ) : null}
           {dragging && <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center border-2 border-dashed border-primary bg-primary/10 text-sm font-semibold text-primary">Drop a file to share it</div>}
-          <Composer key={channel.id} handle={composer} channel={channel} blocked={blocked} replyTo={replyTo} editing={editing} senders={senders}
+          <Composer key={channel.id} handle={composer} channel={channel} blocked={blocked} canShare={canShare} replyTo={replyTo} editing={editing} senders={senders}
             onClearTarget={() => { setReplyId(null); setEditId(null); }} onSent={() => toBottom(true)} onEditLast={editLast} />
         </div>
-        {details && <DetailsPanel channel={channel} thread={thread} files={files} onClose={onToggleDetails} onPreview={onPreview} onJump={(id) => { jump(id); }} />}
+        {details && <DetailsPanel channel={channel} thread={thread} canSupervise={canSupervise} isPrivate={isPrivate} files={files} onClose={onToggleDetails} onPreview={onPreview} onJump={(id) => { jump(id); }} />}
       </div>
 
       <FilePreviewDialog files={files} openId={previewId && files.some((item) => item.id === previewId) ? previewId : null} onClose={() => onPreview(null)} onChange={onPreview} />

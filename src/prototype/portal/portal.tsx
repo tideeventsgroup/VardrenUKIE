@@ -7,6 +7,7 @@ import {
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from "recharts";
 import { cn } from "@/lib/utils";
 import {toCsv} from "@/lib/csv";
+import { ResponseReport } from "../communications/response-report";
 import { TopNav, portalNav, type PortalSection } from "@/components/shell/top-nav";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -285,7 +286,17 @@ function Intelligence() {
 
 /* ---------- Connect ---------- */
 function Connect() {
-  return <ChatWorkspace className="h-full" />;
+  const s = useOpero();
+  const [tab, setTab] = React.useState<"chat" | "response">("chat");
+  if (!(s.can("ops.supervise") || s.can("command"))) return <ChatWorkspace className="h-full" />;
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div role="tablist" className="flex gap-1 border-b border-border bg-surface px-3 pt-2">
+        {([["chat", "Chat"], ["response", "Response times"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`border-b-2 px-3 py-2 text-sm font-medium ${tab === id ? "border-primary text-primary" : "border-transparent text-fg-muted hover:text-fg"}`}>{label}</button>)}
+      </div>
+      <div className={tab === "chat" ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-y-auto"}>{tab === "chat" ? <ChatWorkspace className="h-full" /> : <ResponseReport />}</div>
+    </div>
+  );
 }
 
 export type { PortalSection };

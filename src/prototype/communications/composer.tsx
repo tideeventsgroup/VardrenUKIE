@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { FileText, Link2, Paperclip, Pencil, Reply, Send, Smile, TriangleAlert, X } from "lucide-react";
+import { Building2, FileText, Link2, Paperclip, Pencil, Reply, Send, Smile, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -41,8 +41,8 @@ function useMentionCandidates(channel: Channel, senders: string[]) {
 
 export type ComposerHandle = { pick: (file: File | undefined | null) => void; focus: () => void };
 
-export function Composer({ channel, blocked, replyTo, editing, onClearTarget, onSent, onEditLast, senders, handle }: {
-  channel: Channel; blocked: boolean; replyTo: ThreadMessage | null; editing: ThreadMessage | null; onClearTarget: () => void; onSent: () => void; onEditLast: () => void; senders: string[]; handle?: React.Ref<ComposerHandle>;
+export function Composer({ channel, blocked, canShare, replyTo, editing, onClearTarget, onSent, onEditLast, senders, handle }: {
+  channel: Channel; blocked: boolean; canShare: boolean; replyTo: ThreadMessage | null; editing: ThreadMessage | null; onClearTarget: () => void; onSent: () => void; onEditLast: () => void; senders: string[]; handle?: React.Ref<ComposerHandle>;
 }) {
   const s = useOpero();
   const [text, setText] = React.useState(() => readDraft(channel.id));
@@ -51,6 +51,7 @@ export function Composer({ channel, blocked, replyTo, editing, onClearTarget, on
   const [priority, setPriority] = React.useState<MessagePriority>("normal");
   const [linked, setLinked] = React.useState("");
   const [emojiOpen, setEmojiOpen] = React.useState(false);
+  const [toClient, setToClient] = React.useState(false);
   const [mentionIndex, setMentionIndex] = React.useState(0);
   const [caret, setCaret] = React.useState(0);
   const input = React.useRef<HTMLTextAreaElement>(null);
@@ -110,8 +111,9 @@ export function Composer({ channel, blocked, replyTo, editing, onClearTarget, on
       onClearTarget();
       return;
     }
-    s.setMessages((all) => [...all, makeMessage({ channel: channel.id, text: body, priority, incident: linked || undefined, replyTo: replyTo?.id, mentions: mentionsIn(body) })]);
-    setText(""); writeDraft(channel.id, ""); setPriority("normal"); setLinked(""); onClearTarget(); onSent();
+    const message = makeMessage({ channel: channel.id, text: body, priority, incident: linked || undefined, replyTo: replyTo?.id, mentions: mentionsIn(body) });
+    s.setMessages((all) => [...all, message, ...(toClient && canShare ? [makeEvent({ channel: channel.id, kind: "share", targetId: message.id, op: "add" })] : [])]);
+    setToClient(false); setText(""); writeDraft(channel.id, ""); setPriority("normal"); setLinked(""); onClearTarget(); onSent();
   };
 
   const sendFile = async () => {
@@ -170,6 +172,7 @@ export function Composer({ channel, blocked, replyTo, editing, onClearTarget, on
             <label className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs text-fg-secondary"><Link2 className="size-3.5" /><span className="sr-only">Link an incident</span>
               <select value={linked} onChange={(event) => setLinked(event.target.value)} className="max-w-36 bg-transparent text-xs outline-none"><option value="">Link incident</option>{s.incidents.filter((item) => item.status !== "closed").slice(0, 30).map((item) => <option key={item.id} value={item.ref}>{item.ref}</option>)}</select></label>
           )}
+          {canShare && <button type="button" aria-pressed={toClient} onClick={() => setToClient((value) => !value)} className={cn("inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium", toClient ? "border-primary bg-primary-subtle text-primary-subtle-foreground" : "border-border text-fg-secondary hover:bg-surface-hover")}><Building2 className="size-3.5" />{toClient ? "Will show on client page" : "Show on client page"}</button>}
           {priority === "critical" && <span className="text-xs text-critical-text">Critical messages ask everyone to acknowledge.</span>}
         </div>
       )}
