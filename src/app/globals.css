@@ -77,7 +77,7 @@
   --shadow-xs: var(--shadow-xs);
   --shadow-overlay: var(--shadow-overlay);
 
-  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-brand: "Poppins", "Inter Variable", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
 

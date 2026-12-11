@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Bell, ChevronDown, HelpCircle, Search, Moon, Sun } from "lucide-react";
+import { AlertTriangle, Bell, BookOpenText, ChevronDown, Eye, HelpCircle, LayoutDashboard, MessagesSquare, Search, Moon, Settings2, Sun } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
@@ -11,30 +11,30 @@ export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intellig
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */
-export function TopNav({ active, onChange, org = "Northgate Retail Group", user = "Sarah Whitlock", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav }: {
-  active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[];
+export function TopNav({ active, onChange, org = "Northgate Retail Group", user = "Sarah Whitlock", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav, rail = false }: {
+  active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[]; rail?:boolean;
 }) {
   const { theme, toggle } = useTheme();
   return (
-    <header className={cn("bg-nav text-nav-foreground", className)}>
+    <header className={cn("border-b border-border bg-surface text-fg", className)}>
       <div className="flex h-12 items-center gap-4 px-4">
-        <Wordmark tone="reverse" height={18} />
-        {operational?<span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-nav-border px-2 py-1 text-xs text-nav-muted md:inline-flex">{org}</span>:<button className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-nav-border px-2 py-1 text-xs text-nav-muted hover:text-nav-foreground md:inline-flex">{org}<ChevronDown className="size-3.5"/></button>}
-        <button onClick={onSearch} className="ml-auto hidden h-8 w-72 items-center gap-2 rounded-md bg-nav-hover px-2.5 text-sm text-nav-muted hover:text-nav-foreground lg:flex">
+        <Wordmark tone="auto" height={18} />
+        {operational?<span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted md:inline-flex">{org}</span>:<button className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:text-fg md:inline-flex">{org}<ChevronDown className="size-3.5"/></button>}
+        <button onClick={onSearch} className="ml-auto hidden h-8 w-72 items-center gap-2 rounded-md bg-surface-sunken ring-1 ring-border px-2.5 text-sm text-fg-muted hover:text-fg lg:flex">
           <Search className="size-4" /> Search records
-          <kbd className="ml-auto rounded border border-nav-border px-1.5 font-mono text-2xs">⌘K</kbd>
+          <kbd className="ml-auto rounded border border-border px-1.5 font-mono text-2xs">⌘K</kbd>
         </button>
         <div className="ml-auto flex items-center gap-0.5 lg:ml-0">
-          <button onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} className="grid size-9 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground">
+          <button onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} className="grid size-9 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg">
             {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </button>
-          {!operational&&<button aria-label="Help" className="grid size-9 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground"><HelpCircle className="size-4" /></button>}
-          <button onClick={onNotifications} aria-label={`Notifications, ${operational?unread:4} unread`} className="relative grid size-9 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground">
+          {!operational&&<button aria-label="Help" className="grid size-9 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg"><HelpCircle className="size-4" /></button>}
+          <button onClick={onNotifications} aria-label={`Notifications, ${operational?unread:4} unread`} className="relative grid size-9 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg">
             <Bell className="size-4" />
             {(!operational||unread>0)&&<span className="absolute right-2 top-2 size-1.5 rounded-full bg-primary" />}
           </button>
-          <DropdownMenu><DropdownMenuTrigger asChild><button aria-label="Account menu" className="ml-1 flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-nav-hover">
-            <Avatar name={user} size={26} className="bg-navy-700 text-white" />
+          <DropdownMenu><DropdownMenuTrigger asChild><button aria-label="Account menu" className="ml-1 flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-surface-hover">
+            <Avatar name={user} size={26} />
             <span className="hidden whitespace-nowrap text-sm xl:inline">{user}</span>
           </button></DropdownMenuTrigger><DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={onProfile}>Profile and account security</DropdownMenuItem>
@@ -43,19 +43,40 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
           </DropdownMenuContent></DropdownMenu>
         </div>
       </div>
-      <nav aria-label="Portal" className="flex h-10 items-stretch gap-1 overflow-x-auto border-t border-nav-border px-2">
+      <nav aria-label="Portal" className={cn("flex h-10 items-stretch gap-1 overflow-x-auto border-t border-border px-2", rail && "md:hidden")}>
         {sections.map((s) => (
           <button
             key={s}
             onClick={() => onChange?.(s)}
             aria-current={active === s ? "page" : undefined}
-            className={cn("relative whitespace-nowrap px-2.5 text-sm font-medium transition-colors", active === s ? "text-nav-foreground" : "text-nav-muted hover:text-nav-foreground")}
+            className={cn("relative whitespace-nowrap px-2.5 text-sm font-medium transition-colors", active === s ? "text-fg" : "text-fg-muted hover:text-fg")}
           >
             {s}
-            {active === s && <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-t-full bg-nav-active" />}
+            {active === s && <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-t-full bg-primary" />}
           </button>
         ))}
       </nav>
     </header>
+  );
+}
+
+const railIcons = { Overview: LayoutDashboard, Incidents: AlertTriangle, "Daily occurrence": BookOpenText, Intelligence: Eye, Communications: MessagesSquare, Administration: Settings2 } as const;
+
+/** Left navigation rail for the desktop portal (Microsoft 365 style). Small screens use the tab row in TopNav. */
+export function PortalRail({ active, sections, onChange, badges = {} }: { active: PortalSection; sections: readonly PortalSection[]; onChange: (s: PortalSection) => void; badges?: Partial<Record<PortalSection, number>> }) {
+  return (
+    <nav aria-label="Portal sections" className="hidden w-[76px] shrink-0 flex-col gap-1 border-r border-border bg-surface py-2 md:flex">
+      {sections.map((section) => {
+        const Icon = railIcons[section]; const on = active === section; const badge = badges[section];
+        return (
+          <button key={section} type="button" onClick={() => onChange(section)} aria-current={on ? "page" : undefined} title={section}
+            className={cn("relative mx-1.5 flex flex-col items-center gap-1 rounded-md px-1 py-2 text-2xs font-medium leading-tight transition-colors", on ? "bg-primary-subtle text-primary" : "text-fg-secondary hover:bg-surface-hover hover:text-fg")}>
+            {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
+            <Icon className="size-5" /><span className="text-center">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section}</span>
+            {badge ? <span className="absolute right-2 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
