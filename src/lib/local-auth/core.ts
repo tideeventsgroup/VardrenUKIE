@@ -1,25 +1,75 @@
 import { betterAuth } from "better-auth";
 import { twoFactor } from "better-auth/plugins";
 import { getMigrations } from "better-auth/db/migration";
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, chmodSync } from "node:fs";
-import { dirname } from "node:path";
+import { Pool, type QueryResultRow } from "pg";
 
-export async function createLocalAuth(databasePath: string, secret: string, baseURL: string) {
+/**
+ * Thin async wrapper around the Postgres pool so server code can run the same
+ * kind of parameterised queries it used against the old local SQLite file.
+ * Use `?` placeholders; they are converted to `$1, $2, ...`.
+ */
+export type AuthDatabase = {
+  all<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T[]>;
+  get<T extends QueryResultRow = QueryResultRow>(sql: string, params?: unknown[]): Promise<T | undefined>;
+  run(sql: string, params?: unknown[]): Promise<number>;
+  transaction<T>(work: (tx: AuthDatabase) => Promise<T>): Promise<T>;
+};
+
+const numbered = (sql: string) => { let n = 0; return sql.replace(/\?/g, () => "$" + ++n); };
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Queryable = { query(text: string, values?: any[]): Promise<{ rows: any[]; rowCount: number | null }> };
+
+function wrap(runner: Queryable, pool: Pool, inTransaction = false): AuthDatabase {
+  const db: AuthDatabase = {
+    async all(sql, params = []) { return (await runner.query(numbered(sql), params)).rows as never; },
+    async get(sql, params = []) { return (await runner.query(numbered(sql), params)).rows[0] as never; },
+    async run(sql, params = []) { return (await runner.query(numbered(sql), params)).rowCount ?? 0; },
+    async transaction(work) {
+      if (inTransaction) return work(db);
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const result = await work(wrap(client, pool, true));
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  };
+  return db;
+}
+
+/** Tables created by Better Auth plus Opero's own server-only tables. */
+const privateTables = ["user", "session", "account", "verification", "twoFactor", "rateLimit",
+  "opero_recovery", "opero_limits", "opero_devices", "opero_integration_secrets", "opero_demo_requests"];
+
+export async function createLocalAuth(connectionString: string, secret: string, baseURL: string) {
   if (secret.length < 48) throw new Error("Local authentication requires a strong, persistent server secret.");
-  mkdirSync(dirname(databasePath), { recursive: true, mode: 0o700 });
-  chmodSync(dirname(databasePath), 0o700);
-  const database = new DatabaseSync(databasePath);
-  chmodSync(databasePath, 0o600);
-  database.exec("PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;");
+  // Supabase's pooler presents a certificate that is not in Node's default roots.
+  const url = new URL(connectionString);
+  url.searchParams.delete("sslmode");
+  const local = ["localhost", "127.0.0.1", "::1"].includes(url.hostname);
+  const pool = new Pool({
+    connectionString: url.toString(),
+    max: 3,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    ssl: local ? false : { rejectUnauthorized: false },
+  });
+  const secure = new URL(baseURL).protocol === "https:";
   const auth = betterAuth({
     appName: "Opero",
     baseURL,
     secret,
-    database,
+    database: pool,
     trustedOrigins: [new URL(baseURL).origin],
     emailAndPassword: { enabled: true, minPasswordLength: 12, maxPasswordLength: 128, revokeSessionsOnPasswordReset: true },
-    session: { expiresIn: 8 * 60 * 60, disableSessionRefresh:true, freshAge: 15 * 60, cookieCache: { enabled: false } },
+    session: { expiresIn: 8 * 60 * 60, disableSessionRefresh: true, freshAge: 15 * 60, cookieCache: { enabled: false } },
     rateLimit: {
       enabled: true, storage: "database", window: 60, max: 60,
       customRules: {
@@ -31,21 +81,41 @@ export async function createLocalAuth(databasePath: string, secret: string, base
     advanced: {
       database: { generateId: "uuid" },
       cookiePrefix: "opero",
-      useSecureCookies: new URL(baseURL).protocol === "https:",
+      useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
-      // The local server does not trust client-supplied forwarding headers.
-      ipAddress: { ipAddressHeaders: [] },
+      // Vercel overwrites this header at the edge, so clients cannot forge it.
+      ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for"] },
     },
     plugins: [twoFactor({ issuer: "Opero" })],
   });
   const migrations = await getMigrations(auth.options);
-  await migrations.runMigrations();
-  database.exec(`CREATE TABLE IF NOT EXISTS opero_recovery (
-    id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES user(id) ON DELETE CASCADE,
-    token_hash TEXT NOT NULL UNIQUE, used_at INTEGER
-  );
-  CREATE TABLE IF NOT EXISTS opero_limits (
-    id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at INTEGER NOT NULL
-  );`);
+  if (migrations.toBeCreated.length || migrations.toBeAdded.length) await migrations.runMigrations();
+
+  const database = wrap(pool, pool);
+  await database.run(`CREATE TABLE IF NOT EXISTS opero_recovery (
+    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, used_at BIGINT)`);
+  await database.run(`CREATE INDEX IF NOT EXISTS opero_recovery_user_idx ON opero_recovery(user_id)`);
+  await database.run(`CREATE TABLE IF NOT EXISTS opero_limits (
+    id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at BIGINT NOT NULL)`);
+  await database.run(`CREATE TABLE IF NOT EXISTS opero_devices (
+    id TEXT NOT NULL, organization_id TEXT NOT NULL, user_id TEXT NOT NULL, label TEXT NOT NULL,
+    seen_at BIGINT NOT NULL, revoked_at BIGINT, PRIMARY KEY (id, organization_id))`);
+  await database.run(`CREATE TABLE IF NOT EXISTS opero_integration_secrets (
+    organization_id TEXT NOT NULL, integration TEXT NOT NULL, sealed BYTEA NOT NULL,
+    PRIMARY KEY (organization_id, integration))`);
+  await database.run(`CREATE TABLE IF NOT EXISTS opero_demo_requests (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    name TEXT NOT NULL, email TEXT NOT NULL, company TEXT NOT NULL, role TEXT, company_size TEXT,
+    message TEXT, status TEXT NOT NULL DEFAULT 'new')`);
+  // These tables hold password hashes and sessions: keep them away from the
+  // public Supabase API roles. The server connects as a role that bypasses RLS.
+  await database.run(`DO $$ DECLARE t text; BEGIN
+    FOREACH t IN ARRAY ARRAY[${privateTables.map((name) => `'${name}'`).join(",")}] LOOP
+      IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE format('REVOKE ALL ON public.%I FROM anon', t); END IF;
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN EXECUTE format('REVOKE ALL ON public.%I FROM authenticated', t); END IF;
+      END IF;
+    END LOOP; END $$`);
   return { auth, database };
 }

@@ -4,7 +4,7 @@ import { BrandSection, ColourSection, TypeSection, LayoutSection } from "./_sect
 import { ButtonsSection, InputsSection, StatusSection, RecordCardsSection, NavigationSection, OverlaysSection } from "./_sections/components";
 import { TimelineSection, EvidenceSection, DataSection, StatesSection, EmergencySection, ShellSection, FormBuilderSection } from "./_sections/patterns";
 
-export const metadata: Metadata = { title: "Design system" };
+export const metadata: Metadata = { title: "Design system", robots: { index: false, follow: false } };
 
 export default function DesignSystemPage() {
   return (
