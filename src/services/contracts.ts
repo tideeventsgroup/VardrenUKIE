@@ -12,6 +12,7 @@ import type { AdminSnapshot, AdminSettings, WorkspacePreferences } from "@/domai
 export type WorkspaceSession = { officer: Officer; sites: Site[]; organizationName: string; incidents: Incident[]; evidence: Evidence[];preferences?:WorkspacePreferences };
 export type SignInResult = WorkspaceSession | { requiresMfa: true };
 
+export type ClientLinkSummary={id:string;label:string;expires:string;revoked:boolean;createdBy:string;createdAt:string};
 export interface SessionService {
   currentOfficer(): Promise<Officer>;
   currentSite(): Promise<Site>;
@@ -92,7 +93,7 @@ export interface OperoServices {
   };
   documents: { history(reference:string):Promise<{id:string;archivedAt:string;snapshot:import("@/prototype/documents/templates").OperationalDocument}[]>; fileUrl(reference:string):Promise<{url:string}>; upload(file:File,siteId:string,title:string,sourceRef?:string):Promise<{ref:string}> };
   occurrences: { recent(scope:string):Promise<import("@/services/mock/data/ops").Occurrence[]>; create(input:{requestId:string;siteId:string;type:string;text:string},scope:string):Promise<import("@/services/mock/data/ops").Occurrence> };
-  communications: { markRead(channelId:string,through:string,scope:string):Promise<void>; people():Promise<{id:string;name:string}[]>; startDirect(userId:string):Promise<import("@/services/mock/data/ops").Channel>; startGroup(input:{requestId:string;name:string;participants:string[]}):Promise<import("@/services/mock/data/ops").Channel>; uploadFile(file:File,channelId:string,requestId:string,scope:string):Promise<import("@/services/mock/data/ops").Message>; fileUrl(reference:string,purpose?:"download"|"preview"|"thumbnail"):Promise<{url:string}> };
+  communications: { markRead(channelId:string,through:string,scope:string):Promise<void>; people():Promise<{id:string;name:string}[]>; startDirect(userId:string):Promise<import("@/services/mock/data/ops").Channel>; startGroup(input:{requestId:string;name:string;participants:string[]}):Promise<import("@/services/mock/data/ops").Channel>; uploadFile(file:File,channelId:string,requestId:string,scope:string):Promise<import("@/services/mock/data/ops").Message>; fileUrl(reference:string,purpose?:"download"|"preview"|"thumbnail"):Promise<{url:string}>; issueClientLink(channelId:string,label:string,days:number):Promise<{url:string;expires:string}>; clientLinks(channelId:string):Promise<ClientLinkSummary[]>; revokeClientLink(id:string):Promise<void> };
   handovers: { accept(reference: string): Promise<void> };
   statements: {
     issueApproval(reference: string): Promise<{ url: string; expires: string }>;

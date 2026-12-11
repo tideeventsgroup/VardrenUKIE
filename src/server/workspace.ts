@@ -1,6 +1,6 @@
 import "server-only";
 import {notifyOrganization} from "./notifications";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { Incident } from "@/services/mock/data/ops";
@@ -124,7 +124,7 @@ async function syncCollection(ctx: Context, raw: unknown) {
         if(!isDeepStrictEqual(original.payload,base.get(reference))&&!isDeepStrictEqual(original.payload,payload))await conflict(ctx,collection,reference);
       }
       if(channel.kind==="announcement"&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only control or supervisors can post announcements.");
-      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500)}).optional(),priority:z.enum(["normal","urgent","critical"]).optional(),kind:z.enum(["message","broadcast","checkin","alert","status","reaction","edit","withdraw","pin"]).optional(),replyTo:z.string().min(1).max(160).optional(),mentions:z.array(z.string().min(1).max(200)).max(50).optional(),targetId:z.string().min(1).max(160).optional(),emoji:z.string().min(1).max(16).optional(),op:z.enum(["add","remove"]).optional()}).passthrough().parse(payload);
+      const message=z.object({id:z.string().min(1).max(160),channel:z.string().min(1).max(160),from:z.string().min(1).max(200),at:z.iso.datetime(),text:z.string().trim().min(1).max(10000),ack:z.object({required:z.boolean(),by:z.array(z.string().min(1).max(200)).max(500),at:z.record(z.string().max(200),z.string().max(40)).optional()}).optional(),priority:z.enum(["normal","urgent","critical"]).optional(),kind:z.enum(["message","broadcast","checkin","alert","status","reaction","edit","withdraw","pin","share","client"]).optional(),replyTo:z.string().min(1).max(160).optional(),mentions:z.array(z.string().min(1).max(200)).max(50).optional(),targetId:z.string().min(1).max(160).optional(),emoji:z.string().min(1).max(16).optional(),op:z.enum(["add","remove"]).optional()}).passthrough().parse(payload);
       if(!original){
         if((message.kind==="broadcast"||message.kind==="checkin")&&!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors or control can send broadcasts and check-in requests.");
         if((message.priority==="critical"||message.kind==="broadcast"||message.kind==="checkin"||message.kind==="alert")&&message.ack?.required!==true)throw new HttpError(400,"Critical messages, broadcasts, check-ins and alerts must require acknowledgement.");
@@ -135,9 +135,10 @@ async function syncCollection(ctx: Context, raw: unknown) {
           if(!message.targetId)throw new HttpError(400,"This action needs a message to act on.");
           if(payload.file!==undefined||(message.priority!==undefined&&message.priority!=="normal")||message.replyTo||message.mentions?.length)throw new HttpError(400,"Invalid message action.");
           const canPin=can(ctx,"ops.supervise")||can(ctx,"command")||channel.kind==="direct"||channel.kind==="group";
-          const problem=eventProblem({kind:message.kind,from:message.from,channel:message.channel,emoji:message.emoji,op:message.op,text:message.text,ack:message.ack},await lookup(message.targetId),canPin);
+          const problem=eventProblem({kind:message.kind,from:message.from,channel:message.channel,emoji:message.emoji,op:message.op,text:message.text,ack:message.ack},await lookup(message.targetId),canPin,can(ctx,"ops.supervise")||can(ctx,"command"));
           if(problem)throw new HttpError(403,problem);
         }else{
+          if(message.kind==="client")throw new HttpError(403,"Client requests can only arrive through a client link.");
           if(message.targetId||message.emoji||message.op)throw new HttpError(400,"Invalid message fields.");
           if(message.replyTo){const quoted=await lookup(message.replyTo);if(!quoted||quoted.channel!==message.channel||isEventKind(quoted.kind))throw new HttpError(400,"The message you replied to is not in this conversation.");}
         }
@@ -272,6 +273,36 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       if(signError||!data)throw new HttpError(500,"Could not prepare the attachment.");
       if(purpose!=="thumbnail")await audit(ctx,purpose==="preview"?"Message attachment previewed":"Message attachment downloaded","message",reference);
       return {url:data.signedUrl};
+    }
+    case "clientLinks.issue": {
+      requireCapability(ctx,"ops.core");
+      if(!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors and control can create client links.");
+      const body=z.object({channelId:z.string().min(1).max(160),label:z.string().trim().min(2).max(120),days:z.number().int().min(1).max(90)}).parse(input);
+      const channel=await requireMessageChannel(ctx,{channel:body.channelId});
+      if(channel.kind==="direct"||(channel.kind==="group"&&Array.isArray(channel.participantIds)))throw new HttpError(403,"Client links cannot be created for private conversations.");
+      const token=randomBytes(32).toString("hex"),id="CL-"+randomBytes(6).toString("hex"),expires=new Date(Date.now()+body.days*864e5).toISOString();
+      const payload={id,channel:body.channelId,channelName:String(channel.name??""),label:body.label,tokenHash:createHash("sha256").update(token).digest("hex"),expires,createdBy:ctx.officer.name,createdAt:new Date().toISOString()};
+      const {error}=await ctx.db.from("operational_records").insert({organization_id:ctx.organization.id,record_type:"clientLinks",reference:id,payload:payload as NonNullable<Json>,created_by:ctx.user.id});check(error);
+      await audit(ctx,"Client link created","clientLink",id,body.label);
+      return {token,id,expires};
+    }
+    case "clientLinks.list": {
+      requireCapability(ctx,"ops.core");
+      if(!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors and control can manage client links.");
+      const body=z.object({channelId:z.string().min(1).max(160)}).parse(input);
+      await requireMessageChannel(ctx,{channel:body.channelId});
+      const {data,error}=await ctx.db.from("operational_records").select("payload").eq("organization_id",ctx.organization.id).eq("record_type","clientLinks").eq("payload->>channel",body.channelId).order("created_at",{ascending:false}).limit(50);check(error);
+      return (data??[]).map((row)=>{const p=row.payload as Record<string,unknown>;return {id:p.id,label:p.label,expires:p.expires,revoked:Boolean(p.revoked),createdBy:p.createdBy,createdAt:p.createdAt};});
+    }
+    case "clientLinks.revoke": {
+      requireCapability(ctx,"ops.core");
+      if(!can(ctx,"ops.supervise")&&!can(ctx,"command"))throw new HttpError(403,"Only supervisors and control can manage client links.");
+      const id=z.string().regex(/^CL-[a-f0-9]{12}$/).parse(input);
+      const {data:row,error}=await ctx.db.from("operational_records").select("id,payload").eq("organization_id",ctx.organization.id).eq("record_type","clientLinks").eq("reference",id).maybeSingle();check(error);
+      if(!row)throw new HttpError(404,"Client link not found.");
+      await requireMessageChannel(ctx,{channel:String((row.payload as Record<string,unknown>).channel)});
+      const {error:updateError}=await ctx.db.from("operational_records").update({payload:{...(row.payload as Record<string,unknown>),revoked:true,revokedBy:ctx.officer.name} as NonNullable<Json>}).eq("id",row.id).eq("organization_id",ctx.organization.id);check(updateError);
+      await audit(ctx,"Client link revoked","clientLink",id);return null;
     }
     case "communications.people": {
       requireCapability(ctx,"ops.core");

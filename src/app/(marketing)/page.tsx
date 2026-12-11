@@ -122,15 +122,15 @@ export default function Home() {
       <Section tone="navy">
         <div className="max-w-3xl">
           <Eyebrow tone="dark">Communications built for security</Eyebrow>
-          <Heading tone="dark" className="mt-3">Know who was told, who has read it and who needs a call.</Heading>
-          <Lead tone="dark" className="mt-4">Opero Chat keeps operational messaging inside your organisation, with the controls a control room expects. Messages cannot be edited or deleted after they are sent.</Lead>
+          <Heading tone="dark" className="mt-3">Prove how fast your team responds. Win the contract.</Heading>
+          <Lead tone="dark" className="mt-4">Clients and tender panels ask the same question: when something goes wrong, how quickly does someone answer? Opero Chat times every alert, check-in and client request, escalates the ones nobody has answered, and turns the evidence into reports you can hand over.</Lead>
         </div>
         <ul className="mt-10 grid gap-4 text-slate-200 sm:grid-cols-2 lg:grid-cols-3">
-          {["Priority levels: normal, urgent and critical", "Broadcasts to several channels with acknowledgement tracking", "Welfare check-in requests answered with one tap", "Emergency alerts that must be acknowledged", "Incident channels with the incident linked in", "Image, PDF and text previews inside the conversation"].map((item) => (
+          {["Escalation timers: unanswered alerts, check-ins and client requests escalate to supervisors, then control", "Response-time reports by site and type, as CSV or a branded PDF for tenders and monthly client reviews", "Conversation records as a PDF with exact times, acknowledgements and a SHA-256 integrity hash", "A private client page: share the updates you choose and receive requests that are timed and tracked", "Welfare check-ins, broadcasts and emergency alerts that must be acknowledged", "Replies, reactions, @mentions, pinned messages and search", "Edits and withdrawals keep the original wording on record", "Image, PDF and text previews inside the conversation"].map((item) => (
             <li key={item} className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-4"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-(--opero-light-blue)" aria-hidden />{item}</li>
           ))}
         </ul>
-        <p className="mt-6 max-w-3xl text-sm text-slate-400">Emergency alerts are messages in Opero. They do not contact the emergency services and are not a monitored alarm. Call 999 if anyone is in danger.</p>
+        <p className="mt-6 max-w-3xl text-sm text-slate-400">Escalation is shown to supervisors and control on any device with Opero open. Emergency alerts are messages in Opero: they do not contact the emergency services and are not a monitored alarm. Call 999 if anyone is in danger.</p>
       </Section>
 
       <Section>

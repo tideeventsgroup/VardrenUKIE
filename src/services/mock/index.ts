@@ -5,6 +5,7 @@ import { evidence, incidents, channels, messages, occurrences } from "./data/ops
 import { defaultAdminSettings } from "@/domain/admin";
 import { addLocalChatFile, localChatFileUrl } from "./local-files";
 
+const mockLinks:{id:string;channel:string;label:string;expires:string;revoked:boolean;createdBy:string;createdAt:string}[]=[];
 const latency = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 export const mockServices: OperoServices = {
@@ -16,7 +17,7 @@ export const mockServices: OperoServices = {
   },
   documents: { async history(){return [];},async fileUrl(){throw new Error("File downloads require the live workspace.");},async upload(){throw new Error("File uploads require the live workspace.");} },
   occurrences: { async recent(){return occurrences;},async create(input){return {id:`OCC-${input.requestId}`,ref:`OCC-${input.requestId}`,at:new Date().toISOString(),text:input.text,by:officers[0].name,type:input.type,siteId:input.siteId,authorId:officers[0].id};} },
-  communications: { async markRead(){},async uploadFile(file,channelId,requestId){await latency(400);return addLocalChatFile(file,channelId,requestId,officers[0].name);},async fileUrl(reference){return localChatFileUrl(reference);},async people(){return officers.slice(1).map((officer)=>({id:officer.id,name:officer.name}));},async startGroup(input){return {id:`demo-group-${input.requestId}`,name:input.name,kind:"group",unread:0,participantIds:[officers[0].id,...input.participants].sort()};},async startDirect(userId){const person=officers.find((officer)=>officer.id===userId);return {id:`demo-dm-${userId}`,name:person?.name??"Direct message",kind:"direct",unread:0};} },
+  communications: { async markRead(){},async uploadFile(file,channelId,requestId){await latency(400);return addLocalChatFile(file,channelId,requestId,officers[0].name);},async fileUrl(reference){return localChatFileUrl(reference);},async issueClientLink(channelId,label,days){const id="CL-"+Math.random().toString(16).slice(2,14);mockLinks.push({id,channel:channelId,label,expires:new Date(Date.now()+days*864e5).toISOString(),revoked:false,createdBy:officers[0].name,createdAt:new Date().toISOString()});return {url:"/client#demo-"+id,expires:mockLinks.at(-1)!.expires};},async clientLinks(channelId){return mockLinks.filter((link)=>link.channel===channelId).map(({channel:_channel,...link})=>link);},async revokeClientLink(id){const link=mockLinks.find((item)=>item.id===id);if(link)link.revoked=true;},async people(){return officers.slice(1).map((officer)=>({id:officer.id,name:officer.name}));},async startGroup(input){return {id:`demo-group-${input.requestId}`,name:input.name,kind:"group",unread:0,participantIds:[officers[0].id,...input.participants].sort()};},async startDirect(userId){const person=officers.find((officer)=>officer.id===userId);return {id:`demo-dm-${userId}`,name:person?.name??"Direct message",kind:"direct",unread:0};} },
   handovers: { async accept() {} },
   statements: {
     async approvalStatus() { return {}; },

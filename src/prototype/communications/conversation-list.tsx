@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { BellOff, Hash, Megaphone, MessageSquarePlus, Pin, UserPlus } from "lucide-react";
+import { BellOff, Hash, TriangleAlert, Megaphone, MessageSquarePlus, Pin, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { shownText, type Thread } from "@/domain/message-thread";
 import { D } from "../store";
 import { dayKey, kindIcon } from "./conversation";
 import { useChatPrefs, useDrafts } from "./chat-prefs";
+import { levelLabels, formatElapsed, kindLabels } from "@/domain/escalation";
+import type { OpenEscalation } from "./use-escalations";
 import type { Channel } from "@/services/mock/data/ops";
 
 type Filter = "all" | "unread" | "direct" | "groups" | "channels";
@@ -25,8 +27,8 @@ export function previewOf(thread: Thread | undefined) {
   return `${you}${shownText(last)}`;
 }
 
-export function ConversationList({ channels, threads, selectedId, compact, canBroadcast, alertsOn, onToggleAlerts, onOpen, onDirect, onGroup, onBroadcast, className }: {
-  channels: Channel[]; threads: Map<string, Thread>; selectedId?: string; compact: boolean; canBroadcast: boolean; alertsOn: boolean; onToggleAlerts: () => void;
+export function ConversationList({ channels, threads, selectedId, compact, canBroadcast, alertsOn, onToggleAlerts, escalations, onOpen, onDirect, onGroup, onBroadcast, className }: {
+  channels: Channel[]; threads: Map<string, Thread>; selectedId?: string; compact: boolean; canBroadcast: boolean; alertsOn: boolean; onToggleAlerts: () => void; escalations: OpenEscalation[];
   onOpen: (id: string) => void; onDirect: () => void; onGroup: () => void; onBroadcast: () => void; className: string;
 }) {
   const [query, setQuery] = React.useState("");
@@ -51,6 +53,17 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
 
   return (
     <aside className={cn("min-h-0 flex-col border-r border-border bg-surface", className)}>
+      {escalations.length > 0 && (
+        <div className="border-b border-border">
+          <div role="alert" className={cn("flex items-center gap-2 px-3 py-2 text-xs font-bold uppercase tracking-wide", escalations.some((item) => item.state.level >= 2) ? "bg-critical text-white" : "bg-warning-subtle text-fg")}><TriangleAlert className="size-4" />{escalations.length} waiting for a response</div>
+          {escalations.slice(0, 3).map(({ message, channel, state }) => (
+            <button key={message.id} type="button" onClick={() => onOpen(channel.id)} className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-surface-hover">
+              <span className="font-semibold">{kindLabels[state.kind]} · {channel.name}</span>
+              <span className="text-fg-muted">{formatElapsed(state.elapsedSec)} · {levelLabels[state.level]}{state.missing.length ? ` · waiting for ${state.missing.slice(0, 2).join(", ")}${state.missing.length > 2 ? "…" : ""}` : ""}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid gap-2 border-b border-border p-3">
         <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">Chat{unreadTotal > 0 && <span className="ml-2 rounded-full bg-primary px-2 py-0.5 align-middle text-2xs font-semibold text-white">{unreadTotal}</span>}</h2>
           <div className="flex gap-1">

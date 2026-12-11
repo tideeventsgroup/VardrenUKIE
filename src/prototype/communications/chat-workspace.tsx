@@ -14,11 +14,13 @@ import { BroadcastDialog, EmergencyDialog } from "./broadcast-dialog";
 import { ConversationList } from "./conversation-list";
 import { Conversation } from "./conversation";
 import { useChatPrefs } from "./chat-prefs";
+import { useEscalations } from "./use-escalations";
 
 /** Teams and WhatsApp style conversations: list, chat, composer and file previews. One component serves portal, mobile and command. */
 export function ChatWorkspace({ compact = false, className, initialId, onExit }: { compact?: boolean; className?: string; initialId?: string; onExit?: () => void }) {
   const s = useOpero();
   const prefs = useChatPrefs();
+  const escalations = useEscalations();
   const [selected, setSelected] = React.useState(initialId ?? "");
   const [showChat, setShowChat] = React.useState(Boolean(initialId));
   const [directOpen, setDirectOpen] = React.useState(false);
@@ -73,7 +75,7 @@ export function ChatWorkspace({ compact = false, className, initialId, onExit }:
       <GroupDialog open={groupOpen} onOpenChange={setGroupOpen} onCreated={(created) => open(created.id)} />
       <BroadcastDialog open={broadcastOpen} onOpenChange={setBroadcastOpen} channels={channels} onSent={open} />
       <EmergencyDialog open={alertOpen} onOpenChange={setAlertOpen} channels={channels} defaultChannel={channel?.id} onSent={open} />
-      <ConversationList channels={channels} threads={threads} selectedId={viewing ? channel?.id : undefined} compact={compact} canBroadcast={canSupervise} alertsOn={prefs.alerts} onToggleAlerts={() => void toggleAlerts()}
+      <ConversationList channels={channels} threads={threads} selectedId={viewing ? channel?.id : undefined} compact={compact} canBroadcast={canSupervise} alertsOn={prefs.alerts} escalations={escalations} onToggleAlerts={() => void toggleAlerts()}
         onOpen={open} onDirect={() => setDirectOpen(true)} onGroup={() => setGroupOpen(true)} onBroadcast={() => setBroadcastOpen(true)} className={listClass} />
       {channel && (compact ? showChat : true) && (
         <Conversation key={channel.id} channel={channel} thread={threads.get(channel.id) ?? buildThread([], channel.id)} backButton={compact || !showChat ? compact : true}

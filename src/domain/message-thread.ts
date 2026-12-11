@@ -5,7 +5,7 @@ import type { Message } from "@/services/mock/data/ops";
  * small follow-up "event" messages that point at their target. This module folds those events back into the
  * conversation, and is shared by the client and the server rules so both agree on what an event may do.
  */
-export const EVENT_KINDS = ["reaction", "edit", "withdraw", "pin"] as const;
+export const EVENT_KINDS = ["reaction", "edit", "withdraw", "pin", "share"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 type Loose = { kind?: unknown; file?: unknown; ack?: unknown };
@@ -21,7 +21,9 @@ export type Reaction = { emoji: string; by: string[] };
 export type ThreadMessage = Message & {
   reactions: Reaction[];
   /** Latest wording when the sender edited the message. `text` stays the original so the record is intact. */
-  edited?: { at: string; text: string; count: number };
+  edited?: { at: string; text: string; count: number; history: { at: string; text: string }[] };
+  /** Shown on the client page when a supervisor has shared it. */
+  shared?: { by: string; at: string };
   withdrawn?: { at: string };
   pinned?: { by: string; at: string };
 };
@@ -59,10 +61,12 @@ export function buildThread(all: readonly Message[], channel: string): Thread {
       reactions.set(target.id, perTarget);
     } else if (event.kind === "edit") {
       if (event.from !== target.from || !isEditable(target) || target.withdrawn) continue;
-      target.edited = { at: event.at, text: event.text, count: (target.edited?.count ?? 0) + 1 };
+      target.edited = { at: event.at, text: event.text, count: (target.edited?.count ?? 0) + 1, history: [...(target.edited?.history ?? []), { at: event.at, text: event.text }] };
     } else if (event.kind === "withdraw") {
       if (event.from !== target.from || !isWithdrawable(target)) continue;
       target.withdrawn ??= { at: event.at };
+    } else if (event.kind === "share") {
+      if (event.op === "remove") delete target.shared; else target.shared = { by: event.from, at: event.at };
     } else if (event.kind === "pin") {
       if (event.op === "remove") delete target.pinned; else target.pinned = { by: event.from, at: event.at };
     }
@@ -80,12 +84,18 @@ export function eventProblem(
   event: { kind: EventKind; from: string; channel: string; emoji?: string; op?: string; text: string; ack?: { required?: boolean } },
   target: Record<string, unknown> | null,
   canPin: boolean,
+  supervisor: boolean = canPin,
 ): string | null {
   if (event.ack?.required) return "This kind of message cannot require acknowledgement.";
   if (!target || target.channel !== event.channel || isEventKind(target.kind)) return "That message is not in this conversation.";
   if (event.kind === "reaction") {
     if (!event.emoji || event.emoji.length > 16) return "Choose a reaction.";
     if (event.op !== "add" && event.op !== "remove") return "Reactions must be added or removed.";
+  }
+  if (event.kind === "share") {
+    if (event.op !== "add" && event.op !== "remove") return "Sharing must be added or removed.";
+    if (!supervisor) return "Only supervisors can share updates with a client.";
+    if (target.file) return "Files cannot be shared on the client page.";
   }
   if (event.kind === "pin") {
     if (event.op !== "add" && event.op !== "remove") return "Pins must be added or removed.";
