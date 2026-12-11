@@ -1,4 +1,5 @@
 import "server-only";
+import { registerKinds } from "@/domain/registers";
 import { mayReadChannel,siteAllowed } from "@/domain/channel-access";
 import { documentVisible } from "@/domain/document";
 import type { Officer } from "@/domain/types";
@@ -89,6 +90,15 @@ export function canReadRecord(ctx: Context, type: string, payload: Record<string
   if((type==="channels"||type==="messages")&&!can(ctx,"ops.core"))return false;
   if(type==="channels"&&!mayReadChannel(payload,ctx.user.id,isSupervisor(ctx),can(ctx,"command")))return false;
   if(type==="submissions"&&ctx.settings.customForms.some((form)=>form.id===payload.templateId&&form.confidential)&&author!==ctx.user.id&&!isSupervisor(ctx))return false;
+  if (type === "registers") {
+    const kind = registerKinds.find((item) => item.id === payload.kind);
+    if (!kind) return false;
+    const staff = isSupervisor(ctx) || can(ctx, "command");
+    if (kind.access === "medical") return can(ctx, "medical.firstaid") || can(ctx, "medical.clinical");
+    if (kind.access === "supervisor") return staff;
+    if (kind.access === "author-or-supervisor") return author === ctx.user.id || staff;
+    return can(ctx, "ops.core") || can(ctx, "command");
+  }
   if (type === "clinicalReports") return can(ctx, "medical.clinical");
   if (type === "medical") return can(ctx, "medical.firstaid") || can(ctx, "medical.clinical");
   if (["records", "persons", "vehicles", "exclusions"].includes(type)) return can(ctx, "records.persons");

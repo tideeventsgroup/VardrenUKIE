@@ -1,0 +1,148 @@
+"use client";
+import * as React from "react";
+import { FileDigit, Link2, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "@/components/ui/toast";
+import { services } from "@/services";
+import { kindById, registerKinds, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
+import { useOpero, D } from "../store";
+
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const select = "h-11 w-full rounded-md border border-border-strong bg-surface px-3 text-md sm:h-10 sm:text-sm";
+
+function FieldInput({ field, value, onChange, disabled }: { field: RegisterField; value: string; onChange: (value: string) => void; disabled?: boolean }) {
+  return (
+    <label className="grid gap-1 text-sm font-medium">{field.label}{field.required && <span className="sr-only"> (required)</span>}
+      {field.kind === "textarea" ? <Textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className="min-h-24" />
+        : field.kind === "select" ? <select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} className={select}><option value="">Choose…</option>{field.options?.map((option) => <option key={option}>{option}</option>)}</select>
+        : <Input type={field.kind === "datetime" ? "datetime-local" : "text"} value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} />}
+      {field.hint && <span className="text-xs font-normal text-fg-muted">{field.hint}</span>}
+    </label>
+  );
+}
+
+async function sha256(file: File) {
+  const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function RecordDialog({ kind, record, onClose, canWrite }: { kind: RegisterKind; record: RegisterRecord | null; onClose: () => void; canWrite: boolean }) {
+  const s = useOpero();
+  const creating = !record;
+  const locked = Boolean(record && kind.lockedFrom?.includes(record.status));
+  const [fields, setFields] = React.useState<Record<string, string>>(record?.fields ?? {});
+  const [status, setStatus] = React.useState(record?.status ?? kind.statuses[0].code);
+  const [note, setNote] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [linkTo, setLinkTo] = React.useState("");
+  const [links, setLinks] = React.useState<{ from_reference: string; to_reference: string; relation: string }[]>([]);
+  React.useEffect(() => { if (record) void services.references.links(record.ref).then(setLinks).catch(() => setLinks([])); }, [record]);
+  const set = (key: string, value: string) => setFields((current) => ({ ...current, [key]: value }));
+  const clean = () => Object.fromEntries(kind.fields.map((field) => [field.key, fields[field.key] ?? ""]).filter(([, value]) => value !== ""));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const by = D.me.name, at = new Date().toISOString();
+      if (creating) {
+        const ref = await services.references.allocate(kind.prefix);
+        const siteId = uuid.test(s.site?.id ?? "") ? s.site.id : undefined;
+        const next: RegisterRecord = { ref, kind: kind.id, status, ...(siteId ? { siteId } : {}), createdAt: at, createdBy: D.me.id, fields: clean(), history: [{ at, by, status }] };
+        const problem = registerProblem(null, next);
+        if (problem) { toast({ tone: "warning", title: "Check the form", description: problem }); return; }
+        s.setRegisters((all) => [...all, next]);
+        toast({ title: `${kind.label} created`, description: ref });
+      } else {
+        const changed = status !== record.status;
+        const next: RegisterRecord = { ...record, status, fields: locked ? record.fields : clean(), history: changed ? [...record.history, { at, by, status, ...(note.trim() ? { note: note.trim() } : {}) }] : record.history };
+        const problem = registerProblem(record, next);
+        if (problem) { toast({ tone: "warning", title: "Check the form", description: problem }); return; }
+        s.setRegisters((all) => all.map((item) => (item.ref === record.ref ? next : item)));
+        toast({ title: "Saved", description: record.ref });
+      }
+      onClose();
+    } catch (error) { toast({ tone: "critical", title: "Could not save", description: error instanceof Error ? error.message : "Retry." }); } finally { setBusy(false); }
+  };
+  const addLink = async () => {
+    if (!record) return;
+    try { await services.references.link(record.ref, linkTo.trim()); setLinks(await services.references.links(record.ref)); setLinkTo(""); } catch (error) { toast({ tone: "warning", title: "Link not added", description: error instanceof Error ? error.message : "Check the reference." }); }
+  };
+  const hashFile = async (file?: File) => { if (!file) return; set("sha256", await sha256(file)); toast({ title: "Hash generated", description: `${file.name} was not uploaded. Only its SHA-256 hash was recorded.` }); };
+
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader><DialogTitle>{creating ? `New ${kind.label.toLowerCase()}` : record.ref}</DialogTitle><DialogDescription>{kind.note ?? kind.label}</DialogDescription></DialogHeader>
+        <div className="grid gap-3">
+          {kind.fields.map((field) => <FieldInput key={field.key} field={field} value={fields[field.key] ?? ""} onChange={(value) => set(field.key, value)} disabled={locked || !canWrite} />)}
+          {kind.id === "evidence" && canWrite && !locked && <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-md border border-border-strong px-3 py-2 text-sm font-semibold hover:bg-surface-hover"><FileDigit className="size-4" />Generate hash from a file<input type="file" hidden onChange={(event) => { void hashFile(event.target.files?.[0]); event.target.value = ""; }} /></label>}
+          <label className="grid gap-1 text-sm font-medium">Status
+            <select value={status} onChange={(event) => setStatus(event.target.value)} disabled={!canWrite} className={select}>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.label}</option>)}</select></label>
+          {!creating && status !== record.status && <Input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason or note for this change (optional)" aria-label="Reason for status change" />}
+          {locked && <p className="rounded-md bg-warning-subtle p-2.5 text-sm text-warning-subtle-foreground">This record is locked. Its content cannot be edited. You can still change its status.</p>}
+        </div>
+        {record && (
+          <div className="grid gap-3 border-t border-border pt-3">
+            <div><h3 className="text-sm font-semibold">History</h3><ul className="mt-1 grid gap-1 text-xs text-fg-secondary">{record.history.map((entry, index) => <li key={index}>{when(entry.at)} · {entry.by} · {kind.statuses.find((item) => item.code === entry.status)?.label ?? entry.status}{entry.note ? ` · ${entry.note}` : ""}</li>)}</ul></div>
+            <div className="grid gap-2"><h3 className="flex items-center gap-1.5 text-sm font-semibold"><Link2 className="size-4" />Linked records</h3>
+              {links.length ? <ul className="grid gap-1">{links.map((link) => <li key={`${link.from_reference}${link.to_reference}`} className="rounded bg-surface-sunken px-2 py-1 font-mono text-xs">{link.from_reference} → {link.to_reference}</li>)}</ul> : <p className="text-xs text-fg-muted">Nothing linked yet.</p>}
+              {canWrite && <div className="flex gap-2"><Input value={linkTo} onChange={(event) => setLinkTo(event.target.value.toUpperCase())} placeholder="INC-OCS-2026-000142" aria-label="Reference to link" /><Button variant="secondary" onClick={() => void addLink()} disabled={!linkTo.trim()}>Link</Button></div>}
+            </div>
+          </div>
+        )}
+        <div className="flex justify-end gap-2"><Button variant="secondary" onClick={onClose}>Close</Button>{canWrite && <Button loading={busy} onClick={() => void save()}>{creating ? "Create" : "Save"}</Button>}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function RegistersApp({ group }: { group: "control" | "records" }) {
+  const s = useOpero();
+  const staff = s.can("ops.supervise") || s.can("command");
+  const kinds = registerKinds.filter((kind) => kind.group === group && (kind.access !== "supervisor" || staff) && (kind.access !== "medical" || s.can("medical.firstaid") || s.can("medical.clinical")));
+  const [kindId, setKindId] = React.useState(kinds[0]?.id ?? "");
+  const [query, setQuery] = React.useState("");
+  const [filter, setFilter] = React.useState("");
+  const [open, setOpen] = React.useState<{ record: RegisterRecord | null } | null>(null);
+  const kind = kindById(kindId) ?? kinds[0];
+  if (!kind) return <div className="p-6 text-sm text-fg-muted">Nothing is available to your role here.</div>;
+  const canWrite = !kind.supervisorWrites || staff;
+  const needle = query.trim().toLowerCase();
+  const rows = s.registers.filter((record) => record.kind === kind.id && (!filter || record.status === filter) && (!needle || `${record.ref} ${Object.values(record.fields).join(" ")}`.toLowerCase().includes(needle)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const title = group === "control" ? "Control" : "Records";
+  return (
+    <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1><p className="text-sm text-fg-secondary">{group === "control" ? "Dispatch, welfare, patrols, briefings and handovers." : "Medical, evidence, statements, cases, exclusions and client requests."}</p></div>
+        {canWrite && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
+      </div>
+      <div role="tablist" aria-label={`${title} registers`} className="flex gap-1 overflow-x-auto border-b border-border">
+        {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={kind.id === item.id} onClick={() => { setKindId(item.id); setFilter(""); }} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", kind.id === item.id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>{item.plural}<span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{s.registers.filter((record) => record.kind === item.id).length}</span></button>)}
+      </div>
+      {kind.note && <p className="rounded-lg bg-primary-subtle p-3 text-sm text-primary-subtle-foreground">{kind.note}</p>}
+      <div className="flex flex-wrap gap-2">
+        <SearchField value={query} onValueChange={setQuery} placeholder={`Search ${kind.plural.toLowerCase()}`} aria-label="Search" className="min-w-0 flex-1 sm:max-w-sm" />
+        <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter by status" className={cn(select, "w-auto")}><option value="">All statuses</option>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>
+      </div>
+      {rows.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">No {kind.plural.toLowerCase()} yet.{canWrite ? ` Choose “New ${kind.label.toLowerCase()}” to add the first.` : ""}</p> : (
+        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((record) => (
+            <li key={record.ref}><button type="button" onClick={() => setOpen({ record })} className="grid w-full gap-1.5 rounded-xl border border-border bg-surface p-4 text-left shadow-xs transition hover:border-primary">
+              <span className="flex items-center justify-between gap-2"><code className="font-mono text-xs font-semibold text-primary">{record.ref}</code><Badge tone="info">{kind.statuses.find((item) => item.code === record.status)?.label ?? record.status}</Badge></span>
+              <span className="text-sm font-semibold">{record.fields.title || kind.label}</span>
+              <span className="text-xs text-fg-muted">{record.history[0]?.by} · {when(record.createdAt)}</span>
+            </button></li>
+          ))}
+        </ul>
+      )}
+      {open && <RecordDialog key={open.record?.ref ?? "new"} kind={kind} record={open.record} canWrite={canWrite} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
