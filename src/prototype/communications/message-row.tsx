@@ -127,11 +127,11 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
         )}
         {message.edited && <span className="px-0.5 text-2xs text-fg-muted" title={`Edited ${fullTime(message.edited.at)}`}>Edited</span>}
       </div>
-        <div className={cn("absolute -top-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5 shadow-overlay transition-opacity", "right-2", tools ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100")}>
-          {reactionEmoji.map((emoji) => <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => { actions.onReact(message, emoji); setTools(false); }} className="grid size-7 place-items-center rounded text-base hover:bg-surface-hover">{emoji}</button>)}
-          <Button size="icon-sm" variant="ghost" aria-label="Reply" className="size-7" onClick={() => { actions.onReply(message); setTools(false); }}><Reply /></Button>
+        <div className={cn("absolute -top-5 z-20 flex items-center gap-0.5 sm:-top-3 rounded-lg border border-border bg-surface p-0.5 shadow-overlay transition-opacity", "right-2", tools ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100")}>
+          {reactionEmoji.map((emoji) => <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => { actions.onReact(message, emoji); setTools(false); }} className="grid size-9 place-items-center rounded text-base hover:bg-surface-hover sm:size-7">{emoji}</button>)}
+          <Button size="icon-sm" variant="ghost" aria-label="Reply" className="size-9 sm:size-7" onClick={() => { actions.onReply(message); setTools(false); }}><Reply /></Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="More actions" className="size-7"><MoreHorizontal /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="More actions" className="size-9 sm:size-7"><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => actions.onReply(message)}><Reply /> Reply</DropdownMenuItem>
               {!message.file && <DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(text); }}><Copy /> Copy text</DropdownMenuItem>}

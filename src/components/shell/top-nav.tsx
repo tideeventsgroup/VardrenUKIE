@@ -43,13 +43,13 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
           </DropdownMenuContent></DropdownMenu>
         </div>
       </div>
-      <nav aria-label="Portal" className={cn("flex h-10 items-stretch gap-1 overflow-x-auto border-t border-border px-2", rail && "md:hidden")}>
+      <nav aria-label="Portal" className={cn("flex h-11 items-stretch gap-1 overflow-x-auto border-t border-border px-2 [scrollbar-width:none]", rail && "md:hidden")}>
         {sections.map((s) => (
           <button
             key={s}
             onClick={() => onChange?.(s)}
             aria-current={active === s ? "page" : undefined}
-            className={cn("relative whitespace-nowrap px-2.5 text-sm font-medium transition-colors", active === s ? "text-fg" : "text-fg-muted hover:text-fg")}
+            className={cn("relative whitespace-nowrap px-3 text-sm font-medium transition-colors", active === s ? "text-fg" : "text-fg-muted hover:text-fg")}
           >
             {s}
             {active === s && <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-t-full bg-primary" />}

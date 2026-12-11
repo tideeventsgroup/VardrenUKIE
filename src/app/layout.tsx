@@ -15,9 +15,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#101D32",
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0b1527" }],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 const themeScript = `try{var q=new URLSearchParams(location.search).get('theme');if(q==='dark'||q==='light')localStorage.setItem('opero-theme',q);var t=localStorage.getItem('opero-theme');document.documentElement.dataset.theme=(t==='dark'?'dark':'light')}catch(e){}`;

@@ -59,7 +59,7 @@ export function DetailsPanel({ channel, thread, canSupervise, isPrivate, files, 
   ];
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-30 flex w-80 max-w-full flex-col border-l border-border bg-surface shadow-overlay lg:static lg:shadow-none" aria-label="Conversation details">
+    <aside className="absolute inset-0 z-30 flex w-full flex-col sm:inset-y-0 sm:left-auto sm:right-0 sm:w-80 border-l border-border bg-surface shadow-overlay lg:static lg:shadow-none" aria-label="Conversation details">
       <div className="flex items-center justify-between border-b border-border px-4 py-3"><p className="text-sm font-semibold">Details</p><Button size="icon-sm" variant="ghost" aria-label="Close details" onClick={onClose}><X /></Button></div>
       <div role="tablist" className="flex border-b border-border">
         {tabs.map(({ id, label, icon: TabIcon, count }) => (
