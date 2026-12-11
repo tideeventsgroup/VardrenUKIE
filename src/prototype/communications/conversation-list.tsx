@@ -49,6 +49,12 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
     .filter((row) => (filter === "all" ? true : filter === "unread" ? row.channel.unread > 0 : filter === "direct" ? row.channel.kind === "direct" : filter === "groups" ? row.channel.kind === "group" : row.channel.kind !== "direct" && row.channel.kind !== "group"))
     .filter((row) => !needle || row.channel.name.toLowerCase().includes(needle) || row.hit)
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? "").localeCompare(a.last?.at ?? "") || a.channel.name.localeCompare(b.channel.name));
+
+  const grouped = !needle && filter === "all";
+  const isChat = (row: (typeof rows)[number]) => row.channel.kind === "direct" || row.channel.kind === "group";
+  const sections = grouped
+    ? [{ id: "pinned", title: "Pinned", rows: rows.filter((row) => row.pinned) }, { id: "channels", title: "Channels", rows: rows.filter((row) => !row.pinned && !isChat(row)) }, { id: "chats", title: "Chats", rows: rows.filter((row) => !row.pinned && isChat(row)) }].filter((section) => section.rows.length)
+    : [{ id: "all", title: "", rows }];
   const unreadTotal = channels.reduce((total, channel) => total + (prefs.muted.includes(channel.id) ? 0 : channel.unread), 0);
 
   return (
@@ -81,7 +87,8 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
       </div>
       <nav aria-label="Conversations" className="min-h-0 flex-1 overflow-y-auto">
         {rows.length === 0 && <p className="p-4 text-sm text-fg-muted">{needle ? `Nothing matches \u201c${query}\u201d.` : filter === "unread" ? "You are all caught up." : "No conversations here yet."}</p>}
-        {rows.map(({ channel: item, thread, last, hit, mention, urgent, pinned, muted }) => {
+        {(() => {
+        const renderRow = ({ channel: item, thread, last, hit, mention, urgent, pinned, muted }: (typeof rows)[number]) => {
           const Icon = item.incident ? Hash : kindIcon[item.kind];
           const active = selectedId === item.id;
           const draft = drafts[item.id];
@@ -107,7 +114,14 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
               </span>
             </button>
           );
-        })}
+        };
+          return sections.map((section) => (
+            <div key={section.id}>
+              {section.title && <h3 className="px-3 pb-1 pt-3 text-2xs font-bold uppercase tracking-wide text-fg-muted">{section.title}</h3>}
+              {section.rows.map(renderRow)}
+            </div>
+          ));
+        })()}
       </nav>
     </aside>
   );
