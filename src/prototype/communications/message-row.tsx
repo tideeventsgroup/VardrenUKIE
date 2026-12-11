@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Ban, Building2, Check, CheckCheck, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
+import { Ban, Building2, Check, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -50,10 +50,10 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
 
   if (message.withdrawn) {
     return (
-      <div id={"msg-" + message.id} className={cn("flex gap-2", mine ? "justify-end" : "justify-start", grouped ? "mt-0.5" : "mt-3")}>
-        {!mine && <span className="w-8 shrink-0" />}
-        <div className="grid max-w-[85%] gap-1 sm:max-w-[70%]">
-          <span className="inline-flex items-center gap-1.5 rounded-2xl border border-dashed border-border px-3.5 py-2 text-sm text-fg-muted"><Ban className="size-4" />{mine ? "You withdrew this message" : `${message.from} withdrew this message`} · {clock(message.withdrawn.at)}</span>
+      <div id={"msg-" + message.id} className={cn("flex gap-3 px-2", grouped ? "mt-0.5" : "mt-3")}>
+        <span className="w-8 shrink-0" />
+        <div className="grid min-w-0 gap-1">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-border px-3.5 py-2 text-sm text-fg-muted"><Ban className="size-4" />{mine ? "You withdrew this message" : `${message.from} withdrew this message`} · {clock(message.withdrawn.at)}</span>
           {canSeeOriginal && <button type="button" onClick={() => setOriginal((value) => !value)} className="inline-flex items-center gap-1 px-1 text-xs font-medium text-primary"><Eye className="size-3.5" />{original ? "Hide original" : "View original (supervisors)"}</button>}
           {canSeeOriginal && original && <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-sunken p-2.5 text-sm text-fg-secondary">{message.text}</p>}
         </div>
@@ -61,36 +61,19 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
     );
   }
 
-  const bubble = cn("whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm leading-snug",
-    critical ? "rounded-bl-md border-2 border-critical bg-critical-subtle text-critical-subtle-foreground" : urgent ? "rounded-bl-md border-2 border-warning bg-warning-subtle text-fg"
-      : mine ? "rounded-br-md bg-primary text-white" : "rounded-bl-md bg-surface text-fg ring-1 ring-border",
+  const bubble = cn("max-w-[min(100%,44rem)] whitespace-pre-wrap break-words rounded-md px-3 py-2 text-sm leading-snug",
+    critical ? "border-l-4 border-critical bg-critical-subtle text-critical-subtle-foreground" : urgent ? "border-l-4 border-warning bg-warning-subtle text-fg"
+      : mine ? "bg-primary-subtle text-fg" : "bg-surface text-fg ring-1 ring-border",
     mentionsMe && !critical && !urgent && "ring-2 ring-warning", flash && "outline outline-2 outline-offset-2 outline-primary");
-  const onTint = mine && !critical && !urgent;
+  const onTint = false;
 
   return (
-    <div id={"msg-" + message.id} className={cn("group flex gap-2", mine ? "justify-end" : "justify-start", grouped ? "mt-0.5" : "mt-3")}>
-      {!mine && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={message.from} size={32} className="mt-5" />)}
-      <div className={cn("relative grid max-w-[85%] gap-0.5 sm:max-w-[70%]", mine ? "justify-items-end" : "justify-items-start")}>
-        {!grouped && !mine && <span className="px-1 text-xs font-semibold text-fg-secondary">{message.from}</span>}
-        {message.shared && <span className="inline-flex items-center gap-1 px-1 text-2xs font-medium text-fg-muted"><Building2 className="size-3" />Shown on client page</span>}
-        {message.pinned && <span className="inline-flex items-center gap-1 px-1 text-2xs font-medium text-fg-muted"><Pin className="size-3" />Pinned by {message.pinned.by === D.me.name ? "you" : message.pinned.by}</span>}
-
-        <div className={cn("absolute -top-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5 shadow-overlay transition-opacity", mine ? "right-0" : "left-0", tools ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100")}>
-          {reactionEmoji.map((emoji) => <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => { actions.onReact(message, emoji); setTools(false); }} className="grid size-7 place-items-center rounded text-base hover:bg-surface-hover">{emoji}</button>)}
-          <Button size="icon-sm" variant="ghost" aria-label="Reply" className="size-7" onClick={() => { actions.onReply(message); setTools(false); }}><Reply /></Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="More actions" className="size-7"><MoreHorizontal /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align={mine ? "end" : "start"}>
-              <DropdownMenuItem onSelect={() => actions.onReply(message)}><Reply /> Reply</DropdownMenuItem>
-              {!message.file && <DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(text); }}><Copy /> Copy text</DropdownMenuItem>}
-              {canPin && <DropdownMenuItem onSelect={() => actions.onPin(message)}>{message.pinned ? <><PinOff /> Unpin</> : <><Pin /> Pin to conversation</>}</DropdownMenuItem>}
-              {canShare && !message.file && message.kind !== "client" && <DropdownMenuItem onSelect={() => actions.onShare(message)}><Building2 /> {message.shared ? "Remove from client page" : "Show on client page"}</DropdownMenuItem>}
-              {(editable || withdrawable) && <DropdownMenuSeparator />}
-              {editable && <DropdownMenuItem onSelect={() => actions.onEdit(message)}><Pencil /> Edit</DropdownMenuItem>}
-              {withdrawable && <DropdownMenuItem tone="critical" onSelect={() => actions.onWithdraw(message)}><Ban /> Withdraw</DropdownMenuItem>}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+    <div id={"msg-" + message.id} className={cn("group relative flex gap-3 rounded-md px-2 py-0.5 hover:bg-surface/70", grouped ? "mt-0" : "mt-3")}>
+      {grouped ? <span className="w-8 shrink-0 pt-1 text-center text-2xs text-fg-muted opacity-0 group-hover:opacity-100" title={fullTime(message.at)}>{clock(message.at)}</span> : <Avatar name={message.from} size={32} className="mt-0.5" />}
+      <div className="grid min-w-0 flex-1 justify-items-start gap-1">
+        {!grouped && <span className="flex items-baseline gap-2 px-0.5"><span className="text-sm font-semibold">{mine ? "You" : message.from}</span><span className="text-xs text-fg-muted" title={fullTime(message.at)}>{clock(message.at)}</span></span>}
+        {message.shared && <span className="inline-flex items-center gap-1 text-2xs font-medium text-fg-muted"><Building2 className="size-3" />Shown on client page</span>}
+        {message.pinned && <span className="inline-flex items-center gap-1 text-2xs font-medium text-fg-muted"><Pin className="size-3" />Pinned by {message.pinned.by === D.me.name ? "you" : message.pinned.by}</span>}
 
         {message.file && <AttachmentCard message={message as Message & { file: NonNullable<Message["file"]> }} onOpen={actions.onPreview} />}
         {(!message.file || hasNote) && (
@@ -142,10 +125,24 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
             {escalation.missing.length > 0 && <span className="font-normal">· waiting for {escalation.missing.slice(0, 4).join(", ")}{escalation.missing.length > 4 ? ` +${escalation.missing.length - 4}` : ""}</span>}
           </p>
         )}
-        <span className="flex items-center gap-1 px-1 text-2xs text-fg-muted" title={fullTime(message.at)}>
-          {clock(message.at)}{message.edited && <span title={`Edited ${fullTime(message.edited.at)}`}>· edited</span>}{mine && <CheckCheck className="size-3.5 text-primary" aria-label="Sent" />}
-        </span>
+        {message.edited && <span className="px-0.5 text-2xs text-fg-muted" title={`Edited ${fullTime(message.edited.at)}`}>Edited</span>}
       </div>
+        <div className={cn("absolute -top-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-surface p-0.5 shadow-overlay transition-opacity", "right-2", tools ? "opacity-100" : "pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100")}>
+          {reactionEmoji.map((emoji) => <button key={emoji} type="button" aria-label={`React ${emoji}`} onClick={() => { actions.onReact(message, emoji); setTools(false); }} className="grid size-7 place-items-center rounded text-base hover:bg-surface-hover">{emoji}</button>)}
+          <Button size="icon-sm" variant="ghost" aria-label="Reply" className="size-7" onClick={() => { actions.onReply(message); setTools(false); }}><Reply /></Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="More actions" className="size-7"><MoreHorizontal /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => actions.onReply(message)}><Reply /> Reply</DropdownMenuItem>
+              {!message.file && <DropdownMenuItem onSelect={() => { void navigator.clipboard?.writeText(text); }}><Copy /> Copy text</DropdownMenuItem>}
+              {canPin && <DropdownMenuItem onSelect={() => actions.onPin(message)}>{message.pinned ? <><PinOff /> Unpin</> : <><Pin /> Pin to conversation</>}</DropdownMenuItem>}
+              {canShare && !message.file && message.kind !== "client" && <DropdownMenuItem onSelect={() => actions.onShare(message)}><Building2 /> {message.shared ? "Remove from client page" : "Show on client page"}</DropdownMenuItem>}
+              {(editable || withdrawable) && <DropdownMenuSeparator />}
+              {editable && <DropdownMenuItem onSelect={() => actions.onEdit(message)}><Pencil /> Edit</DropdownMenuItem>}
+              {withdrawable && <DropdownMenuItem tone="critical" onSelect={() => actions.onWithdraw(message)}><Ban /> Withdraw</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
     </div>
   );
 }

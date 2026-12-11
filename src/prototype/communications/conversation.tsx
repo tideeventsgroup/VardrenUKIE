@@ -41,6 +41,7 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
   const [editId, setEditId] = React.useState<string | null>(null);
   const [withdrawId, setWithdrawId] = React.useState<string | null>(null);
   const [flash, setFlash] = React.useState<string | null>(null);
+  const [tab, setTab] = React.useState<"chat" | "files" | "pinned">("chat");
   const [searching, setSearching] = React.useState(false);
   const [term, setTerm] = React.useState("");
   const [hit, setHit] = React.useState(0);
@@ -115,7 +116,7 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
   for (const message of items) {
     const newDay = !previous || dayKey(previous.at) !== dayKey(message.at);
     const grouped = !newDay && previous?.from === message.from && message.id !== firstUnread && new Date(message.at).getTime() - new Date(previous.at).getTime() < 5 * 60_000;
-    if (newDay) rows.push(<div key={"day-" + message.id} className="sticky top-1 z-10 my-3 flex justify-center"><span className="rounded-full bg-surface px-3 py-1 text-2xs font-medium text-fg-muted shadow-sm ring-1 ring-border">{dayLabel(message.at)}</span></div>);
+    if (newDay) rows.push(<div key={"day-" + message.id} className="my-4 flex items-center gap-3 text-xs font-semibold text-fg-secondary"><span className="h-px flex-1 bg-border" />{dayLabel(message.at)}<span className="h-px flex-1 bg-border" /></div>);
     if (message.id === firstUnread) rows.push(<div key={"new-" + message.id} className="my-3 flex items-center gap-3 text-2xs font-semibold uppercase tracking-wide text-primary"><span className="h-px flex-1 bg-primary/40" />New messages<span className="h-px flex-1 bg-primary/40" /></div>);
     rows.push(<MessageRow key={message.id} message={message} grouped={grouped} quoted={message.replyTo ? byId.get(message.replyTo) : undefined} mentionNames={senders} canPin={canPin} canShare={canShare} canSeeOriginal={canSupervise} escalation={escalationState(message, now, expected)} search={needle} flash={flash === message.id} actions={actions} />);
     previous = message;
@@ -139,7 +140,37 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
         <Button size="sm" variant={details ? "secondary" : "ghost"} aria-pressed={details} onClick={onToggleDetails}><FileText /><span className="hidden sm:inline">Details</span></Button>
       </header>
 
-      {searching && (
+      <div role="tablist" aria-label="Conversation views" className="flex gap-1 border-b border-border bg-surface px-3">
+        {([["chat", "Chat", 0], ["files", "Files", files.length], ["pinned", "Pinned", pins.length]] as const).map(([id, label, count]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id === "chat") requestAnimationFrame(() => toBottom()); }}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", tab === id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>
+            {label}{count > 0 && id !== "chat" && <span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{count}</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === "files" && (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4">
+          {files.length === 0 ? <p className="py-10 text-center text-sm text-fg-muted">No files shared in this conversation yet.</p> : (
+            <ul className="mx-auto grid max-w-3xl gap-2">{[...files].reverse().map((file) => (
+              <li key={file.id}><button type="button" onClick={() => onPreview(file.id)} className="flex w-full items-center gap-3 rounded-md bg-surface p-3 text-left ring-1 ring-border hover:bg-surface-hover">
+                <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-subtle text-primary-subtle-foreground"><FileText className="size-5" /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{file.file.name}</span><span className="text-xs text-fg-muted">{file.from === D.me.name ? "You" : file.from} · {dayLabel(file.at)}</span></span>
+              </button></li>))}</ul>)}
+        </div>
+      )}
+      {tab === "pinned" && (
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken p-4">
+          {pins.length === 0 ? <p className="py-10 text-center text-sm text-fg-muted">Nothing pinned yet. Supervisors can pin important messages from the message menu.</p> : (
+            <ul className="mx-auto grid max-w-3xl gap-2">{pins.map((pinned) => (
+              <li key={pinned.id}><button type="button" onClick={() => { setTab("chat"); window.setTimeout(() => jump(pinned.id), 60); }} className="flex w-full items-start gap-3 rounded-md bg-surface p-3 text-left ring-1 ring-border hover:bg-surface-hover">
+                <Pin className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-fg-secondary">{pinned.from === D.me.name ? "You" : pinned.from} · {dayLabel(pinned.at)}</span><span className="line-clamp-3 text-sm">{pinned.file ? pinned.file.name : shownText(pinned)}</span></span>
+              </button></li>))}</ul>)}
+        </div>
+      )}
+
+      {searching && tab === "chat" && (
         <div className="flex items-center gap-2 border-b border-border bg-surface px-3 py-2">
           <Search className="size-4 text-fg-muted" />
           <input autoFocus value={term} onChange={(event) => { setTerm(event.target.value); setHit(0); }} placeholder="Search this conversation" aria-label="Search this conversation"
@@ -152,7 +183,7 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
         </div>
       )}
 
-      {pin && (
+      {pin && tab === "chat" && (
         <div className="flex items-center gap-2 border-b border-border bg-primary-subtle px-3 py-1.5 text-sm">
           <Pin className="size-4 shrink-0 text-primary" />
           <button type="button" onClick={() => jump(pin.id)} className="min-w-0 flex-1 truncate text-left"><span className="font-semibold">{pin.from === D.me.name ? "You" : pin.from}: </span>{pin.file ? pin.file.name : shownText(pin)}</button>
@@ -160,9 +191,9 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
         </div>
       )}
 
-      <div className="relative flex min-h-0 flex-1">
+      <div className={cn("relative flex min-h-0 flex-1", tab !== "chat" && "hidden")}>
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken px-3 pb-3 pt-2 sm:px-5" role="log" aria-live="polite" aria-label={`Messages in ${channel.name}`}>
+          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto bg-surface-sunken px-3 pb-3 pt-2 sm:px-6" role="log" aria-live="polite" aria-label={`Messages in ${channel.name}`}>
             {items.length === 0 ? <div className="grid h-full place-items-center text-center text-sm text-fg-muted"><p>No messages yet.<br />Say hello to start the conversation.</p></div> : rows}
           </div>
           {away > 0 || scrolledUp ? (
