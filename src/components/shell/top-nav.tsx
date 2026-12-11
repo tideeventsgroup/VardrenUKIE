@@ -6,6 +6,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useInstall } from "@/components/providers/pwa";
+import { toast } from "@/components/ui/toast";
 
 export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Administration"] as const;
 export type PortalSection = (typeof portalNav)[number];
@@ -15,6 +17,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[]; rail?:boolean;
 }) {
   const { theme, toggle } = useTheme();
+  const pwa = useInstall();
   return (
     <header className={cn("border-b border-border bg-surface text-fg", className)}>
       <div className="flex h-12 items-center gap-4 px-4">
@@ -37,19 +40,20 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
             <Avatar name={user} size={26} />
             <span className="hidden whitespace-nowrap text-sm xl:inline">{user}</span>
           </button></DropdownMenuTrigger><DropdownMenuContent align="end">
+            {(pwa.canInstall || pwa.ios) && <DropdownMenuItem onSelect={() => { if (pwa.canInstall) void pwa.install(); else toast({ title: "Install Opero on this device", description: "Tap the Share button in Safari, then choose Add to Home Screen." }); }}>Install Opero app</DropdownMenuItem>}
             <DropdownMenuItem onSelect={onProfile}>Profile and account security</DropdownMenuItem>
             <DropdownMenuItem onSelect={onMobile}>Mobile workspace</DropdownMenuItem>
             <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
         </div>
       </div>
-      <nav aria-label="Portal" className={cn("flex h-10 items-stretch gap-1 overflow-x-auto border-t border-border px-2", rail && "md:hidden")}>
+      <nav aria-label="Portal" className={cn("flex h-11 items-stretch gap-1 overflow-x-auto border-t border-border px-2 [scrollbar-width:none]", rail && "md:hidden")}>
         {sections.map((s) => (
           <button
             key={s}
             onClick={() => onChange?.(s)}
             aria-current={active === s ? "page" : undefined}
-            className={cn("relative whitespace-nowrap px-2.5 text-sm font-medium transition-colors", active === s ? "text-fg" : "text-fg-muted hover:text-fg")}
+            className={cn("relative whitespace-nowrap px-3 text-sm font-medium transition-colors", active === s ? "text-fg" : "text-fg-muted hover:text-fg")}
           >
             {s}
             {active === s && <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-t-full bg-primary" />}

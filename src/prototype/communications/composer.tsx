@@ -143,7 +143,7 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
   if (blocked) return <div className="border-t border-border bg-surface p-3"><p className="rounded-md bg-surface-sunken p-2.5 text-center text-sm text-fg-muted">Only supervisors and command roles can post in announcements.</p></div>;
 
   return (
-    <div className="relative border-t border-border bg-surface p-3">
+    <div className="relative border-t border-border bg-surface p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
       {(replyTo || editing) && (
         <div className="mb-2 flex items-start gap-2 rounded-lg border-l-4 border-primary bg-surface-sunken p-2">
           {editing ? <Pencil className="mt-0.5 size-4 shrink-0 text-primary" /> : <Reply className="mt-0.5 size-4 shrink-0 text-primary" />}

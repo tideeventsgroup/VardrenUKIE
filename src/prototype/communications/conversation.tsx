@@ -140,10 +140,10 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
         <Button size="sm" variant={details ? "secondary" : "ghost"} aria-pressed={details} onClick={onToggleDetails}><FileText /><span className="hidden sm:inline">Details</span></Button>
       </header>
 
-      <div role="tablist" aria-label="Conversation views" className="flex gap-1 border-b border-border bg-surface px-3">
+      <div role="tablist" aria-label="Conversation views" className="flex gap-1 overflow-x-auto border-b border-border bg-surface px-3">
         {([["chat", "Chat", 0], ["files", "Files", files.length], ["pinned", "Pinned", pins.length]] as const).map(([id, label, count]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); if (id === "chat") requestAnimationFrame(() => toBottom()); }}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", tab === id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>
+            className={cn("-mb-px min-h-11 border-b-2 px-3 py-2 text-sm font-medium sm:min-h-0", tab === id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>
             {label}{count > 0 && id !== "chat" && <span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{count}</span>}
           </button>
         ))}

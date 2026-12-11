@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useInstall } from "@/components/providers/pwa";
+import { toast } from "@/components/ui/toast";
 import { dataSource } from "@/services";
 import { groupNames, type AppDef, type AppGroup } from "@/config/catalogue";
 import { useOpero, D, type Surface } from "./store";
@@ -25,6 +27,7 @@ function writeRecent(list: string[]) { try { window.localStorage.setItem(RECENT_
 
 export function Launcher({ go }: { go: Go }) {
   const s = useOpero();
+  const pwa = useInstall();
   const [tab, setTab] = React.useState<Tab>("home");
   const [expanded, setExpanded] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -134,6 +137,7 @@ export function Launcher({ go }: { go: Go }) {
           <Button size="icon" variant="ghost" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} unread` : "Notifications"} className="relative" onClick={() => { s.nav.reset("activity"); go("mobile"); }}>
             <Bell />{unreadNotifications > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{unreadNotifications > 9 ? "9+" : unreadNotifications}</span>}
           </Button>
+          {(pwa.canInstall || pwa.ios) && <Button size="sm" variant="secondary" onClick={() => { if (pwa.canInstall) void pwa.install(); else toast({ title: "Install Opero on this device", description: "Tap the Share button in Safari, then choose Add to Home Screen." }); }}>Install app</Button>}
           <Button size="icon" variant="ghost" aria-label="Help" className="hidden sm:inline-flex" onClick={() => setHelpOpen(true)}><CircleHelp /></Button>
           <button type="button" aria-label="Account and sign in" onClick={() => go("auth")} className="rounded-full focus-visible:outline-2 focus-visible:outline-focus"><Avatar name={firstName ? `${firstName} ${dataSource === "api" ? "" : D.me.name.split(" ")[1] ?? ""}`.trim() : "Opero"} size={36} /></button>
         </header>
