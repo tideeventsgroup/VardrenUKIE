@@ -14,6 +14,12 @@ const nextConfig: NextConfig = isExport
       partialPrefetching: true,
       turbopack,
       // The signed-in application keeps its internal route; /app is the public address.
+      async headers() {
+        return [
+          { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }] },
+          { source: "/manifest.webmanifest", headers: [{ key: "Content-Type", value: "application/manifest+json" }] },
+        ];
+      },
       async rewrites() { return [{ source: "/app", destination: "/prototype" }]; },
     };
 

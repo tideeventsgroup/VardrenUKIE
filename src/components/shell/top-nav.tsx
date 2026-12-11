@@ -6,6 +6,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useInstall } from "@/components/providers/pwa";
+import { toast } from "@/components/ui/toast";
 
 export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intelligence", "Communications", "Administration"] as const;
 export type PortalSection = (typeof portalNav)[number];
@@ -15,6 +17,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[]; rail?:boolean;
 }) {
   const { theme, toggle } = useTheme();
+  const pwa = useInstall();
   return (
     <header className={cn("border-b border-border bg-surface text-fg", className)}>
       <div className="flex h-12 items-center gap-4 px-4">
@@ -37,6 +40,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
             <Avatar name={user} size={26} />
             <span className="hidden whitespace-nowrap text-sm xl:inline">{user}</span>
           </button></DropdownMenuTrigger><DropdownMenuContent align="end">
+            {(pwa.canInstall || pwa.ios) && <DropdownMenuItem onSelect={() => { if (pwa.canInstall) void pwa.install(); else toast({ title: "Install Opero on this device", description: "Tap the Share button in Safari, then choose Add to Home Screen." }); }}>Install Opero app</DropdownMenuItem>}
             <DropdownMenuItem onSelect={onProfile}>Profile and account security</DropdownMenuItem>
             <DropdownMenuItem onSelect={onMobile}>Mobile workspace</DropdownMenuItem>
             <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>

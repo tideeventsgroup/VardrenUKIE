@@ -6,10 +6,15 @@ import "@fontsource/poppins/800.css";
 import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/toast";
+import { PwaProvider } from "@/components/providers/pwa";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
   title: { default: "Opero · Operational software for UK security companies", template: "%s · Opero" },
+  manifest: "/manifest.webmanifest",
+  applicationName: "Opero",
+  appleWebApp: { capable: true, title: "Opero", statusBarStyle: "default" },
+  icons: { icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }, { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
   description: "Opero. Empowering the frontline. One officer. One device. One platform.",
   openGraph: { siteName: "Opero", type: "website", locale: "en_GB", title: "Opero · Empowering the frontline", description: "One secure platform for incidents, the occurrence book, notebooks, intelligence and tracked communications." },
 };
@@ -31,8 +36,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-full">
         <ThemeProvider>
-          {children}
-          <Toaster />
+          <PwaProvider>
+            {children}
+            <Toaster />
+          </PwaProvider>
         </ThemeProvider>
       </body>
     </html>
