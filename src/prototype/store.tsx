@@ -22,7 +22,7 @@ import { applyRuntimePreferences } from "./preferences";
 import { useOperationalCollection, flushOperationalWrites, persistOperationalWrites, restoreOperationalWrites, usePendingWrites, resolveOperationalConflict } from "./operational-collection";
 
 export type Surface = "hub" | "auth" | "mobile" | "command" | "portal";
-export type PortalSection = "Overview" | "Operations" | "Incidents" | "Intelligence" | "Records" | "Evidence" | "Communications" | "Daily occurrence" | "Reports" | "Administration";
+export type PortalSection = "Overview" | "Incidents" | "Intelligence" | "Communications" | "Daily occurrence" | "Administration";
 export type Screen = { name: string; params?: Record<string, string> };
 export type Submission = { id: string; ref: string; templateId: string; title: string; at: string; values: Record<string, unknown>; state: "draft" | "queued" | "submitted" | "awaiting-approval" | "returned" | "handed-over"; siteId?: string; incidentRef?: string; note?: string };
 /** A link from a notebook entry or statement to an item in Opero Evidence. Incidents link by tagging. */
