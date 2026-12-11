@@ -88,34 +88,41 @@ export async function createLocalAuth(connectionString: string, secret: string, 
     },
     plugins: [twoFactor({ issuer: "Opero" })],
   });
-  const migrations = await getMigrations(auth.options);
-  if (migrations.toBeCreated.length || migrations.toBeAdded.length) await migrations.runMigrations();
-
+  // Every cold start used to re-run all migrations and DDL, which made the first sign-in slow.
+  // One cheap query tells us the schema is already in place. Set OPERO_RUN_MIGRATIONS=1 to force a full run after an upgrade.
+  const found = await pool.query<{ count: string }>(
+    "SELECT count(*)::text AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)", [privateTables]);
+  const ready = Number(found.rows[0]?.count) >= privateTables.length && process.env.OPERO_RUN_MIGRATIONS !== "1";
   const database = wrap(pool, pool);
-  await database.run(`CREATE TABLE IF NOT EXISTS opero_recovery (
-    id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, used_at BIGINT)`);
-  await database.run(`CREATE INDEX IF NOT EXISTS opero_recovery_user_idx ON opero_recovery(user_id)`);
-  await database.run(`CREATE TABLE IF NOT EXISTS opero_limits (
-    id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at BIGINT NOT NULL)`);
-  await database.run(`CREATE TABLE IF NOT EXISTS opero_devices (
-    id TEXT NOT NULL, organization_id TEXT NOT NULL, user_id TEXT NOT NULL, label TEXT NOT NULL,
-    seen_at BIGINT NOT NULL, revoked_at BIGINT, PRIMARY KEY (id, organization_id))`);
-  await database.run(`CREATE TABLE IF NOT EXISTS opero_integration_secrets (
-    organization_id TEXT NOT NULL, integration TEXT NOT NULL, sealed BYTEA NOT NULL,
-    PRIMARY KEY (organization_id, integration))`);
-  await database.run(`CREATE TABLE IF NOT EXISTS opero_demo_requests (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    name TEXT NOT NULL, email TEXT NOT NULL, company TEXT NOT NULL, role TEXT, company_size TEXT,
-    message TEXT, status TEXT NOT NULL DEFAULT 'new')`);
-  // These tables hold password hashes and sessions: keep them away from the
-  // public Supabase API roles. The server connects as a role that bypasses RLS.
-  await database.run(`DO $$ DECLARE t text; BEGIN
-    FOREACH t IN ARRAY ARRAY[${privateTables.map((name) => `'${name}'`).join(",")}] LOOP
-      IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
-        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE format('REVOKE ALL ON public.%I FROM anon', t); END IF;
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN EXECUTE format('REVOKE ALL ON public.%I FROM authenticated', t); END IF;
-      END IF;
-    END LOOP; END $$`);
+  if (!ready) {
+    const migrations = await getMigrations(auth.options);
+    if (migrations.toBeCreated.length || migrations.toBeAdded.length) await migrations.runMigrations();
+
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_recovery (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, used_at BIGINT)`);
+    await database.run(`CREATE INDEX IF NOT EXISTS opero_recovery_user_idx ON opero_recovery(user_id)`);
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_limits (
+      id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at BIGINT NOT NULL)`);
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_devices (
+      id TEXT NOT NULL, organization_id TEXT NOT NULL, user_id TEXT NOT NULL, label TEXT NOT NULL,
+      seen_at BIGINT NOT NULL, revoked_at BIGINT, PRIMARY KEY (id, organization_id))`);
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_integration_secrets (
+      organization_id TEXT NOT NULL, integration TEXT NOT NULL, sealed BYTEA NOT NULL,
+      PRIMARY KEY (organization_id, integration))`);
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_demo_requests (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      name TEXT NOT NULL, email TEXT NOT NULL, company TEXT NOT NULL, role TEXT, company_size TEXT,
+      message TEXT, status TEXT NOT NULL DEFAULT 'new')`);
+    // These tables hold password hashes and sessions: keep them away from the
+    // public Supabase API roles. The server connects as a role that bypasses RLS.
+    await database.run(`DO $$ DECLARE t text; BEGIN
+      FOREACH t IN ARRAY ARRAY[${privateTables.map((name) => `'${name}'`).join(",")}] LOOP
+        IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+          EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN EXECUTE format('REVOKE ALL ON public.%I FROM anon', t); END IF;
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN EXECUTE format('REVOKE ALL ON public.%I FROM authenticated', t); END IF;
+        END IF;
+      END LOOP; END $$`);
+  }
   return { auth, database };
 }
