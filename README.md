@@ -6,26 +6,38 @@ Opero retains the existing Mobile, Command and portal design while using an appl
 
 ## Run
 
-Use Node.js 24.15 or later. In PandaOS, configure these values in Credentials Manager:
+Use Node.js 24 or later. Opero runs on Vercel (serverless) or locally. Set these environment variables (Vercel: Project Settings → Environment Variables; local: `.env.local`):
 
-- `BETTER_AUTH_URL`: the app’s exact origin, currently `http://localhost:3017`.
-- `BETTER_AUTH_SECRET`: a persistent, randomly generated secret of at least 48 characters.
-- `SUPABASE_URL`: the private backend project URL.
-- `SUPABASE_SERVICE_ROLE_KEY`: server-only; never give it a `NEXT_PUBLIC_` prefix.
-- `NEXT_PUBLIC_OPERO_DATA_SOURCE`: `api` for the connected app, or `mock` for fictional demonstration mode.
+| Variable | Purpose |
+| --- | --- |
+| `BETTER_AUTH_URL` | The app's exact public origin, for example `https://opero.example.com` or `http://localhost:3017`. |
+| `BETTER_AUTH_SECRET` | A persistent random secret of **at least 48 characters**, for example `openssl rand -hex 32`. Also encrypts integration credentials, so do not rotate it casually. |
+| `DATABASE_URL` | The Supabase Postgres connection string. On Vercel use the **transaction pooler** string (port 6543). Server-only. |
+| `SUPABASE_URL` | The private backend project URL. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only. Never give it a `NEXT_PUBLIC_` prefix. |
+| `SUPABASE_PUBLISHABLE_KEY` | The publishable (anon) key. Used only so the browser can upload files over 3.5 MB straight to private storage with a short-lived signed URL. |
+| `NEXT_PUBLIC_OPERO_DATA_SOURCE` | `api` for the connected app, or `mock` for fictional demonstration mode. |
 
 ```bash
 npm install
 PORT=3017 npm run dev
 ```
 
-Open `http://localhost:3017/prototype`. The first local account can set up an organization and its first site. There is no default password or seeded administrator. Local signup requires at least 12 password characters and displays private account recovery codes once.
+The public website is at `/`. The signed-in application is at `/app` (also reachable at `/prototype`). The first account can set up an organization and its first site. There is no default password or seeded administrator. Signup requires at least 12 password characters and displays private account recovery codes once.
+
+## Deploying on Vercel
+
+1. Import the repository as a Vercel project (framework: Next.js) and add the variables above for the Production environment.
+2. Deploy. On first request the server creates the authentication tables and Opero's own private tables in the Supabase database, and removes access to them for the public `anon` and `authenticated` roles. Apply the SQL migrations in `supabase/migrations/` as before.
+3. Website enquiries from `/contact` are stored in the `opero_demo_requests` table (view it in the Supabase table editor). No email is sent.
+
+Limits to be aware of on Vercel: request bodies are capped at about 4.5 MB, so larger evidence and document uploads go direct to storage (needs `SUPABASE_PUBLISHABLE_KEY`); and media redaction, which needs Python and FFmpeg, is switched off. `src/server/media-process.ts` is kept for a future dedicated worker.
 
 ## Local authentication
 
 Better Auth manages salted password hashes, HTTP-only cookies, persistent server sessions and authenticator verification. Sessions have an absolute eight-hour lifetime. Sign-out, password changes and account recovery revoke sessions. Authentication requests have persistent rate limits and origin checks.
 
-Accounts, password hashes, sessions and hashed recovery codes are stored in `.data/opero-auth.sqlite`, inside a directory restricted to the server’s operating-system user. Keep this directory and the auth secret on persistent storage and include them in protected backups. This setup requires a persistent Node server; an ephemeral serverless filesystem is not suitable for the local auth database.
+Accounts, password hashes, sessions and hashed recovery codes are stored in the project's Supabase Postgres database (`DATABASE_URL`), in tables that the public Supabase API roles cannot read. Sessions live in the database, so the app runs on stateless serverless hosting.
 
 Account security supports password changes, TOTP enrollment, replacing backup/recovery codes and signing out other devices. Account recovery uses a saved recovery code rather than an email provider. Successful recovery invalidates old recovery codes, revokes sessions and resets authenticator enrollment.
 
@@ -57,17 +69,7 @@ Links are generated for the current app origin. To share with someone on another
 
 ## Media redaction
 
-Install Python 3.12 or later and FFmpeg/ffprobe, then run:
-
-```bash
-npm run setup:redaction
-```
-
-The processing service uses the project’s `.venv-redaction`; optional server settings `OPERO_REDACTION_PYTHON`, `FFMPEG_PATH` and `FFPROBE_PATH` can override executable locations through Credentials Manager.
-
-The existing redaction dialog supports automatic detected-face/plate masking, manual regions, audio removal/silencing and trimming. Originals are never changed; the output is a separately stored and hashed working copy. Video copies process sections of up to three minutes, at up to 4K input, within the 50 MB evidence limit. Concurrency and subprocess time are bounded, and temporary files are removed.
-
-Automatic cascade detection is a best-effort aid and can miss identifiers. Review the entire output and add manual masks as needed. A supervisor must confirm review before approving disclosure of a working copy.
+Redaction needs Python 3.12+ and FFmpeg, which Vercel functions do not provide, so the Redact action is disabled in `api` mode on Vercel and the endpoint returns 501. The processing code remains in `src/server/media-process.ts` and `scripts/setup-redaction.sh` for a dedicated worker or a self-hosted Node server.
 
 ## Checks
 

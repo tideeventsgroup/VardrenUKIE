@@ -2,17 +2,18 @@ import {z} from "zod";
 import {createHash,randomUUID} from "node:crypto";
 import {context,can,canReadRecord} from "@/server/context";
 import {HttpError,requireLocalUser,verifySameOrigin} from "@/server/auth-session";
-import {readLimitedBody} from "@/server/http";
+import {readUploadRequest,resolveUpload} from "@/server/staged-upload";
 import {documentFileTypes,validDocumentFile} from "@/domain/document-file";
+
+export const maxDuration = 60;
 
 export async function POST(request:Request){
   try{
     verifySameOrigin(request);await requireLocalUser(request.headers);
-    const bytes=await readLimitedBody(request,11*1024*1024);
-    const form=await new Request(request.url,{method:"POST",headers:{"Content-Type":request.headers.get("content-type")??""},body:bytes}).formData();
-    const metadata=z.object({organizationId:z.uuid().optional(),expectedUserId:z.uuid(),channelId:z.string().min(1).max(160),requestId:z.uuid()}).parse(JSON.parse(String(form.get("metadata")??"{}")));
-    const file=form.get("file");if(!(file instanceof File))throw new HttpError(400,"Choose a file.");
+    const upload=await readUploadRequest(request,11*1024*1024);
+    const metadata=z.object({organizationId:z.uuid().optional(),expectedUserId:z.uuid(),channelId:z.string().min(1).max(160),requestId:z.uuid()}).parse(upload.metadata);
     const ctx=await context(request.headers,metadata.organizationId);
+    const file=await resolveUpload(ctx,upload,10*1024*1024,"file");
     if(ctx.user.id!==metadata.expectedUserId)throw new HttpError(403,"This upload belongs to another account.");
     const {data:channel,error:lookupError}=await ctx.db.from("operational_records").select("payload,created_by").eq("organization_id",ctx.organization.id).eq("record_type","channels").eq("reference",metadata.channelId).maybeSingle();
     if(lookupError||!channel||!canReadRecord(ctx,"channels",channel.payload as Record<string,unknown>,channel.created_by))throw new HttpError(403,"This channel is unavailable.");

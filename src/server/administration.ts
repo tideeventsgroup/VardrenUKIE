@@ -65,9 +65,11 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       if(!members?.length)return[];
       const {data:profiles,error:profileError}=await ctx.db.from("profiles").select("id,full_name,collar_number,sia_licence").in("id",members.map((member)=>member.user_id));check(profileError);
       const {database}=await getLocalAuth();
+      const localRows=await database.all<{id:string;email:string;twoFactorEnabled:boolean|null}>('SELECT id::text AS id,email,"twoFactorEnabled" FROM "user" WHERE id::text=ANY(?::text[])',[members.map((member)=>member.user_id)]);
+      const locals=new Map(localRows.map((row)=>[row.id,row]));
       return members.map((member)=>{
         const profile=profiles?.find((item)=>item.id===member.user_id);
-        const local=database.prepare("SELECT email,twoFactorEnabled FROM user WHERE id=?").get(member.user_id) as {email:string;twoFactorEnabled:number}|undefined;
+        const local=locals.get(member.user_id);
         return{...member,name:profile?.full_name??"Opero user",email:local?.email??"",mfaEnabled:Boolean(local?.twoFactorEnabled),collarNumber:profile?.collar_number??""};
       });
     }
@@ -93,15 +95,16 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
     }
     case "admin.devices":{
       const {database}=await getLocalAuth();
-      return database.prepare("SELECT d.id,d.user_id,d.label,d.seen_at,d.revoked_at,u.name,s.createdAt,s.expiresAt FROM opero_devices d JOIN user u ON u.id=d.user_id LEFT JOIN session s ON s.id=d.id WHERE d.organization_id=? ORDER BY d.seen_at DESC").all(ctx.organization.id).map((row)=>({...row,current:row.id===ctx.sessionId}));
+      const rows=await database.all<{id:string;user_id:string;label:string;seen_at:string;revoked_at:string|null;name:string;createdAt:Date|string|null;expiresAt:Date|string|null}>('SELECT d.id,d.user_id,d.label,d.seen_at,d.revoked_at,u.name,s."createdAt",s."expiresAt" FROM opero_devices d JOIN "user" u ON u.id::text=d.user_id LEFT JOIN "session" s ON s.id::text=d.id WHERE d.organization_id=? ORDER BY d.seen_at DESC',[ctx.organization.id]);
+      return rows.map((row)=>({...row,seen_at:Number(row.seen_at),revoked_at:row.revoked_at==null?null:Number(row.revoked_at),createdAt:row.createdAt==null?null:new Date(row.createdAt).getTime(),expiresAt:row.expiresAt==null?null:new Date(row.expiresAt).getTime(),current:row.id===ctx.sessionId}));
     }
     case "admin.revokeDevice":{
       const id=z.string().min(1).max(160).parse(input);
       if(id===ctx.sessionId)throw new HttpError(400,"Use Sign out to end your current session.");
       const {database}=await getLocalAuth();
-      const result=database.prepare("UPDATE opero_devices SET revoked_at=? WHERE organization_id=? AND id=?").run(Date.now(),ctx.organization.id,id);
-      if(!result.changes)throw new HttpError(404,"Session not found.");
-      database.prepare("DELETE FROM session WHERE id=?").run(id);
+      const changed=await database.run("UPDATE opero_devices SET revoked_at=? WHERE organization_id=? AND id=?",[Date.now(),ctx.organization.id,id]);
+      if(!changed)throw new HttpError(404,"Session not found.");
+      await database.run('DELETE FROM "session" WHERE id::text=?',[id]);
       await audit(ctx,"Session revoked","device",id);return null;
     }
     case "admin.retentionStatus": {
@@ -171,8 +174,8 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       if(!config?.enabled||!config.endpoint)throw new HttpError(400,"Enable and save the Deputy rostering configuration first.");
       let url:URL;try{url=new URL(config.endpoint);}catch{throw new HttpError(400,"Enter your Deputy installation URL.");}
       if(url.protocol!=="https:"||url.port||url.username||url.password||!/^([a-z0-9-]+)\.([a-z0-9-]+)\.deputy\.com$/i.test(url.hostname))throw new HttpError(400,"Use your HTTPS Deputy installation URL.");
-      const {database}=await getLocalAuth();ensureSecrets(database);
-      const record=database.prepare("SELECT sealed FROM opero_integration_secrets WHERE organization_id=? AND integration='rostering'").get(ctx.organization.id) as {sealed:Uint8Array}|undefined;
+      const {database}=await getLocalAuth();
+      const record=await database.get<{sealed:Uint8Array}>("SELECT sealed FROM opero_integration_secrets WHERE organization_id=? AND integration='rostering'",[ctx.organization.id]);
       if(!record)throw new HttpError(400,"Store a Deputy access token first.");
       const sealed=Buffer.from(record.sealed), key=createHash("sha256").update(process.env.BETTER_AUTH_SECRET!).digest();
       const decipher=createDecipheriv("aes-256-gcm",key,sealed.subarray(0,12));decipher.setAAD(Buffer.from(ctx.organization.id+":rostering"));decipher.setAuthTag(sealed.subarray(-16));
@@ -192,18 +195,18 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       return shifts.data.map((shift)=>({id:shift.Id,start:shift.StartTime,end:shift.EndTime,employee:shift.Employee??null,unit:shift.OperationalUnit??null}));
     }
     case "admin.integrationSecrets":{
-      const {database}=await getLocalAuth();ensureSecrets(database);
-      return database.prepare("SELECT integration FROM opero_integration_secrets WHERE organization_id=?").all(ctx.organization.id).map((row)=>String(row.integration));
+      const {database}=await getLocalAuth();
+      return (await database.all<{integration:string}>("SELECT integration FROM opero_integration_secrets WHERE organization_id=?",[ctx.organization.id])).map((row)=>String(row.integration));
     }
     case "admin.saveIntegrationSecret":{
       const body=z.object({integration:z.enum(["entra","cctv","bwv","rostering","police","webhooks"]),secret:z.string().max(8000)}).parse(input);
-      const {database}=await getLocalAuth();ensureSecrets(database);
-      if(!body.secret)database.prepare("DELETE FROM opero_integration_secrets WHERE organization_id=? AND integration=?").run(ctx.organization.id,body.integration);
+      const {database}=await getLocalAuth();
+      if(!body.secret)await database.run("DELETE FROM opero_integration_secrets WHERE organization_id=? AND integration=?",[ctx.organization.id,body.integration]);
       else{
         const key=createHash("sha256").update(process.env.BETTER_AUTH_SECRET!).digest(),iv=randomBytes(12);
         const cipher=createCipheriv("aes-256-gcm",key,iv);cipher.setAAD(Buffer.from(ctx.organization.id+":"+body.integration));
         const sealed=Buffer.concat([iv,cipher.update(body.secret,"utf8"),cipher.final(),cipher.getAuthTag()]);
-        database.prepare("INSERT INTO opero_integration_secrets(organization_id,integration,sealed) VALUES(?,?,?) ON CONFLICT(organization_id,integration) DO UPDATE SET sealed=excluded.sealed").run(ctx.organization.id,body.integration,sealed);
+        await database.run("INSERT INTO opero_integration_secrets(organization_id,integration,sealed) VALUES(?,?,?) ON CONFLICT(organization_id,integration) DO UPDATE SET sealed=EXCLUDED.sealed",[ctx.organization.id,body.integration,sealed]);
       }
       await audit(ctx,"Integration credential changed","integration",body.integration);return null;
     }
@@ -211,6 +214,3 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
   }
 }
 
-function ensureSecrets(database:Awaited<ReturnType<typeof getLocalAuth>>["database"]){
-  database.exec("CREATE TABLE IF NOT EXISTS opero_integration_secrets(organization_id TEXT NOT NULL,integration TEXT NOT NULL,sealed BLOB NOT NULL,PRIMARY KEY(organization_id,integration));");
-}

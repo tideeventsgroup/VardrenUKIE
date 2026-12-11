@@ -271,7 +271,7 @@ export function EvidenceItem() {
         {e.copy === "working" && <p className="rounded-md border border-dashed border-border-strong p-3 text-sm text-fg-secondary">Working copy. It is not the original and must not be disclosed as the original.</p>}
         <div className="grid grid-cols-3 gap-2">
           <Button variant="secondary" onClick={() => setTagOpen(true)}><Tag /> {e.incident ? "Retag" : "Tag"}</Button>
-          <Button variant="secondary" disabled={e.copy === "working" || !video && e.kind !== "photo" && e.kind !== "receipt"} onClick={() => setRedactOpen(true)}><EyeOff /> Redact</Button>
+          <Button variant="secondary" disabled={dataSource === "api" || e.copy === "working" || !video && e.kind !== "photo" && e.kind !== "receipt"} title={dataSource === "api" ? "Media redaction is not available in this deployment." : undefined} onClick={() => setRedactOpen(true)}><EyeOff /> Redact</Button>
           <Button onClick={() => setShareOpen(true)} disabled={!e.incident}><Share2 /> Share</Button>
         </div>
         {!e.incident && <p className="-mt-2 text-xs text-warning-text">Tag this item to an incident before it can be shared.</p>}

@@ -54,14 +54,14 @@ export async function context(headers: Headers, organizationId?: string) {
   capabilities=capabilities.filter((cap)=>!cap.startsWith("medical.")||(cap==="medical.firstaid"?firstAid:cap==="medical.clinical"?clinical:registered));
   if(settings.security.requireMfa&&!user.twoFactorEnabled)throw new HttpError(403,"Set up an authenticator before accessing this organization.",{code:"MFA_ENROLLMENT_REQUIRED"});
   const {database:local}=await getLocalAuth();
-  local.exec("CREATE TABLE IF NOT EXISTS opero_devices(id TEXT NOT NULL,organization_id TEXT NOT NULL,user_id TEXT NOT NULL,label TEXT NOT NULL,seen_at INTEGER NOT NULL,revoked_at INTEGER,PRIMARY KEY(id,organization_id));");
-  const device=local.prepare("SELECT seen_at,revoked_at FROM opero_devices WHERE id=? AND organization_id=?").get(session.session.id,organization.id) as {seen_at:number;revoked_at:number|null}|undefined;
+  const deviceRow=await local.get<{seen_at:string|number;revoked_at:string|number|null}>("SELECT seen_at,revoked_at FROM opero_devices WHERE id=? AND organization_id=?",[session.session.id,organization.id]);
+  const device=deviceRow?{seen_at:Number(deviceRow.seen_at),revoked_at:deviceRow.revoked_at==null?null:Number(deviceRow.revoked_at)}:undefined;
   const now=Date.now();
   if((user.twoFactorEnabled&&new Date(user.updatedAt).getTime()>new Date(session.session.createdAt).getTime())||device?.revoked_at||now-new Date(session.session.createdAt).getTime()>settings.security.sessionHours*3600000||(device&&now-device.seen_at>settings.security.idleMinutes*60000)){
-    local.prepare("DELETE FROM session WHERE id=?").run(session.session.id);
+    await local.run('DELETE FROM "session" WHERE id::text=?',[session.session.id]);
     throw new HttpError(401,"Your session has expired or was revoked. Sign in again.");
   }
-  if(!device||headers.get("x-opero-background")!=="1")local.prepare("INSERT INTO opero_devices(id,organization_id,user_id,label,seen_at) VALUES(?,?,?,?,?) ON CONFLICT(id,organization_id) DO UPDATE SET seen_at=excluded.seen_at").run(session.session.id,organization.id,user.id,headers.get("user-agent")?.slice(0,300)??"Browser",now);
+  if(!device||headers.get("x-opero-background")!=="1")await local.run("INSERT INTO opero_devices(id,organization_id,user_id,label,seen_at) VALUES(?,?,?,?,?) ON CONFLICT(id,organization_id) DO UPDATE SET seen_at=EXCLUDED.seen_at",[session.session.id,organization.id,user.id,headers.get("user-agent")?.slice(0,300)??"Browser",now]);
   const officer: Officer = {
     id: user.id, name: profile.full_name || user.name, collarNumber: profile.collar_number ?? "",
     siaLicence: profile.sia_licence ?? "", organisationId: organization.id,

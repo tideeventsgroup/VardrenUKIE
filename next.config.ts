@@ -9,6 +9,12 @@ const turbopack: NextConfig["turbopack"] = {
 
 const nextConfig: NextConfig = isExport
   ? { output: "export", images: { unoptimized: true }, assetPrefix: ".", trailingSlash: true, turbopack }
-  : { cacheComponents: true, partialPrefetching: true, turbopack };
+  : {
+      cacheComponents: true,
+      partialPrefetching: true,
+      turbopack,
+      // The signed-in application keeps its internal route; /app is the public address.
+      async rewrites() { return [{ source: "/app", destination: "/prototype" }]; },
+    };
 
 export default nextConfig;

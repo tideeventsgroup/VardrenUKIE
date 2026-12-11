@@ -1,6 +1,24 @@
 import type { OperoServices, WorkspaceSession } from "../contracts";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
+import { directUploadThreshold, stageFile } from "@/lib/staged-upload";
+
+/** Sends a file as multipart when small, or via direct storage upload when too big for a function body. */
+async function sendFile(url: string, file: File, metadata: Record<string, unknown>, organizationId: string | undefined, failure: string) {
+  let response: Response;
+  if (file.size > directUploadThreshold) {
+    const staged = await stageFile(file, organizationId);
+    response = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ metadata, staged }) });
+  } else {
+    const form = new FormData();
+    form.set("file", file);
+    form.set("metadata", JSON.stringify(metadata));
+    response = await fetch(url, { method: "POST", credentials: "same-origin", body: form });
+  }
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error ?? failure);
+  return body.result;
+}
 
 const selectionKey = "opero.selected-organization";
 const selectedOrganization = () => typeof window === "undefined" ? undefined : sessionStorage.getItem(selectionKey) ?? undefined;
@@ -102,11 +120,11 @@ export const apiServices: OperoServices = {
   emergency: { raiseAlert: (input) => rpc("emergency.raiseAlert", input) },
   documents: {
     history:(reference)=>rpc("documents.history",reference),fileUrl:(reference)=>rpc("documents.fileUrl",reference),
-    async upload(file,siteId,title,sourceRef){const form=new FormData();form.set("file",file);form.set("metadata",JSON.stringify({organizationId:selectedOrganization(),siteId,title,sourceRef}));const response=await fetch("/api/documents/upload",{method:"POST",credentials:"same-origin",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error??"Document upload failed.");return result.result;},
+    async upload(file,siteId,title,sourceRef){return sendFile("/api/documents/upload",file,{organizationId:selectedOrganization(),siteId,title,sourceRef},selectedOrganization(),"Document upload failed.");},
   },
   occurrences: { recent:(scope)=>rpc("occurrences.recent",null,scope),create:(input,scope)=>rpc("occurrences.create",input,scope) },
   communications: { async markRead(channelId,through,scope){await rpc("communications.markRead",{channelId,through},scope);}, people:()=>rpc("communications.people"), startDirect:(userId)=>rpc("communications.startDirect",userId),startGroup:(input)=>rpc("communications.startGroup",input),fileUrl:(reference)=>rpc("communications.fileUrl",reference),
-    async uploadFile(file,channelId,requestId,scope){const form=new FormData();form.set("file",file);form.set("metadata",JSON.stringify({organizationId:scope.split("/")[0],expectedUserId:scope.split("/")[1],channelId,requestId}));const response=await fetch("/api/communications/attachment",{method:"POST",credentials:"same-origin",body:form});const result=await response.json();if(!response.ok)throw new Error(result.error??"File could not be sent.");return result.result;}
+    async uploadFile(file,channelId,requestId,scope){return sendFile("/api/communications/attachment",file,{organizationId:scope.split("/")[0],expectedUserId:scope.split("/")[1],channelId,requestId},scope.split("/")[0],"File could not be sent.");}
   },
   handovers: { accept: (reference) => rpc("handovers.accept",reference) },
   statements: {
@@ -133,13 +151,7 @@ export const apiServices: OperoServices = {
     verifyIntegrity: (ref) => rpc("evidence.verifyIntegrity", { ref }),
     recordAction: (ref, action) => rpc("evidence.recordAction", { ref, action }),
     async create({ file, ...metadata }) {
-      const form = new FormData();
-      form.set("file", file);
-      form.set("metadata", JSON.stringify({ ...metadata, organizationId: selectedOrganization() }));
-      const response = await fetch("/api/evidence/upload", { method: "POST", body: form, credentials: "same-origin" });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? "The file could not be saved.");
-      return body.result;
+      return sendFile("/api/evidence/upload", file, { ...metadata, organizationId: selectedOrganization() }, selectedOrganization(), "The file could not be saved.");
     },
   },
 };

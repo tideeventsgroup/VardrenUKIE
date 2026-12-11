@@ -1,26 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { randomBytes, createHmac } from "node:crypto";
 import { createLocalAuth } from "../src/lib/local-auth/core.ts";
 
 const password = "Test-only-" + randomBytes(18).toString("hex");
+// These tests need a throwaway Postgres database. Set TEST_DATABASE_URL to run them.
+const databaseUrl = process.env.TEST_DATABASE_URL;
+const skip = databaseUrl ? false : "TEST_DATABASE_URL is not set";
 async function fixture() {
-  const directory = mkdtempSync(join(tmpdir(), "opero-auth-test-"));
-  const path = join(directory, "auth.sqlite");
-  const instance = await createLocalAuth(path, randomBytes(48).toString("base64url"), "http://localhost:3017");
+  const instance = await createLocalAuth(databaseUrl, randomBytes(48).toString("base64url"), "http://localhost:3017");
   const call = (path, body, cookie = "", origin = "http://localhost:3017") => instance.auth.handler(new Request("http://localhost:3017/api/auth" + path, {
     method: "POST", headers: { "Content-Type": "application/json", Origin: origin, Cookie: cookie }, body: JSON.stringify(body),
   }));
-  const close = () => { instance.database.close(); rmSync(directory, { recursive:true, force:true }); };
-  return { ...instance, path, call, close };
+  const close = async () => { await instance.database.run('DELETE FROM "user" WHERE email LIKE ?', ["%@example.invalid"]); };
+  return { ...instance, call, close };
 }
 const cookies = (response) => response.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
 const session = (auth, cookie) => auth.api.getSession({ headers:new Headers({ Cookie:cookie }) });
 
-test("local passwords are hashed; cookies and session revocation are enforced", async () => {
+test("local passwords are hashed; cookies and session revocation are enforced", { skip }, async () => {
   const f = await fixture();
   try {
     const signup = await f.call("/sign-up/email", { name:"Security Fixture",email:"local-auth@example.invalid",password });
@@ -29,20 +27,19 @@ test("local passwords are hashed; cookies and session revocation are enforced", 
     assert.match(signup.headers.getSetCookie().join(" "), /HttpOnly/i);
     assert.match(signup.headers.getSetCookie().join(" "), /SameSite=lax/i);
     assert.ok(await session(f.auth,cookie));
-    const account = f.database.prepare("SELECT password FROM account WHERE providerId='credential'").get();
+    const account = await f.database.get(`SELECT password FROM "account" WHERE "providerId"='credential' ORDER BY "createdAt" DESC LIMIT 1`);
     assert.notEqual(account.password,password);
     assert.ok(account.password.length > 64);
-    assert.equal(statSync(f.path).mode & 0o777,0o600);
     const forbidden = await f.call("/sign-out",{},cookie,"https://untrusted.example");
     assert.equal(forbidden.status,403);
     assert.ok(await session(f.auth,cookie));
     const signout = await f.call("/sign-out",{},cookie);
     assert.equal(signout.status,200);
     assert.equal(await session(f.auth,cookie),null);
-  } finally { f.close(); }
+  } finally { await f.close(); }
 });
 
-test("weak passwords and repeated password guesses are rejected", async () => {
+test("weak passwords and repeated password guesses are rejected", { skip }, async () => {
   const f = await fixture();
   try {
     const weak = await f.call("/sign-up/email",{name:"Fixture",email:"weak@example.invalid",password:"short"});
@@ -51,7 +48,7 @@ test("weak passwords and repeated password guesses are rejected", async () => {
     let response;
     for (let attempt=0;attempt<6;attempt++) response=await f.call("/sign-in/email",{email:"limits@example.invalid",password:"incorrect-password-value"});
     assert.equal(response.status,429);
-  } finally { f.close(); }
+  } finally { await f.close(); }
 });
 
 function totp(uri) {
@@ -67,7 +64,7 @@ function totp(uri) {
   return String(value%10**Number(url.searchParams.get("digits") ?? 6)).padStart(Number(url.searchParams.get("digits") ?? 6),"0");
 }
 
-test("an enrolled authenticator is required before a session is issued", async () => {
+test("an enrolled authenticator is required before a session is issued", { skip }, async () => {
   const f=await fixture();
   try {
     const signup=await f.call("/sign-up/email",{name:"MFA Fixture",email:"mfa@example.invalid",password});
@@ -85,5 +82,5 @@ test("an enrolled authenticator is required before a session is issued", async (
     const verified=await f.call("/two-factor/verify-totp",{code:totp(setup.totpURI)},challengeCookie);
     assert.equal(verified.status,200);
     assert.ok(await session(f.auth,cookies(verified)));
-  } finally { f.close(); }
+  } finally { await f.close(); }
 });

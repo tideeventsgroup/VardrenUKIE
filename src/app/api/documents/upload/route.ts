@@ -2,18 +2,19 @@ import {z} from "zod";
 import {createHash,randomUUID} from "node:crypto";
 import {context,can,canReadRecord} from "@/server/context";
 import {HttpError,verifySameOrigin,requireLocalUser} from "@/server/auth-session";
-import {readLimitedBody} from "@/server/http";
+import {readUploadRequest,resolveUpload} from "@/server/staged-upload";
 import {documentSchema} from "@/domain/document";
 import {documentFileTypes,validDocumentFile} from "@/domain/document-file";
+
+export const maxDuration = 60;
 
 export async function POST(request:Request){
   try{
     verifySameOrigin(request);await requireLocalUser(request.headers);
-    const bytes=await readLimitedBody(request,11*1024*1024);
-    const form=await new Request(request.url,{method:"POST",headers:{"Content-Type":request.headers.get("content-type")??""},body:bytes}).formData();
-    const metadata=z.object({organizationId:z.uuid().optional(),siteId:z.uuid(),title:z.string().trim().min(2).max(200),sourceRef:z.string().min(1).max(160).optional()}).parse(JSON.parse(String(form.get("metadata")??"{}")));
-    const file=form.get("file");if(!(file instanceof File))throw new HttpError(400,"Choose a document file.");
+    const upload=await readUploadRequest(request,11*1024*1024);
+    const metadata=z.object({organizationId:z.uuid().optional(),siteId:z.uuid(),title:z.string().trim().min(2).max(200),sourceRef:z.string().min(1).max(160).optional()}).parse(upload.metadata);
     const ctx=await context(request.headers,metadata.organizationId);
+    const file=await resolveUpload(ctx,upload,10*1024*1024,"document file");
     if(!can(ctx,"ops.supervise")&&!can(ctx,"command")&&!can(ctx,"admin"))throw new HttpError(403,"Document management permission is required.");
     if(ctx.settings.disabledApps.includes("documents")||!ctx.sites.some((site)=>site.id===metadata.siteId))throw new HttpError(403,"Documents are unavailable for this site.");
     if(metadata.sourceRef){
