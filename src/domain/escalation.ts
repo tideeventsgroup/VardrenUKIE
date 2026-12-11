@@ -44,7 +44,7 @@ export function escalationState(message: Escalatable, now: number, expected?: st
   const elapsedSec = Math.max(0, Math.floor((now - Date.parse(message.at)) / 1000));
   const steps = escalationSteps[kind];
   const level = (steps.filter((threshold) => elapsedSec >= threshold).length) as 0 | 1 | 2 | 3;
-  return { kind, level, elapsedSec, nextInSec: level >= 3 ? null : steps[level] - elapsedSec, missing };
+  return { kind, level, elapsedSec, nextInSec: level >= 3 ? null : steps[level as 0 | 1 | 2] - elapsedSec, missing };
 }
 
 export function formatElapsed(seconds: number) {

@@ -12,7 +12,7 @@ export async function conversationRecordPdf(input: { channelId: string; channelN
   if (!font.ok || !logo.ok) throw new Error("The document font or logo could not be loaded.");
   const bytes = await createDocumentPdf({
     title: "Conversation record: " + pdfSafe(input.channelName), reference: "REC-" + hash.slice(0, 12).toUpperCase(), status: "export", updatedAt: new Date(exportedAt).toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(input.exportedBy),
-    content, organisationName: pdfSafe(input.organisation), logoPng: new Uint8Array(await logo.arrayBuffer()), accent: input.accent,
+    content, organizationName: pdfSafe(input.organisation), logoPng: new Uint8Array(await logo.arrayBuffer()), accent: input.accent,
   }, new Uint8Array(await font.arrayBuffer()));
   return { bytes, hash, count: raw.length };
 }
