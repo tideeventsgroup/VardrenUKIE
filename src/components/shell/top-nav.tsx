@@ -41,6 +41,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
             <span className="hidden whitespace-nowrap text-sm xl:inline">{user}</span>
           </button></DropdownMenuTrigger><DropdownMenuContent align="end">
             {(pwa.canInstall || pwa.ios) && <DropdownMenuItem onSelect={() => { if (pwa.canInstall) void pwa.install(); else toast({ title: "Install Opero on this device", description: "Tap the Share button in Safari, then choose Add to Home Screen." }); }}>Install Opero app</DropdownMenuItem>}
+            {(pwa.push === "on" || pwa.push === "off" || pwa.push === "blocked") && <DropdownMenuItem onSelect={() => { void pwa.togglePush().then((message) => toast({ title: "Alerts", description: message })); }}>{pwa.push === "on" ? "Turn off alerts on this device" : "Turn on alerts on this device"}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={onProfile}>Profile and account security</DropdownMenuItem>
             <DropdownMenuItem onSelect={onMobile}>Mobile workspace</DropdownMenuItem>
             <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>

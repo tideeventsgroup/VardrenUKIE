@@ -95,6 +95,7 @@ export interface OperoServices {
   occurrences: { recent(scope:string):Promise<import("@/services/mock/data/ops").Occurrence[]>; create(input:{requestId:string;siteId:string;type:string;text:string},scope:string):Promise<import("@/services/mock/data/ops").Occurrence> };
   communications: { markRead(channelId:string,through:string,scope:string):Promise<void>; people():Promise<{id:string;name:string}[]>; startDirect(userId:string):Promise<import("@/services/mock/data/ops").Channel>; startGroup(input:{requestId:string;name:string;participants:string[]}):Promise<import("@/services/mock/data/ops").Channel>; uploadFile(file:File,channelId:string,requestId:string,scope:string):Promise<import("@/services/mock/data/ops").Message>; fileUrl(reference:string,purpose?:"download"|"preview"|"thumbnail"):Promise<{url:string}>; issueClientLink(channelId:string,label:string,days:number):Promise<{url:string;expires:string}>; clientLinks(channelId:string):Promise<ClientLinkSummary[]>; revokeClientLink(id:string):Promise<void> };
   handovers: { accept(reference: string): Promise<void> };
+  push: { subscribe(subscription: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<void>; unsubscribe(endpoint: string): Promise<void> };
   references: { allocate(type: string): Promise<string>; link(from: string, to: string, relation?: string): Promise<void>; links(reference: string): Promise<{ from_reference: string; to_reference: string; relation: string }[]> };
   statements: {
     issueApproval(reference: string): Promise<{ url: string; expires: string }>;

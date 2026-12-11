@@ -36,3 +36,20 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
+  event.waitUntil(self.registration.showNotification(data.title || "Opero", {
+    body: data.body || "Open Opero to review.", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+    tag: "opero-alert", renotify: true, requireInteraction: Boolean(data.urgent),
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    for (const client of list) if ("focus" in client) return client.focus();
+    return self.clients.openWindow("/app");
+  }));
+});

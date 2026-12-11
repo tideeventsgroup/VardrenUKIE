@@ -255,6 +255,11 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const incident = incidentInput.parse(input);
       if(!ctx.settings.categories[incident.category])throw new HttpError(400,"Choose a configured incident category.");
       if (!ctx.sites.some((site) => site.id === incident.siteId)) throw new HttpError(403, "Choose a site in your organization.");
+      if (parseReference(incident.ref)) {
+        const loose = ctx.db as unknown as { from(table: string): { select(cols: string): { eq(col: string, value: string): { eq(col: string, value: string): { maybeSingle(): Promise<{ data: { allocated_by: string } | null }> } } } } };
+        const { data: registered } = await loose.from("record_registry").select("allocated_by").eq("organization_id", ctx.organization.id).eq("reference", incident.ref).maybeSingle();
+        if (!registered || registered.allocated_by !== ctx.user.id) throw new HttpError(400, "This reference was not issued to you. Create the incident again.");
+      }
       const value = { ...incident, reportedBy: ctx.officer.name, sync: "synced" };
       const { error } = await ctx.db.from("incidents").insert({
         organization_id: ctx.organization.id, site_id: incident.siteId, reference: incident.ref,
@@ -273,6 +278,19 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const entry=z.object({requestId:z.uuid(),siteId:z.uuid(),type:z.enum(["General","Shift","Operational","Incident","Health and safety","Visitor"]),text:z.string().trim().min(1).max(10000)}).parse(input);
       if(!ctx.sites.some((site)=>site.id===entry.siteId))throw new HttpError(403,"This site is not available to your account.");
       const {data,error}=await ctx.db.rpc("create_occurrence_entry",{p_organization_id:ctx.organization.id,p_site_id:entry.siteId,p_actor_id:ctx.user.id,p_request_id:entry.requestId,p_type:entry.type,p_text:entry.text});check(error);return data;
+    }
+    case "push.subscribe": {
+      const body = z.object({ endpoint: z.url().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }).parse(input);
+      const loose = ctx.db as unknown as { from(table: string): { upsert(row: Record<string, unknown>, options: { onConflict: string }): Promise<{ error: { message: string } | null }> } };
+      const { error } = await loose.from("push_subscriptions").upsert({ endpoint: body.endpoint, organization_id: ctx.organization.id, user_id: ctx.user.id, p256dh: body.keys.p256dh, auth: body.keys.auth }, { onConflict: "endpoint" });
+      if (error) throw new HttpError(500, "Alerts could not be turned on for this device.");
+      return null;
+    }
+    case "push.unsubscribe": {
+      const body = z.object({ endpoint: z.url().max(1000) }).parse(input);
+      const loose = ctx.db as unknown as { from(table: string): { delete(): { eq(col: string, value: string): { eq(col: string, value: string): Promise<unknown> } } } };
+      await loose.from("push_subscriptions").delete().eq("endpoint", body.endpoint).eq("user_id", ctx.user.id);
+      return null;
     }
     case "references.allocate": {
       requireCapability(ctx,"ops.core");

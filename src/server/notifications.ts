@@ -1,5 +1,6 @@
 import "server-only";
 import type {Context} from "./context";
+import {sendPush} from "./push";
 import type {notificationEvents} from "@/domain/admin";
 async function deliver(ctx:Context,event:typeof notificationEvents[number],reference:string){
  const rule=ctx.settings.notifications.find((item)=>item.event===event);
@@ -11,6 +12,7 @@ async function deliver(ctx:Context,event:typeof notificationEvents[number],refer
  const labels:Record<string,string>={"incident.critical":"Critical incident","emergency":"Emergency assistance","evidence.requested":"Evidence share requested","form.submitted":"Form submitted","intel.pending":"Intelligence awaiting approval","clinical.review":"Clinical review requested"};
  const {error:writeError}=await ctx.db.from("operational_records").insert(recipients.map((member)=>{const id=crypto.randomUUID();return {organization_id:ctx.organization.id,record_type:"notifications",reference:id,created_by:member.user_id,payload:{id,at:new Date().toISOString(),title:labels[event],body:"A record requires attention. Open the permitted workspace to review it.",tone:event==="emergency"?"critical":"info",read:false,reference}};}));
  if(writeError)throw new Error("Could not save in-app notifications.");
+ await sendPush(ctx.db,ctx.organization.id,recipients.map((member)=>member.user_id),labels[event],event==="emergency"||event==="incident.critical");
 }
 
 export async function notifyOrganization(...args:Parameters<typeof deliver>){try{await deliver(...args);}catch(error){console.error("In-app notification delivery failed",error instanceof Error?error.message:"Unknown error");}}
