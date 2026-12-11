@@ -30,6 +30,7 @@ import { IntelDialog, isExpired, useIntelDecision } from "../intel/intel-form";
 import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import { CodesApp } from "./codes";
+import { InsightsApp } from "./insights";
 import { RegistersApp } from "../registers/registers-app";
 import type { Incident, Intel } from "@/services/mock/data/ops";
 
@@ -42,6 +43,7 @@ export function PortalApp() {
     if(section==="Intelligence")return s.can("intel.read")&&!s.disabledApps.has("intel");
     if(section==="Communications")return s.can("ops.core")&&!s.disabledApps.has("comms");
     if(section==="Codes")return s.can("ops.core");
+    if(section==="Insights")return s.can("ops.supervise")||s.can("command");
     if(section==="Control"||section==="Records")return s.can("ops.core")||s.can("command");
     return s.can("admin");
   });
@@ -60,6 +62,7 @@ export function PortalApp() {
         {s.portalSection === "Communications" && <Connect />}
         {s.portalSection === "Control" && <RegistersApp group="control" />}
         {s.portalSection === "Records" && <RegistersApp group="records" />}
+        {s.portalSection === "Insights" && <InsightsApp />}
         {s.portalSection === "Codes" && <CodesApp />}
         {s.portalSection === "Administration" && <AdminApp />}
       </div>
