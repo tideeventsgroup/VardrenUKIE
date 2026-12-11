@@ -15,11 +15,11 @@ export function TBody(props: React.HTMLAttributes<HTMLTableSectionElement>) {
   return <tbody {...props} />;
 }
 export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("border-b border-border last:border-0 data-[selected=true]:bg-primary-subtle", className)} {...props} />;
+  return <tr className={cn("border-b border-border transition-colors last:border-0 hover:bg-surface-hover/60 data-[selected=true]:bg-primary-subtle", className)} {...props} />;
 }
 export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
-  return <th className={cn("h-9 whitespace-nowrap border-b border-border px-3 text-left text-2xs font-semibold uppercase tracking-wide text-fg-muted", className)} {...props} />;
+  return <th className={cn("h-10 whitespace-nowrap border-b border-border px-4 text-left text-xs font-semibold uppercase tracking-wide text-fg-muted", className)} {...props} />;
 }
 export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("h-11 whitespace-nowrap px-3 align-middle text-fg", className)} {...props} />;
+  return <td className={cn("h-12 whitespace-nowrap px-4 align-middle text-fg", className)} {...props} />;
 }

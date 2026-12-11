@@ -47,7 +47,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
           </DropdownMenuContent></DropdownMenu>
         </div>
       </div>
-      <nav aria-label="Portal" className={cn("flex h-11 items-stretch gap-1 overflow-x-auto border-t border-border px-2 [scrollbar-width:none]", rail && "md:hidden")}>
+      <nav aria-label="Portal" className={cn("flex h-11 items-stretch gap-1 overflow-x-auto border-t border-border px-2 [scrollbar-width:none]", rail && "hidden")}>
         {sections.map((s) => (
           <button
             key={s}
@@ -78,6 +78,25 @@ export function PortalRail({ active, sections, onChange, badges = {} }: { active
             {on && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-primary" />}
             <Icon className="size-5" /><span className="text-center">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section}</span>
             {badge ? <span className="absolute right-2 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Bottom tab bar for phones: the same six sections as the desktop rail, within thumb reach. */
+export function PortalBottomBar({ active, sections, onChange, badges = {} }: { active: PortalSection; sections: readonly PortalSection[]; onChange: (s: PortalSection) => void; badges?: Partial<Record<PortalSection, number>> }) {
+  return (
+    <nav aria-label="Portal sections" className="flex shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      {sections.map((section) => {
+        const Icon = railIcons[section]; const on = active === section; const badge = badges[section];
+        return (
+          <button key={section} type="button" onClick={() => onChange(section)} aria-current={on ? "page" : undefined}
+            className={cn("relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-medium", on ? "text-primary" : "text-fg-muted")}>
+            {on && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b-full bg-primary" />}
+            <Icon className="size-5" /><span className="max-w-full truncate">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section}</span>
+            {badge ? <span className="absolute right-1/4 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
           </button>
         );
       })}

@@ -8,7 +8,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { cn } from "@/lib/utils";
 import {toCsv} from "@/lib/csv";
 import { ResponseReport } from "../communications/response-report";
-import { TopNav, PortalRail, portalNav, type PortalSection } from "@/components/shell/top-nav";
+import { TopNav, PortalRail, PortalBottomBar, portalNav, type PortalSection } from "@/components/shell/top-nav";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Ref, Timestamp } from "@/components/ui/ref";
@@ -57,6 +57,7 @@ export function PortalApp() {
         {s.portalSection === "Administration" && <AdminApp />}
       </div>
       </div>
+      <PortalBottomBar active={s.portalSection} sections={visible} onChange={(x) => s.setPortalSection(x as never)} />
     </div>
   );
 }
@@ -64,13 +65,13 @@ export function PortalApp() {
 function Page({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight">{title}</h1>{sub && <p className="text-sm text-fg-secondary">{sub}</p>}</div>{actions && <div className="flex gap-2">{actions}</div>}</div>
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>{sub && <p className="text-sm text-fg-secondary">{sub}</p>}</div>{actions && <div className="flex gap-2">{actions}</div>}</div>
       {children}
     </div>
   );
 }
 function Panel({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return <section className={cn("grid content-start gap-3 rounded-lg border border-border bg-surface p-4", className)}><div className="flex items-center justify-between"><h2 className="text-sm font-semibold">{title}</h2>{action}</div>{children}</section>;
+  return <section className={cn("grid content-start gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5", className)}><div className="flex items-center justify-between"><h2 className="text-base font-semibold">{title}</h2>{action}</div>{children}</section>;
 }
 const tip = { contentStyle: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }, cursor: { fill: "var(--surface-hover)" } };
 const axis = { tick: { fontSize: 11, fill: "var(--text-muted)" }, stroke: "var(--border)" };
@@ -89,7 +90,7 @@ function SecurityOverview(){
   const daily=s.occurrences.filter((item)=>new Date(item.at).toLocaleDateString("en-GB")===today);
   const stats=[{label:"Open incidents",value:open.length,detail:`${open.filter((item)=>item.priority==="critical").length} critical`,Icon:AlertTriangle},{label:"Outstanding tasks",value:pending.length,detail:"Across available sites",Icon:ListChecks},{label:"Occurrences today",value:daily.length,detail:"Visible to your account",Icon:BookOpenText},{label:"Officers on duty",value:s.staff.filter((item)=>item.status!=="off-duty").length,detail:"Based on recorded staff status",Icon:Users}];
   return <Page title="Security operations" sub={`${D.ORG.name} · ${today}`} actions={<Button variant="secondary" onClick={()=>s.setPortalSection("Daily occurrence")}><BookOpenText/>Daily occurrence book</Button>}>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({label,value,detail,Icon})=><div key={label} className="grid gap-1 rounded-lg border border-border bg-surface p-4"><span className="flex items-center justify-between text-sm text-fg-secondary">{label}<Icon className="size-4 text-fg-muted"/></span><span className="font-mono text-3xl font-semibold tabular">{value}</span><span className="text-xs text-fg-muted">{detail}</span></div>)}</div>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({label,value,detail,Icon})=><div key={label} className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5"><span className="flex items-center justify-between text-sm text-fg-secondary">{label}<Icon className="size-4 text-fg-muted"/></span><span className="font-mono text-3xl font-semibold tabular">{value}</span><span className="text-xs text-fg-muted">{detail}</span></div>)}</div>
     <div className="grid gap-4 xl:grid-cols-2"><Panel title="Recent open incidents">{open.length?<div className="grid gap-2">{open.slice(0,5).map((item)=><div key={item.id} className="rounded-md border border-border p-3 text-sm"><span className="font-semibold">{item.title}</span><span className="ml-2"><Ref>{item.ref}</Ref></span><span className="block text-xs text-fg-muted">{item.priority} · {item.status}</span></div>)}</div>:<p className="text-sm text-fg-muted">No open incidents.</p>}</Panel>
     <Panel title="Recent occurrence entries">{s.occurrences.length?<div className="grid gap-2">{[...s.occurrences].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,5).map((item)=><div key={item.id} className="rounded-md border border-border p-3 text-sm"><p className="line-clamp-2">{item.text}</p><p className="mt-1 text-xs text-fg-muted">{item.by} · <Timestamp iso={item.at} withDate/></p></div>)}</div>:<p className="text-sm text-fg-muted">No occurrence entries yet.</p>}</Panel></div>
   </Page>;
@@ -109,8 +110,8 @@ function Overview() {
     <Page title="Overview" sub={`${D.ORG.name} · all sites · Saturday 5 December 2026`} actions={<Button variant="secondary" onClick={() => toast({ title: "Report queued", description: "Daily operational summary (PDF) will be ready shortly." })}><Download /> Daily summary</Button>}>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map(({ label, v, d, Icon }) => (
-          <div key={label} className="grid gap-1 rounded-lg border border-border bg-surface p-4">
-            <span className="flex items-center justify-between text-sm text-fg-secondary">{label}<Icon className="size-4 text-fg-muted" /></span>
+          <div key={label} className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+            <span className="flex items-center justify-between text-sm text-fg-secondary">{label}<span className="grid size-9 place-items-center rounded-lg bg-primary-subtle text-primary"><Icon className="size-4" /></span></span>
             <span className="font-mono text-3xl font-semibold tabular">{v}</span><span className="text-xs text-fg-muted">{d}</span>
           </div>
         ))}
