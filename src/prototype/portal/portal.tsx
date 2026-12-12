@@ -31,10 +31,12 @@ import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import { CodesApp } from "./codes";
 import { InsightsApp } from "./insights";
+import { AppLauncher } from "./app-launcher";
 import { RegistersApp } from "../registers/registers-app";
 import type { Incident, Intel } from "@/services/mock/data/ops";
 
 export function PortalApp() {
+  const [appsOpen, setAppsOpen] = React.useState(false);
   const s = useOpero();
   const visible=portalNav.filter((section)=>{
     if(dataSource!=="api"||section==="Overview")return true;
@@ -51,7 +53,7 @@ export function PortalApp() {
   React.useEffect(()=>{if(!visible.includes(s.portalSection))s.setPortalSection("Overview");},[navKey,s.portalSection,s.setPortalSection]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex h-full flex-col">
-      <TopNav rail sections={visible} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>{s.setSurface("mobile");s.nav.reset("search");}} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
+      <TopNav rail sections={visible} onApps={() => setAppsOpen(true)} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>{s.setSurface("mobile");s.nav.reset("search");}} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
       <div className="flex min-h-0 flex-1">
       <PortalRail active={s.portalSection} sections={visible} onChange={(x) => s.setPortalSection(x as never)} />
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background">
@@ -63,6 +65,7 @@ export function PortalApp() {
         {s.portalSection === "Control" && <RegistersApp group="control" />}
         {s.portalSection === "Records" && <RegistersApp group="records" />}
         {s.portalSection === "Insights" && <InsightsApp />}
+        {appsOpen && <AppLauncher visible={visible} onClose={() => setAppsOpen(false)} />}
         {s.portalSection === "Codes" && <CodesApp />}
         {s.portalSection === "Administration" && <AdminApp />}
       </div>
