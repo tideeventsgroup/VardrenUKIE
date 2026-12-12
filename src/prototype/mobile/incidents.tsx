@@ -235,13 +235,28 @@ export function IncidentNew() {
   const [step, setStep] = React.useState(0);
   const [done, setDone] = React.useState<{ ref: string; state: "queued" | "delivered" } | null>(null);
   const localNow = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  const { control, register, handleSubmit, watch, trigger, setValue, formState: { errors } } = useForm<V>({
+  const { control, register, handleSubmit, watch, trigger, setValue, reset, formState: { errors } } = useForm<V>({
     resolver: zodResolver(schema), mode: "onTouched",
     defaultValues: { category: fromNote ? "Crime" : "", sub: "", priority: "routine", occurred: fromNote ? fromNote.at.slice(0, 16) : localNow, zone: s.site.zones[0], exact: fromNote?.location.split(", ").slice(1).join(", ") ?? "", persons: [], property: "", value: "", narrative: fromNote?.text ?? "", actions: [], witnesses: [], police: false, policeRef: "", outcome: "" },
   });
+  const DRAFT = "opero.incident-draft";
+  const [savedAt, setSavedAt] = React.useState<string | null>(null);
+  const restored = React.useRef(false);
+  React.useEffect(() => {
+    if (fromNote) { restored.current = true; return; }
+    try { const raw = JSON.parse(window.localStorage.getItem(DRAFT) ?? "null"); if (raw?.values && raw.siteId === s.siteId) { reset(raw.values); if (typeof raw.step === "number") setStep(raw.step); toast({ title: "Draft restored", description: "Your unsent incident was saved on this device." }); } } catch { /* corrupt draft is ignored */ }
+    restored.current = true;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const persons = useFieldArray({ control, name: "persons" });
   const witnesses = useFieldArray({ control, name: "witnesses" });
   const v = watch();
+  React.useEffect(() => {
+    if (!restored.current || done || fromNote) return;
+    const timer = window.setTimeout(() => {
+      try { window.localStorage.setItem(DRAFT, JSON.stringify({ siteId: s.siteId, step, values: v })); setSavedAt(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })); } catch { setSavedAt(null); }
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const cat = v.category as IncidentCategory;
   const visibleSteps = steps.map((t, k) => ({ t, k })).filter(({ k }) => !(k === 3 && !["Crime", "Property"].includes(cat)));
   const idx = visibleSteps.findIndex((x) => x.k === step);
@@ -279,6 +294,7 @@ export function IncidentNew() {
       vals.police ? `Police informed (${vals.policeRef || "ref to follow"})` : "Police not informed",
     ] }, ...xs]);
     if (fromNote) s.setNotebook((xs) => xs.map((n) => (n.id === fromNote.id ? { ...n, incidentRef: ref } : n)));
+    try { window.localStorage.removeItem(DRAFT); } catch { /* nothing to clear */ }
     s.log("Created", ref);
     setDone({ ref, state: st === "queued" ? "queued" : "delivered" });
   });
@@ -287,10 +303,10 @@ export function IncidentNew() {
 
   return (
     <>
-      <ScreenHeader title={`New ${s.terms.incident.toLowerCase()}`} subtitle={fromNote ? `From notebook ${fromNote.ref}. Nothing to re-enter.` : `${s.site.name} · draft saved on device`} />
+      <ScreenHeader title={`New ${s.terms.incident.toLowerCase()}`} subtitle={fromNote ? `From notebook ${fromNote.ref}. Nothing to re-enter.` : `${s.site.name} · drafts are kept on this device`} />
       <Body>
         <div className="grid gap-1.5">
-          <div className="flex justify-between text-xs text-fg-muted"><span>Step {idx + 1} of {visibleSteps.length}: {steps[step]}</span><span>Autosaved</span></div>
+          <div className="flex justify-between text-xs text-fg-muted"><span>Step {idx + 1} of {visibleSteps.length}: {steps[step]}</span><span>{savedAt ? `Draft saved ${savedAt}` : "Not yet saved"}</span></div>
           <div className="flex gap-0.5">{visibleSteps.map((x, k) => <span key={x.t} className={cn("h-1 flex-1 rounded-full", k < idx ? "bg-success" : k === idx ? "bg-primary" : "bg-neutral-subtle")} />)}</div>
         </div>
 
