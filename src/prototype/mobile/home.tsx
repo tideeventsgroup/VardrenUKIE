@@ -57,7 +57,7 @@ export function Home() {
         </div>
       </section>
 
-      <button onClick={() => s.nav.push("incident-new")} className="flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"><AlertTriangle className="size-4" /> Report {s.terms.incident.toLowerCase()}</button>
+      <button onClick={() => s.nav.push("incident-new")} className="flex min-h-14 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-base font-semibold text-primary-foreground active:bg-primary-hover"><AlertTriangle className="size-4" /> Report {s.terms.incident.toLowerCase()}</button>
 
       {/* Counters */}
       <div className="grid grid-cols-3 gap-2">
