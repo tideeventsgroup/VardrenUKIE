@@ -1,8 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { runEscalations } from "@/server/escalation-job";
 
-export const dynamic = "force-dynamic";
-
 function authorised(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 32) return false;
