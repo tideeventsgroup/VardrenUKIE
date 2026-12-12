@@ -2,7 +2,7 @@
 import * as React from "react";
 import {
   AlertTriangle, Users, Clock, HeartPulse, Download, FileBarChart, Paperclip, Lock, Check, Plus, ArrowUpRight,
-  FileLock2, ShieldCheck, Eye, BookOpenText, ListChecks,
+  FileLock2, ShieldCheck, X, Eye, BookOpenText, ListChecks,
 } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Legend } from "recharts";
 import { cn } from "@/lib/utils";
@@ -78,8 +78,8 @@ export function PortalApp() {
 
 function Page({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>{sub && <p className="text-sm text-fg-secondary">{sub}</p>}</div>{actions && <div className="flex gap-2">{actions}</div>}</div>
+    <div className="mx-auto grid max-w-[1600px] gap-4 p-3 sm:p-5 lg:px-8 lg:py-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4"><div><h1 className="text-xl font-semibold tracking-tight">{title}</h1>{sub && <p className="text-sm text-fg-secondary">{sub}</p>}</div>{actions && <div className="flex gap-2">{actions}</div>}</div>
       {children}
     </div>
   );
@@ -99,14 +99,33 @@ const response = [{ w: "W44", m: 6.1 }, { w: "W45", m: 5.8 }, { w: "W46", m: 5.2
 
 function SecurityOverview(){
   const s=useOpero();
-  const open=s.incidents.filter((item)=>item.status!=="closed"),pending=s.tasks.filter((item)=>!item.done);
+  const open=s.incidents.filter((item)=>item.status!=="closed");
+  const critical=open.filter((item)=>item.priority==="critical"||item.priority==="urgent");
+  const pending=s.tasks.filter((item)=>!item.done);
   const today=new Date().toLocaleDateString("en-GB");
   const daily=s.occurrences.filter((item)=>new Date(item.at).toLocaleDateString("en-GB")===today);
-  const stats=[{label:"Open incidents",value:open.length,detail:`${open.filter((item)=>item.priority==="critical").length} critical`,Icon:AlertTriangle},{label:"Outstanding tasks",value:pending.length,detail:"Across available sites",Icon:ListChecks},{label:"Occurrences today",value:daily.length,detail:"Visible to your account",Icon:BookOpenText},{label:"Officers on duty",value:s.staff.filter((item)=>item.status!=="off-duty").length,detail:"Based on recorded staff status",Icon:Users}];
-  return <Page title="Security operations" sub={`${D.ORG.name} · ${today}`} actions={<Button variant="secondary" onClick={()=>s.setPortalSection("Daily occurrence")}><BookOpenText/>Daily occurrence book</Button>}>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({label,value,detail,Icon})=><div key={label} className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5"><span className="flex items-center justify-between text-sm text-fg-secondary">{label}<Icon className="size-4 text-fg-muted"/></span><span className="font-mono text-3xl font-semibold tabular">{value}</span><span className="text-xs text-fg-muted">{detail}</span></div>)}</div>
-    <div className="grid gap-4 xl:grid-cols-2"><Panel title="Recent open incidents">{open.length?<div className="grid gap-2">{open.slice(0,5).map((item)=><div key={item.id} className="rounded-md border border-border p-3 text-sm"><span className="font-semibold">{item.title}</span><span className="ml-2"><Ref>{item.ref}</Ref></span><span className="block text-xs text-fg-muted">{item.priority} · {item.status}</span></div>)}</div>:<p className="text-sm text-fg-muted">No open incidents.</p>}</Panel>
-    <Panel title="Recent occurrence entries">{s.occurrences.length?<div className="grid gap-2">{[...s.occurrences].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,5).map((item)=><div key={item.id} className="rounded-md border border-border p-3 text-sm"><p className="line-clamp-2">{item.text}</p><p className="mt-1 text-xs text-fg-muted">{item.by} · <Timestamp iso={item.at} withDate/></p></div>)}</div>:<p className="text-sm text-fg-muted">No occurrence entries yet.</p>}</Panel></div>
+  const review=s.incidents.filter((item)=>item.status==="awaiting-review"||item.state==="in-review");
+  const siteOf=(id:string)=>D.sites.find((site)=>site.id===id)?.name??"";
+  const stats=[
+    {label:"Open incidents",value:open.length,detail:`${critical.length} urgent or critical`,Icon:AlertTriangle,go:"Incidents" as PortalSection,tone:critical.length?"text-critical":"text-fg"},
+    {label:"Awaiting review",value:review.length,detail:"Reports needing a decision",Icon:Eye,go:"Incidents" as PortalSection,tone:"text-fg"},
+    {label:"Outstanding tasks",value:pending.length,detail:"Across your sites",Icon:ListChecks,go:"Control" as PortalSection,tone:"text-fg"},
+    {label:"Occurrences today",value:daily.length,detail:"In the daily occurrence book",Icon:BookOpenText,go:"Daily occurrence" as PortalSection,tone:"text-fg"},
+  ];
+  const attention=[...critical,...review.filter((item)=>!critical.includes(item))].slice(0,6);
+  return <Page title="Home" sub={`${D.ORG.name} · ${new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}`} actions={<><Button variant="secondary" onClick={()=>s.setPortalSection("Daily occurrence")}><BookOpenText/>Occurrence book</Button><Button onClick={()=>s.setPortalSection("Incidents")}><AlertTriangle/>Incidents</Button></>}>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(({label,value,detail,Icon,go,tone})=><button key={label} type="button" onClick={()=>s.setPortalSection(go)} className="grid gap-1 rounded-lg border border-border bg-surface p-4 text-left hover:border-primary"><span className="flex items-center justify-between text-xs font-medium text-fg-secondary">{label}<Icon className="size-4 text-fg-muted"/></span><span className={cn("text-3xl font-semibold tabular",tone)}>{value}</span><span className="text-xs text-fg-muted">{detail}</span></button>)}</div>
+    <div className="grid gap-4 xl:grid-cols-3">
+      <Panel title="Needs your attention" className="xl:col-span-2" action={<Button size="sm" variant="ghost" onClick={()=>s.setPortalSection("Incidents")}>View all</Button>}>
+        {attention.length?<ul className="divide-y divide-border">{attention.map((item)=><li key={item.id}><button type="button" onClick={()=>s.setPortalSection("Incidents")} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-surface-hover"><PriorityBadge priority={item.priority}/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{item.title}</span><span className="block truncate text-xs text-fg-muted">{siteOf(item.siteId)} · {item.zone}</span></span><Ref>{item.ref}</Ref><Timestamp iso={item.reportedAt}/></button></li>)}</ul>:<EmptyState title="Nothing needs attention" body="Urgent incidents and reports awaiting review will appear here."/>}
+      </Panel>
+      <Panel title="Open tasks" action={<Button size="sm" variant="ghost" onClick={()=>s.setPortalSection("Control")}>Control</Button>}>
+        {pending.length?<ul className="grid gap-2">{pending.slice(0,6).map((item)=><li key={item.id} className="flex items-start gap-2 text-sm"><Check className="mt-0.5 size-4 shrink-0 text-fg-muted"/><span className="min-w-0"><span className="block">{item.title}</span><span className="text-xs text-fg-muted">Due <Timestamp iso={item.due}/></span></span></li>)}</ul>:<p className="text-sm text-fg-muted">All tasks complete.</p>}
+      </Panel>
+    </div>
+    <Panel title="Latest in the occurrence book" action={<Button size="sm" variant="ghost" onClick={()=>s.setPortalSection("Daily occurrence")}>Open book</Button>}>
+      {s.occurrences.length?<ul className="divide-y divide-border">{[...s.occurrences].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,6).map((item)=><li key={item.id} className="flex items-start gap-3 py-2 text-sm"><Timestamp iso={item.at} withDate/><span className="min-w-0 flex-1 line-clamp-2">{item.text}</span><span className="text-xs text-fg-muted">{item.by}</span></li>)}</ul>:<EmptyState title="No entries yet" body="Entries made in the occurrence book appear here."/>}
+    </Panel>
   </Page>;
 }
 
@@ -223,6 +242,27 @@ function Incidents() {
     toast({ tone: "success", title: "Export ready", description: `${rows.length} incident${rows.length === 1 ? "" : "s"} saved as CSV. The export is recorded in the audit log.` });
   };
   const channel = sel ? D.channels.find((c) => c.incident === sel.ref) : undefined;
+  const [wide, setWide] = React.useState(false);
+  React.useEffect(() => { const query = window.matchMedia("(min-width: 1280px)"); const update = () => setWide(query.matches); update(); query.addEventListener("change", update); return () => query.removeEventListener("change", update); }, []);
+  const detail = sel ? (
+    <div className="grid gap-4 p-4">
+            <div className="flex flex-wrap gap-1.5"><PriorityBadge priority={sel.priority} /><Badge tone="outline">{sel.category} · {sel.sub}</Badge><Badge tone="outline">{sel.status.replace("-", " ")}</Badge></div>
+            <p className="whitespace-pre-wrap text-sm">{sel.summary}</p>
+            <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm"><dt className="text-fg-muted">Site</dt><dd>{siteName(sel.siteId)?.name} · {sel.zone}</dd><dt className="text-fg-muted">Reported by</dt><dd>{sel.reportedBy}</dd><dt className="text-fg-muted">Assigned</dt><dd>{sel.assigned.join(", ") || "Nobody yet"}</dd>{sel.police && <><dt className="text-fg-muted">Police ref</dt><dd className="font-mono text-[13px]">{sel.police}</dd></>}</dl>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => { s.setSurface("mobile"); s.nav.reset("home"); s.nav.push("incident", { id: sel.id }); }}><ArrowUpRight /> Open full record</Button>
+              {channel && <Button size="sm" variant="secondary" onClick={() => { setSel(null); s.setPortalSection("Communications"); }}>Open incident channel</Button>}
+            </div>
+            {sel.linked.length > 0 && <div><p className="mb-2 text-sm font-semibold">Linked records</p>
+              <ul className="divide-y divide-border rounded-lg border border-border text-sm">{sel.linked.map((l) => {
+                const blocked = l.requires && !s.can(l.requires);
+                return <li key={l.id} className="flex items-center gap-2 px-3 py-2">{blocked ? <Lock className="size-4 text-fg-muted" /> : <Check className="size-4 text-success" />}<span className="min-w-0 flex-1 truncate">{blocked && l.access === "medical" ? "Restricted record" : l.title}</span><Ref>{l.ref}</Ref></li>;
+              })}</ul>
+              <p className="mt-1.5 text-xs text-fg-muted">Each linked record keeps its own permissions.</p>
+            </div>}
+            <div><p className="mb-2 text-sm font-semibold">Timeline</p><Timeline items={sel.timeline.map((t, i) => ({ id: String(i), at: t.at, title: t.text, body: t.by }))} /></div>
+          </div>
+  ) : null;
   return (
     <Page title="Incidents" sub="Every incident reported across your sites" actions={<Button variant="secondary" onClick={exportRows}><Download /> Export CSV</Button>}>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -242,28 +282,12 @@ function Incidents() {
         <Button size="sm" variant="secondary" onClick={() => { const name = window.prompt("Name this view"); if (name?.trim()) persistViews([{ name: name.trim().slice(0, 40), q, view, urgentOnly, siteF, catF, hidden }, ...saved.filter((item) => item.name !== name.trim())]); }}>Save view</Button>
         {saved.length > 0 && <Button size="sm" variant="ghost" onClick={() => { const name = window.prompt("Delete which saved view?"); if (name) persistViews(saved.filter((item) => item.name !== name.trim())); }}>Delete view</Button>}
       </div>
-      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <DataTable columns={shownCols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />}
-      <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
+      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <div className={cn("grid items-start gap-4", wide && sel && "grid-cols-[minmax(0,1fr)_420px]")}><DataTable columns={shownCols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />{wide && sel && <aside aria-label="Incident detail" className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-border bg-surface"><div className="flex items-start justify-between gap-2 border-b border-border p-4"><div className="min-w-0"><h2 className="truncate text-base font-semibold">{sel.title}</h2><Ref>{sel.ref}</Ref></div><Button size="icon-sm" variant="ghost" aria-label="Close detail" onClick={() => setSel(null)}><X /></Button></div>{detail}</aside>}</div>}
+      {!wide && <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel?.ref}>
-          {sel && <div className="grid gap-4 p-5">
-            <div className="flex flex-wrap gap-1.5"><PriorityBadge priority={sel.priority} /><Badge tone="outline">{sel.category} · {sel.sub}</Badge><Badge tone="outline">{sel.status.replace("-", " ")}</Badge></div>
-            <p className="whitespace-pre-wrap text-sm">{sel.summary}</p>
-            <dl className="grid grid-cols-[120px_1fr] gap-y-2 text-sm"><dt className="text-fg-muted">Site</dt><dd>{siteName(sel.siteId)?.name} · {sel.zone}</dd><dt className="text-fg-muted">Reported by</dt><dd>{sel.reportedBy}</dd><dt className="text-fg-muted">Assigned</dt><dd>{sel.assigned.join(", ") || "Nobody yet"}</dd>{sel.police && <><dt className="text-fg-muted">Police ref</dt><dd className="font-mono text-[13px]">{sel.police}</dd></>}</dl>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => { s.setSurface("mobile"); s.nav.reset("home"); s.nav.push("incident", { id: sel.id }); }}><ArrowUpRight /> Open full record</Button>
-              {channel && <Button size="sm" variant="secondary" onClick={() => { setSel(null); s.setPortalSection("Communications"); }}>Open incident channel</Button>}
-            </div>
-            {sel.linked.length > 0 && <div><p className="mb-2 text-sm font-semibold">Linked records</p>
-              <ul className="divide-y divide-border rounded-lg border border-border text-sm">{sel.linked.map((l) => {
-                const blocked = l.requires && !s.can(l.requires);
-                return <li key={l.id} className="flex items-center gap-2 px-3 py-2">{blocked ? <Lock className="size-4 text-fg-muted" /> : <Check className="size-4 text-success" />}<span className="min-w-0 flex-1 truncate">{blocked && l.access === "medical" ? "Restricted record" : l.title}</span><Ref>{l.ref}</Ref></li>;
-              })}</ul>
-              <p className="mt-1.5 text-xs text-fg-muted">Each linked record keeps its own permissions.</p>
-            </div>}
-            <div><p className="mb-2 text-sm font-semibold">Timeline</p><Timeline items={sel.timeline.map((t, i) => ({ id: String(i), at: t.at, title: t.text, body: t.by }))} /></div>
-          </div>}
+          {sel && detail}
         </DrawerContent>
-      </Drawer>
+      </Drawer>}
     </Page>
   );
 }
@@ -296,6 +320,16 @@ function Intelligence() {
     { key: "status", header: "Status", cell: (r) => <Badge tone={r.status === "approved" ? (isExpired(r) ? "neutral" : "success") : r.status === "pending" ? "warning" : "neutral"}>{r.status === "approved" && isExpired(r) ? "expired" : r.status}</Badge>, sortValue: (r) => r.status },
     { key: "exp", header: "Review / expiry", cell: (r) => <span className="font-mono text-[13px]">{r.expires}</span>, sortValue: (r) => r.expires },
   ];
+  const [wide, setWide] = React.useState(false);
+  React.useEffect(() => { const query = window.matchMedia("(min-width: 1280px)"); const update = () => setWide(query.matches); update(); query.addEventListener("change", update); return () => query.removeEventListener("change", update); }, []);
+  const detail = sel ? (
+    <div className="grid gap-4 p-4 text-sm">
+            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}{isExpired(sel) && <Badge tone="neutral">Past review date</Badge>}</div>
+            <p className="whitespace-pre-wrap">{sel.body}</p>
+            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Recorded</dt><dd><Timestamp iso={sel.at} withDate /></dd><dt className="text-fg-muted">Review by</dt><dd>{sel.expires}</dd></dl>
+            {sel.status === "pending" && (approver ? <div className="flex gap-2"><Button onClick={() => decide(sel, "approved")}><Check /> Approve</Button><Button variant="secondary" onClick={() => decide(sel, "rejected")}>Reject</Button></div> : <p className="rounded-lg bg-surface-sunken p-3 text-fg-secondary">Waiting for an approver to review this report.</p>)}
+          </div>
+  ) : null;
   return (
     <Page title="Intelligence" sub="Reports, alerts and briefings. Grading follows your organisation's handling code." actions={s.can("intel.write") ? <Button onClick={() => setNewOpen(true)}><Plus /> New intelligence</Button> : undefined}>
       <IntelDialog open={newOpen} onOpenChange={setNewOpen} onCreated={(item) => { setView(item.status === "pending" ? "pending" : "feed"); setSelId(item.id); }} />
@@ -306,17 +340,12 @@ function Intelligence() {
         {(approver || pending.length > 0) && <Chip active={view === "pending"} onClick={() => setView("pending")}>Pending approval <span className="text-fg-muted">{pending.length}</span></Chip>}
         <Chip active={view === "all"} onClick={() => setView("all")}>Everything</Chip>
       </div>
-      {rows.length === 0 ? <EmptyState title="No intelligence here" body={s.intel.length ? "Nothing matches this view. Try another tab or search." : s.can("intel.write") ? "Create the first report with New intelligence." : "Approved intelligence for your sites will appear here."} /> : <DataTable columns={cols} rows={rows} pageSize={10} onRowClick={(row) => setSelId(row.id)} activeId={sel?.id} />}
-      <Drawer open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
+      {rows.length === 0 ? <EmptyState title="No intelligence here" body={s.intel.length ? "Nothing matches this view. Try another tab or search." : s.can("intel.write") ? "Create the first report with New intelligence." : "Approved intelligence for your sites will appear here."} /> : <div className={cn("grid items-start gap-4", wide && sel && "grid-cols-[minmax(0,1fr)_420px]")}><DataTable columns={cols} rows={rows} pageSize={10} onRowClick={(row) => setSelId(row.id)} activeId={sel?.id} />{wide && sel && <aside aria-label="Intelligence detail" className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-border bg-surface"><div className="flex items-start justify-between gap-2 border-b border-border p-4"><div className="min-w-0"><h2 className="text-base font-semibold">{sel.title}</h2><Ref>{sel.ref}</Ref></div><Button size="icon-sm" variant="ghost" aria-label="Close detail" onClick={() => setSelId(null)}><X /></Button></div>{detail}</aside>}</div>}
+      {!wide && <Drawer open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel ? `${sel.kind} · ${sel.ref}` : ""}>
-          {sel && <div className="grid gap-4 p-5 text-sm">
-            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}{isExpired(sel) && <Badge tone="neutral">Past review date</Badge>}</div>
-            <p className="whitespace-pre-wrap">{sel.body}</p>
-            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Recorded</dt><dd><Timestamp iso={sel.at} withDate /></dd><dt className="text-fg-muted">Review by</dt><dd>{sel.expires}</dd></dl>
-            {sel.status === "pending" && (approver ? <div className="flex gap-2"><Button onClick={() => decide(sel, "approved")}><Check /> Approve</Button><Button variant="secondary" onClick={() => decide(sel, "rejected")}>Reject</Button></div> : <p className="rounded-lg bg-surface-sunken p-3 text-fg-secondary">Waiting for an approver to review this report.</p>)}
-          </div>}
+          {sel && detail}
         </DrawerContent>
-      </Drawer>
+      </Drawer>}
     </Page>
   );
 }
