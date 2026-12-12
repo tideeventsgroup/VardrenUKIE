@@ -12,12 +12,17 @@ export function LiveBoard({ records, onOpen }: { records: RegisterRecord[]; onOp
   const [now, setNow] = React.useState(() => Date.now());
   React.useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer); }, []);
   const queue = dispatchQueue(records, now), welfare = overdueWelfare(records, now), roster = officerRoster(records, now);
+  const emergencies = records.filter((record) => record.kind === "emergency" && ["EMG-A", "EMG-K", "EMG-R"].includes(record.status));
   const breached = queue.filter((row) => row.breached).length;
   const stat = (label: string, value: number, bad?: boolean) => (
     <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-fg-muted">{label}</p><p className={`text-2xl font-semibold ${bad && value ? "text-critical" : ""}`}>{value}</p></div>
   );
   return (
     <div className="grid gap-4">
+      {emergencies.map((record) => (
+        <button key={record.ref} type="button" onClick={() => onOpen(record.ref, "emergency")} className="flex w-full items-center justify-between gap-2 rounded-xl border border-critical bg-critical-subtle p-3 text-left">
+          <span className="text-sm font-semibold">Emergency: {record.fields.title}</span><Badge tone="critical">{record.status === "EMG-A" ? "Not yet acknowledged" : record.status === "EMG-K" ? "Acknowledged" : "Responders on the way"}</Badge>
+        </button>))}
       <p className="rounded-lg bg-warning-subtle p-3 text-sm text-warning-subtle-foreground">This board is a coordination aid. It does not replace the emergency services or a certified lone-worker alarm. Call 999 first in an emergency.</p>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{stat("Open dispatch tasks", queue.length)}{stat("Past response target", breached, true)}{stat("Awaiting assignment", queue.filter((row) => row.unassigned).length)}{stat("Overdue welfare checks", welfare.length, true)}</div>
       <section className="grid gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><Clock className="size-4" />Dispatch queue</h2>
