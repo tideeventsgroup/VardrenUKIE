@@ -56,9 +56,9 @@
 
   /* ---- Radii (restrained 6-12px) ---- */
   --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
   /* ---- Touch targets ---- */
   --target-min: 44px;   /* minimum interactive size on touch devices */
@@ -75,55 +75,58 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  --background: #f5f5f5;
+  --background: #f5f7fa;
   --surface: var(--opero-white);
-  --surface-sunken: #fafafa;
+  --surface-sunken: #f8fafc;
   --surface-raised: var(--opero-white);
-  --surface-hover: #f0f0f0;
+  --surface-hover: #eef2f7;
   --overlay: rgb(8 15 31 / 0.55);
 
-  --text-primary: #242424;
-  --text-secondary: #424242;
-  --text-muted: #616161;
+  --text-primary: #172033;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
   --text-disabled: var(--slate-400);
   --text-inverse: var(--opero-white);
-  --text-link: #0f6cbd;
+  --text-link: #2563eb;
 
-  --border: #e0e0e0;
-  --border-strong: #c7c7c7;
-  --border-focus: #0f6cbd;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-focus: #2563eb;
 
-  --brand: var(--opero-midnight-navy);
+  --brand: #14243c;
   --brand-accent: var(--opero-electric-blue);
 
-  --primary: #0f6cbd;
-  --primary-hover: #115ea3;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
   --primary-foreground: var(--opero-white);
-  --primary-subtle: #ebf3fc;
-  --primary-subtle-foreground: #0c3b5e;
+  --primary-subtle: #eff4ff;
+  --primary-subtle-foreground: #1e3a8a;
+
+  --info: #0369a1;
+  --info-subtle: #e0f2fe;
 
   --neutral-subtle: var(--slate-100);
   --neutral-subtle-foreground: var(--slate-700);
 
-  --success: var(--opero-success);
+  --success: #15803d;
   --success-text: var(--green-700);
   --success-subtle: var(--green-50);
   --success-subtle-foreground: var(--green-800);
 
-  --warning: var(--opero-warning);
+  --warning: #b45309;
   --warning-text: var(--amber-700);
   --warning-subtle: var(--amber-50);
   --warning-subtle-foreground: var(--amber-800);
 
   /* Critical: reserved for emergencies, critical alerts, destructive actions */
-  --critical: var(--opero-critical);
+  --critical: #dc2626;
   --critical-hover: var(--red-700);
   --critical-text: var(--red-700);
   --critical-subtle: var(--red-50);
   --critical-subtle-foreground: var(--red-800);
 
   /* Navigation chrome */
-  --nav: var(--opero-midnight-navy);
+  --nav: #14243c;
   --nav-foreground: var(--opero-white);
   --nav-muted: var(--slate-400);
   --nav-hover: var(--navy-800);

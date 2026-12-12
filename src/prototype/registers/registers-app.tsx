@@ -14,6 +14,10 @@ import { useOpero, D } from "../store";
 import { LiveBoard } from "./live-board";
 import { FormsPanel } from "./forms-panel";
 
+let pendingTab = "";
+/** Lets the app launcher open a specific register tab. Read when the Control or Records section mounts. */
+export function requestRegisterTab(tab: string) { pendingTab = tab; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("opero:register-tab", { detail: tab })); }
+
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const select = "h-11 w-full rounded-md border border-border-strong bg-surface px-3 text-md sm:h-10 sm:text-sm";
@@ -122,7 +126,8 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
   const s = useOpero();
   const staff = s.can("ops.supervise") || s.can("command");
   const kinds = registerKinds.filter((kind) => kind.group === group && (kind.access !== "supervisor" || staff) && (kind.access !== "medical" || s.can("medical.firstaid") || s.can("medical.clinical")));
-  const [kindId, setKindId] = React.useState(group === "control" ? "board" : (kinds[0]?.id ?? ""));
+  const [kindId, setKindId] = React.useState(() => { const wanted = pendingTab; pendingTab = ""; if (wanted && (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted))) return wanted; return group === "control" ? "board" : (kinds[0]?.id ?? ""); });
+  React.useEffect(() => { const listen = (event: Event) => { const wanted = (event as CustomEvent<string>).detail; if (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted)) { pendingTab = ""; setKindId(wanted); } }; window.addEventListener("opero:register-tab", listen); return () => window.removeEventListener("opero:register-tab", listen); });
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("");
   const [open, setOpen] = React.useState<{ record: RegisterRecord | null; initial?: Record<string, string> } | null>(null);
