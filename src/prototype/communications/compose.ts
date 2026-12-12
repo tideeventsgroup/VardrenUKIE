@@ -5,7 +5,7 @@ import { D } from "../store";
 export const priorityLabel: Record<MessagePriority, string> = { normal: "Normal", urgent: "Urgent", critical: "Critical" };
 
 /** Builds a message the way the server expects: sender is the signed-in officer and nobody has acknowledged yet. */
-export function makeMessage(input: { channel: string; text: string; priority?: MessagePriority; kind?: MessageKind; incident?: string; requireAck?: boolean; replyTo?: string; mentions?: string[] }): Message {
+export function makeMessage(input: { channel: string; text: string; priority?: MessagePriority; kind?: MessageKind; incident?: string; requireAck?: boolean; replyTo?: string; mentions?: string[]; mentionIds?: string[] }): Message {
   const priority = input.priority ?? "normal";
   const needsAck = input.requireAck ?? (priority === "critical" || input.kind === "broadcast" || input.kind === "checkin" || input.kind === "alert");
   return {
@@ -14,7 +14,7 @@ export function makeMessage(input: { channel: string; text: string; priority?: M
     ...(input.kind && input.kind !== "message" ? { kind: input.kind } : {}),
     ...(input.incident ? { incident: input.incident } : {}),
     ...(input.replyTo ? { replyTo: input.replyTo } : {}),
-    ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+    ...(input.mentions?.length ? { mentions: input.mentions, mentionIds: input.mentionIds ?? [] } : {}),
     ...(needsAck ? { ack: { required: true, by: [] } } : {}),
   };
 }

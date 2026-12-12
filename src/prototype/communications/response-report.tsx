@@ -1,4 +1,5 @@
 "use client";
+import { nameOfKey } from "./people";
 import * as React from "react";
 import { Clock, Download, FileText, ShieldCheck, TriangleAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ export function ResponseReport() {
 
   const csv = () => {
     saveBlob(new TextEncoder().encode(toCsv([["Sent", "Channel", "Type", "Target (seconds)", "First response (seconds)", "Answered by", "Within target"],
-      ...rows.map((row) => [row.sentAt, names.get(row.channel) ?? row.channel, kindLabels[row.kind], escalationSteps[row.kind][0], row.firstResponseSec ?? "", row.responder ?? "", row.withinTarget === null ? "" : row.withinTarget ? "yes" : "no"])])), `response-times-${days}d-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
+      ...rows.map((row) => [row.sentAt, names.get(row.channel) ?? row.channel, kindLabels[row.kind], escalationSteps[row.kind][0], row.firstResponseSec ?? "", row.responder ? nameOfKey(row.responder) : "", row.withinTarget === null ? "" : row.withinTarget ? "yes" : "no"])])), `response-times-${days}d-${new Date().toISOString().slice(0, 10)}.csv`, "text/csv;charset=utf-8");
     s.log("Response times exported", label, `${rows.length} messages`);
   };
   const pdf = async () => {

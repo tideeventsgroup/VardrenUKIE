@@ -15,7 +15,7 @@ export const escalationSteps: Record<EscalationKind, [number, number, number]> =
 };
 export const kindLabels: Record<EscalationKind, string> = { alert: "Emergency alert", critical: "Critical message", checkin: "Check-in", broadcast: "Broadcast", client: "Client request" };
 
-type Escalatable = { id: string; from: string; at: string; kind?: string; priority?: string; ack?: { required?: boolean; by?: string[]; at?: Record<string, string> }; withdrawn?: unknown };
+type Escalatable = { id: string; from: string; fromId?: string; at: string; kind?: string; priority?: string; ack?: { required?: boolean; by?: string[]; at?: Record<string, string> }; withdrawn?: unknown };
 
 export function escalationKind(message: Pick<Escalatable, "kind" | "priority" | "ack">): EscalationKind | null {
   if (message.ack?.required !== true) return null;
@@ -38,8 +38,9 @@ export function escalationState(message: Escalatable, now: number, expected?: st
   if (!kind || message.withdrawn) return null;
   const by = message.ack?.by ?? [];
   const everyone = (kind === "checkin" || kind === "broadcast") && expected && expected.length > 0;
-  const missing = everyone ? expected.filter((name) => name !== message.from && !by.includes(name)) : [];
-  const answered = everyone ? missing.length === 0 : by.some((name) => name !== message.from);
+  const sender = message.fromId ?? message.from;
+  const missing = everyone ? expected.filter((key) => key !== sender && !by.includes(key)) : [];
+  const answered = everyone ? missing.length === 0 : by.some((key) => key !== sender);
   if (answered) return null;
   const elapsedSec = Math.max(0, Math.floor((now - Date.parse(message.at)) / 1000));
   const steps = escalationSteps[kind];
