@@ -240,7 +240,7 @@ export const occurrences: Occurrence[] = [
 export type Channel = { id: string; name: string; kind: "direct" | "group" | "site" | "regional" | "announcement"; restricted?: boolean; unread: number; incident?: string; participantIds?:string[]; readThrough?:string; siteId?:string };
 export type MessagePriority = "normal" | "urgent" | "critical";
 export type MessageKind = "message" | "broadcast" | "checkin" | "alert" | "status" | "reaction" | "edit" | "withdraw" | "pin" | "share" | "client";
-export type Message = { id: string; channel: string; from: string; at: string; text: string; priority?: MessagePriority; kind?: MessageKind; replyTo?: string; mentions?: string[]; targetId?: string; emoji?: string; op?: "add" | "remove"; ack?: { required: boolean; by: string[]; at?: Record<string, string> }; attachment?: string; incident?: string; file?:{path:string;name:string;type:string;size:number;sha256:string} };
+export type Message = { id: string; channel: string; from: string; fromId?: string; at: string; text: string; priority?: MessagePriority; kind?: MessageKind; replyTo?: string; mentions?: string[]; targetId?: string; emoji?: string; op?: "add" | "remove"; ack?: { required: boolean; by: string[]; at?: Record<string, string> }; attachment?: string; incident?: string; file?:{path:string;name:string;type:string;size:number;sha256:string} };
 export const channels: Channel[] = [
   { id: "ch-ann", name: "Operational announcements", kind: "announcement", unread: 1 },
   { id: "ch-qgt", name: "Queensgate site", kind: "site", unread: 2 },

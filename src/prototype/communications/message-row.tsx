@@ -1,4 +1,5 @@
 "use client";
+import { isSender } from "@/domain/sender";
 import * as React from "react";
 import { Ban, Building2, Check, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,7 +36,7 @@ export type RowActions = {
 export function MessageRow({ message, grouped, quoted, mentionNames, canPin, canShare, canSeeOriginal, search, flash, escalation, actions }: {
   message: ThreadMessage; grouped: boolean; quoted?: ThreadMessage; mentionNames: string[]; canPin: boolean; canShare: boolean; canSeeOriginal: boolean; search: string; flash: boolean; escalation?: EscalationState | null; actions: RowActions;
 }) {
-  const mine = message.from === D.me.name;
+  const mine = isSender(message, D.me);
   const [tools, setTools] = React.useState(false);
   const [original, setOriginal] = React.useState(false);
   const urgent = message.priority === "urgent", critical = message.priority === "critical" || message.kind === "alert";
@@ -71,7 +72,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
     <div id={"msg-" + message.id} className={cn("group relative flex gap-3 rounded-md px-2 py-0.5 hover:bg-surface/70", grouped ? "mt-0" : "mt-3")}>
       {grouped ? <span className="w-8 shrink-0 pt-1 text-center text-2xs text-fg-muted opacity-0 group-hover:opacity-100" title={fullTime(message.at)}>{clock(message.at)}</span> : <Avatar name={message.from} size={32} className="mt-0.5" />}
       <div className="grid min-w-0 flex-1 justify-items-start gap-1">
-        {!grouped && <span className="flex items-baseline gap-2 px-0.5"><span className="text-sm font-semibold">{mine ? "You" : message.from}</span><span className="text-xs text-fg-muted" title={fullTime(message.at)}>{clock(message.at)}</span></span>}
+        {!grouped && <span className="flex items-baseline gap-2 px-0.5"><span className="text-sm font-semibold">{mine ? "You" : message.from === D.me.name ? `${message.from} (another account)` : message.from}</span><span className="text-xs text-fg-muted" title={fullTime(message.at)}>{clock(message.at)}</span></span>}
         {message.shared && <span className="inline-flex items-center gap-1 text-2xs font-medium text-fg-muted"><Building2 className="size-3" />Shown on client page</span>}
         {message.pinned && <span className="inline-flex items-center gap-1 text-2xs font-medium text-fg-muted"><Pin className="size-3" />Pinned by {message.pinned.by === D.me.name ? "you" : message.pinned.by}</span>}
 
@@ -80,7 +81,7 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
           <div onClick={() => setTools((value) => !value)} className={bubble}>
             {quoted && (
               <button type="button" onClick={(event) => { event.stopPropagation(); actions.onJump(quoted.id); }} className={cn("mb-1.5 block w-full rounded-lg border-l-4 px-2 py-1 text-left text-xs", onTint ? "border-white/70 bg-white/15" : "border-primary bg-surface-sunken text-fg-secondary")}>
-                <span className="block font-semibold">{quoted.from === D.me.name ? "You" : quoted.from}</span>
+                <span className="block font-semibold">{isSender(quoted, D.me) ? "You" : quoted.from}</span>
                 <span className="line-clamp-2 break-words">{quoted.withdrawn ? "Message withdrawn" : quoted.file ? quoted.file.name : shownText(quoted)}</span>
               </button>
             )}

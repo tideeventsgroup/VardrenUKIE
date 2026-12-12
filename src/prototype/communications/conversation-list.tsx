@@ -1,4 +1,5 @@
 "use client";
+import { isSender } from "@/domain/sender";
 import * as React from "react";
 import { BellOff, Hash, TriangleAlert, Megaphone, MessageSquarePlus, Pin, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ const listTime = (iso: string) => (dayKey(iso) === dayKey(new Date().toISOString
 export function previewOf(thread: Thread | undefined) {
   const last = thread?.items.at(-1);
   if (!last) return "No messages yet";
-  const you = last.from === D.me.name ? "You: " : "";
+  const you = isSender(last, D.me) ? "You: " : "";
   if (last.withdrawn) return "Message withdrawn";
   if (last.file) return `${you}Shared ${last.file.name}`;
   return `${you}${shownText(last)}`;
@@ -42,8 +43,8 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
     const thread = threads.get(channel.id);
     const last = thread?.items.at(-1);
     const hit = needle ? thread?.items.findLast((message) => !message.withdrawn && (shownText(message).toLowerCase().includes(needle) || message.file?.name.toLowerCase().includes(needle))) : undefined;
-    const mention = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => message.from !== D.me.name && message.mentions?.includes(D.me.name)));
-    const urgent = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => message.from !== D.me.name && (message.kind === "alert" || message.priority === "critical")));
+    const mention = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => !isSender(message, D.me) && message.mentions?.includes(D.me.name)));
+    const urgent = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => !isSender(message, D.me) && (message.kind === "alert" || message.priority === "critical")));
     return { channel, thread, last, hit, mention, urgent, pinned: prefs.pinned.includes(channel.id), muted: prefs.muted.includes(channel.id) };
   })
     .filter((row) => (filter === "all" ? true : filter === "unread" ? row.channel.unread > 0 : filter === "direct" ? row.channel.kind === "direct" : filter === "groups" ? row.channel.kind === "group" : row.channel.kind !== "direct" && row.channel.kind !== "group"))

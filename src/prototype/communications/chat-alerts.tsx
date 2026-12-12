@@ -1,4 +1,5 @@
 "use client";
+import { isSender } from "@/domain/sender";
 import * as React from "react";
 import { isEvent } from "@/domain/message-thread";
 import { useOpero, D } from "../store";
@@ -26,7 +27,7 @@ export function ChatAlerts() {
     // A large batch is a sign-in or reload, not new conversation.
     if (!prefs.alerts || fresh.length > 5 || typeof Notification === "undefined" || Notification.permission !== "granted" || !document.hidden) return;
     for (const message of fresh) {
-      if (message.from === D.me.name || isEvent(message)) continue;
+      if (isSender(message, D.me) || isEvent(message)) continue;
       const channel = D.channels.find((item) => item.id === message.channel);
       if (!channel) continue;
       const mention = Boolean(message.mentions?.includes(D.me.name));

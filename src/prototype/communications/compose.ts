@@ -9,7 +9,7 @@ export function makeMessage(input: { channel: string; text: string; priority?: M
   const priority = input.priority ?? "normal";
   const needsAck = input.requireAck ?? (priority === "critical" || input.kind === "broadcast" || input.kind === "checkin" || input.kind === "alert");
   return {
-    id: crypto.randomUUID(), channel: input.channel, from: D.me.name, at: new Date().toISOString(), text: input.text.trim(),
+    id: crypto.randomUUID(), channel: input.channel, from: D.me.name, fromId: D.me.id, at: new Date().toISOString(), text: input.text.trim(),
     ...(priority !== "normal" ? { priority } : {}),
     ...(input.kind && input.kind !== "message" ? { kind: input.kind } : {}),
     ...(input.incident ? { incident: input.incident } : {}),
@@ -22,7 +22,7 @@ export function makeMessage(input: { channel: string; text: string; priority?: M
 /** Reactions, edits, withdrawals and pins are follow-up events: the original message is never changed. */
 export function makeEvent(input: { channel: string; kind: EventKind; targetId: string; emoji?: string; op?: "add" | "remove"; text?: string }): Message {
   const text = input.text ?? (input.kind === "reaction" ? input.emoji ?? "" : input.kind === "pin" ? (input.op === "remove" ? "Unpinned" : "Pinned") : "Withdrawn");
-  return { id: crypto.randomUUID(), channel: input.channel, from: D.me.name, at: new Date().toISOString(), text, kind: input.kind, targetId: input.targetId, ...(input.emoji ? { emoji: input.emoji } : {}), ...(input.op ? { op: input.op } : {}) };
+  return { id: crypto.randomUUID(), channel: input.channel, from: D.me.name, fromId: D.me.id, at: new Date().toISOString(), text, kind: input.kind, targetId: input.targetId, ...(input.emoji ? { emoji: input.emoji } : {}), ...(input.op ? { op: input.op } : {}) };
 }
 
 export const quickReplies = ["Received", "On my way", "On scene", "All clear", "Need assistance", "Stand by"] as const;
