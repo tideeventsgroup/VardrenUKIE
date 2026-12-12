@@ -8,6 +8,7 @@ import { HttpError, provisionIdentity, requireLocalUser } from "./auth-session";
 import { roles, type RoleId } from "@/config/roles";
 import { readSettings } from "./settings";
 import { getLocalAuth } from "@/lib/local-auth/server";
+import { isSessionLocked } from "./secure-access";
 
 const defaults: Record<string, string[]> = {
   officer: ["ops.core", "security.ops", "safety"],
@@ -31,6 +32,7 @@ export async function organizations(headers: Headers) {
 export async function context(headers: Headers, organizationId?: string) {
   const session=await requireLocalUser(headers);
   const {user}=session;
+  if (await isSessionLocked(String(session.session.id))) throw new HttpError(423, "This device is locked. Enter your PIN.", { code: "DEVICE_LOCKED" });
   const available = await organizations(headers);
   if (!available.length) throw new HttpError(403, "Set up your organization or ask an administrator to add your account.", { code: "NO_ORGANIZATION" });
   if (!organizationId && available.length > 1) throw new HttpError(409, "Choose your organization.", { code: "ORGANIZATION_REQUIRED", organizations: available });

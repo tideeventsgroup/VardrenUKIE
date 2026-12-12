@@ -391,9 +391,10 @@ export function Profile() {
           <ListRow icon={ShieldCheck} title="Privacy and data use" meta="How Opero uses your information" onClick={() => s.nav.push("documents")} />
           <ListRow icon={Lock} title="Lock session" onClick={async () => {
             if (dataSource === "mock") { s.setLocked(true); return; }
-            try { await s.flushWrites(); await services.session.signOut(); window.location.reload(); }
-            catch (error) { toast({tone:"critical",title:"Session could not lock",description:error instanceof Error?error.message:"Retry sync first."}); }
+            try { await s.flushWrites(); } catch { /* unsynced changes stay queued on this device */ }
+            window.dispatchEvent(new Event("opero:lock"));
           }} />
+          {dataSource === "api" && <ListRow icon={ShieldCheck} title="Set or change PIN" meta="Six digits to unlock this device" onClick={() => window.dispatchEvent(new Event("opero:set-pin"))} />}
           <ListRow icon={LogOut} title="Sign out" meta={s.sync.length ? `${s.sync.length} items not yet synced will stay on this device` : undefined} onClick={async () => {
             if (dataSource === "mock") { s.setSurface("auth"); return; }
             try { await s.flushWrites(); await services.session.signOut(); window.location.reload(); }
