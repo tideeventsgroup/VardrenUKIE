@@ -28,7 +28,7 @@ export function Body({ children, className }: { children: React.ReactNode; class
 export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between">
-      <h2 className="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{children}</h2>
+      <h2 className="text-sm font-semibold text-fg">{children}</h2>
       {action}
     </div>
   );
