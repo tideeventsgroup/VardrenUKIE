@@ -1,4 +1,4 @@
-import { sameSender } from "./sender";
+import { sameSender } from "./sender.ts";
 import type { Message } from "@/services/mock/data/ops";
 
 /**
