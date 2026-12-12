@@ -320,6 +320,16 @@ function Intelligence() {
     { key: "status", header: "Status", cell: (r) => <Badge tone={r.status === "approved" ? (isExpired(r) ? "neutral" : "success") : r.status === "pending" ? "warning" : "neutral"}>{r.status === "approved" && isExpired(r) ? "expired" : r.status}</Badge>, sortValue: (r) => r.status },
     { key: "exp", header: "Review / expiry", cell: (r) => <span className="font-mono text-[13px]">{r.expires}</span>, sortValue: (r) => r.expires },
   ];
+  const [wide, setWide] = React.useState(false);
+  React.useEffect(() => { const query = window.matchMedia("(min-width: 1280px)"); const update = () => setWide(query.matches); update(); query.addEventListener("change", update); return () => query.removeEventListener("change", update); }, []);
+  const detail = sel ? (
+    <div className="grid gap-4 p-4 text-sm">
+            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}{isExpired(sel) && <Badge tone="neutral">Past review date</Badge>}</div>
+            <p className="whitespace-pre-wrap">{sel.body}</p>
+            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Recorded</dt><dd><Timestamp iso={sel.at} withDate /></dd><dt className="text-fg-muted">Review by</dt><dd>{sel.expires}</dd></dl>
+            {sel.status === "pending" && (approver ? <div className="flex gap-2"><Button onClick={() => decide(sel, "approved")}><Check /> Approve</Button><Button variant="secondary" onClick={() => decide(sel, "rejected")}>Reject</Button></div> : <p className="rounded-lg bg-surface-sunken p-3 text-fg-secondary">Waiting for an approver to review this report.</p>)}
+          </div>
+  ) : null;
   return (
     <Page title="Intelligence" sub="Reports, alerts and briefings. Grading follows your organisation's handling code." actions={s.can("intel.write") ? <Button onClick={() => setNewOpen(true)}><Plus /> New intelligence</Button> : undefined}>
       <IntelDialog open={newOpen} onOpenChange={setNewOpen} onCreated={(item) => { setView(item.status === "pending" ? "pending" : "feed"); setSelId(item.id); }} />
@@ -330,17 +340,12 @@ function Intelligence() {
         {(approver || pending.length > 0) && <Chip active={view === "pending"} onClick={() => setView("pending")}>Pending approval <span className="text-fg-muted">{pending.length}</span></Chip>}
         <Chip active={view === "all"} onClick={() => setView("all")}>Everything</Chip>
       </div>
-      {rows.length === 0 ? <EmptyState title="No intelligence here" body={s.intel.length ? "Nothing matches this view. Try another tab or search." : s.can("intel.write") ? "Create the first report with New intelligence." : "Approved intelligence for your sites will appear here."} /> : <DataTable columns={cols} rows={rows} pageSize={10} onRowClick={(row) => setSelId(row.id)} activeId={sel?.id} />}
-      <Drawer open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
+      {rows.length === 0 ? <EmptyState title="No intelligence here" body={s.intel.length ? "Nothing matches this view. Try another tab or search." : s.can("intel.write") ? "Create the first report with New intelligence." : "Approved intelligence for your sites will appear here."} /> : <div className={cn("grid items-start gap-4", wide && sel && "grid-cols-[minmax(0,1fr)_420px]")}><DataTable columns={cols} rows={rows} pageSize={10} onRowClick={(row) => setSelId(row.id)} activeId={sel?.id} />{wide && sel && <aside aria-label="Intelligence detail" className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-border bg-surface"><div className="flex items-start justify-between gap-2 border-b border-border p-4"><div className="min-w-0"><h2 className="text-base font-semibold">{sel.title}</h2><Ref>{sel.ref}</Ref></div><Button size="icon-sm" variant="ghost" aria-label="Close detail" onClick={() => setSelId(null)}><X /></Button></div>{detail}</aside>}</div>}
+      {!wide && <Drawer open={!!sel} onOpenChange={(o) => !o && setSelId(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel ? `${sel.kind} · ${sel.ref}` : ""}>
-          {sel && <div className="grid gap-4 p-5 text-sm">
-            <div className="flex flex-wrap gap-1.5"><InfoStatusBadge status={sel.info} /><Badge tone="outline">Grade {sel.grade}</Badge>{sel.restricted && <RestrictionBadge level="restricted" />}{isExpired(sel) && <Badge tone="neutral">Past review date</Badge>}</div>
-            <p className="whitespace-pre-wrap">{sel.body}</p>
-            <dl className="grid grid-cols-[110px_1fr] gap-y-2"><dt className="text-fg-muted">Source</dt><dd>{sel.source}</dd><dt className="text-fg-muted">Distribution</dt><dd>{sel.distribution}</dd><dt className="text-fg-muted">Recorded</dt><dd><Timestamp iso={sel.at} withDate /></dd><dt className="text-fg-muted">Review by</dt><dd>{sel.expires}</dd></dl>
-            {sel.status === "pending" && (approver ? <div className="flex gap-2"><Button onClick={() => decide(sel, "approved")}><Check /> Approve</Button><Button variant="secondary" onClick={() => decide(sel, "rejected")}>Reject</Button></div> : <p className="rounded-lg bg-surface-sunken p-3 text-fg-secondary">Waiting for an approver to review this report.</p>)}
-          </div>}
+          {sel && detail}
         </DrawerContent>
-      </Drawer>
+      </Drawer>}
     </Page>
   );
 }

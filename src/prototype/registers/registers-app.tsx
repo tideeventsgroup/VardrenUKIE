@@ -142,9 +142,9 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const title = group === "control" ? "Control" : "Records";
   return (
-    <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1><p className="text-sm text-fg-secondary">{group === "control" ? "Dispatch, welfare, patrols, briefings and handovers." : "Medical, evidence, statements, cases, exclusions and client requests."}</p></div>
+    <div className="mx-auto grid max-w-[1600px] gap-4 p-3 sm:p-5 lg:px-8 lg:py-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-4">
+        <div><h1 className="text-xl font-semibold tracking-tight">{title}</h1><p className="text-sm text-fg-secondary">{group === "control" ? "Dispatch, welfare, patrols, briefings and handovers." : "Medical, evidence, statements, cases, exclusions and client requests."}</p></div>
         {group === "control" && <Button variant="critical" onClick={() => { setKindId("emergency"); setOpen({ record: null, initial: { title: `${D.me.name} at ${s.site.name}`, location: s.site.name } }); }}>Raise emergency</Button>}
         {canWrite && !showBoard && !showForms && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
       </div>
@@ -160,15 +160,20 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter by status" className={cn(select, "w-auto")}><option value="">All statuses</option>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>
       </div>
       {rows.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">No {kind.plural.toLowerCase()} yet.{canWrite ? ` Choose “New ${kind.label.toLowerCase()}” to add the first.` : ""}</p> : (
-        <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((record) => (
-            <li key={record.ref}><button type="button" onClick={() => setOpen({ record })} className="grid w-full gap-1.5 rounded-xl border border-border bg-surface p-4 text-left shadow-xs transition hover:border-primary">
-              <span className="flex items-center justify-between gap-2"><code className="font-mono text-xs font-semibold text-primary">{record.ref}</code><Badge tone="info">{kind.statuses.find((item) => item.code === record.status)?.label ?? record.status}</Badge></span>
-              <span className="text-sm font-semibold">{record.fields.title || kind.label}</span>
-              <span className="text-xs text-fg-muted">{record.history[0]?.by} · {when(record.createdAt)}</span>
-            </button></li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-border bg-surface-sunken text-left text-xs font-semibold text-fg-secondary"><th className="h-9 px-3">Reference</th><th className="px-3">{kind.label}</th><th className="px-3">Status</th><th className="px-3">Recorded by</th><th className="px-3">Created</th></tr></thead>
+            <tbody>{rows.map((record) => (
+              <tr key={record.ref} tabIndex={0} onClick={() => setOpen({ record })} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setOpen({ record }); } }} className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+                <td className="h-11 px-3"><code className="font-mono text-xs font-semibold text-primary">{record.ref}</code></td>
+                <td className="max-w-md truncate px-3 font-medium">{record.fields.title || kind.label}</td>
+                <td className="px-3"><Badge tone="info">{kind.statuses.find((item) => item.code === record.status)?.label ?? record.status}</Badge></td>
+                <td className="px-3 text-fg-secondary">{record.history[0]?.by}</td>
+                <td className="whitespace-nowrap px-3 text-fg-muted">{when(record.createdAt)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
       )}
       </>}
       {open && <RecordDialog key={open.record?.ref ?? "new"} kind={kind} record={open.record} initial={open.initial} canWrite={canWrite} onClose={() => setOpen(null)} />}
