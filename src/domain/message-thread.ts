@@ -1,3 +1,4 @@
+import { sameSender } from "./sender";
 import type { Message } from "@/services/mock/data/ops";
 
 /**
@@ -60,10 +61,10 @@ export function buildThread(all: readonly Message[], channel: string): Thread {
       perTarget.set(emoji, people);
       reactions.set(target.id, perTarget);
     } else if (event.kind === "edit") {
-      if (event.from !== target.from || !isEditable(target) || target.withdrawn) continue;
+      if (!sameSender(event, target) || !isEditable(target) || target.withdrawn) continue;
       target.edited = { at: event.at, text: event.text, count: (target.edited?.count ?? 0) + 1, history: [...(target.edited?.history ?? []), { at: event.at, text: event.text }] };
     } else if (event.kind === "withdraw") {
-      if (event.from !== target.from || !isWithdrawable(target)) continue;
+      if (!sameSender(event, target) || !isWithdrawable(target)) continue;
       target.withdrawn ??= { at: event.at };
     } else if (event.kind === "share") {
       if (event.op === "remove") delete target.shared; else target.shared = { by: event.from, at: event.at };
@@ -102,11 +103,11 @@ export function eventProblem(
     if (!canPin) return "You cannot pin messages in this conversation.";
   }
   if (event.kind === "edit") {
-    if (target.from !== event.from) return "You can only edit your own messages.";
+    if (!sameSender(target, event)) return "You can only edit your own messages.";
     if (!isEditable(target)) return "This message cannot be edited.";
   }
   if (event.kind === "withdraw") {
-    if (target.from !== event.from) return "You can only withdraw your own messages.";
+    if (!sameSender(target, event)) return "You can only withdraw your own messages.";
     if (!isWithdrawable(target)) return "Messages that need acknowledgement cannot be withdrawn.";
   }
   return null;
