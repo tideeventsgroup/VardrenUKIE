@@ -186,12 +186,21 @@ function Incidents() {
   const [view, setView] = React.useState<"all" | "open" | "review" | "closed">("open");
   const [urgentOnly, setUrgentOnly] = React.useState(false);
   const [sel, setSel] = React.useState<Incident | null>(null);
+  const [siteF, setSiteF] = React.useState("");
+  const [catF, setCatF] = React.useState("");
+  const [hidden, setHidden] = React.useState<string[]>([]);
+  const [saved, setSaved] = React.useState<{ name: string; q: string; view: "all" | "open" | "review" | "closed"; urgentOnly: boolean; siteF: string; catF: string; hidden: string[] }[]>([]);
+  React.useEffect(() => { try { const raw = JSON.parse(window.localStorage.getItem("opero.incident-views") ?? "[]"); if (Array.isArray(raw)) setSaved(raw); } catch { /* views are a convenience */ } }, []);
+  const persistViews = (next: typeof saved) => { setSaved(next); try { window.localStorage.setItem("opero.incident-views", JSON.stringify(next.slice(0, 12))); } catch { /* storage unavailable */ } };
+  const categories = [...new Set(s.incidents.map((i) => i.category))].sort();
   const counts = { all: s.incidents.length, open: s.incidents.filter((i) => i.status !== "closed").length, review: s.incidents.filter((i) => i.status === "awaiting-review" || i.state === "in-review").length, closed: s.incidents.filter((i) => i.status === "closed").length };
   const rows = s.incidents.filter((i) => {
     if (view === "open" && i.status === "closed") return false;
     if (view === "closed" && i.status !== "closed") return false;
     if (view === "review" && !(i.status === "awaiting-review" || i.state === "in-review")) return false;
     if (urgentOnly && i.priority === "routine") return false;
+    if (siteF && i.siteId !== siteF) return false;
+    if (catF && i.category !== catF) return false;
     return `${i.title} ${i.ref} ${i.category} ${i.sub} ${i.reportedBy} ${i.summary}`.toLowerCase().includes(q.trim().toLowerCase());
   });
   const siteName = (id: string) => D.sites.find((x) => x.id === id);
@@ -204,6 +213,7 @@ function Incidents() {
     { key: "state", header: "Report", cell: (r) => <RecordStateBadge state={r.state === "returned" ? "in-review" : r.state === "closed" ? "approved" : r.state} />, sortValue: (r) => r.state },
     { key: "at", header: "Reported", cell: (r) => <Timestamp iso={r.reportedAt} withDate />, sortValue: (r) => r.reportedAt },
   ];
+  const shownCols = cols.filter((column) => !hidden.includes(column.key));
   const exportRows = () => {
     if (!rows.length) { toast({ tone: "warning", title: "Nothing to export", description: "Change the filters to include at least one incident." }); return; }
     downloadCsv(`incidents-${new Date().toISOString().slice(0, 10)}.csv`, [["Reference", "Title", "Category", "Sub-category", "Site", "Zone", "Priority", "Status", "Report state", "Reported at", "Reported by", "Assigned", "Police reference", "Summary"],
@@ -222,7 +232,16 @@ function Incidents() {
         {(["open", "review", "closed", "all"] as const).map((key) => <Chip key={key} active={view === key} onClick={() => setView(key)}>{{ open: "Open", review: "Awaiting review", closed: "Closed", all: "All" }[key]} <span className="text-fg-muted">{counts[key]}</span></Chip>)}
         <Chip active={urgentOnly} onClick={() => setUrgentOnly((v) => !v)}>Urgent and critical only</Chip>
       </div>
-      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <DataTable columns={cols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <select aria-label="Filter by site" value={siteF} onChange={(event) => setSiteF(event.target.value)} className="h-9 rounded-md border border-border bg-surface px-2"><option value="">All sites</option>{D.sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select>
+        <select aria-label="Filter by category" value={catF} onChange={(event) => setCatF(event.target.value)} className="h-9 rounded-md border border-border bg-surface px-2"><option value="">All categories</option>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select>
+        <details className="relative"><summary className="flex h-9 cursor-pointer list-none items-center rounded-md border border-border bg-surface px-3">Columns</summary>
+          <div className="absolute z-10 mt-1 grid min-w-44 gap-1 rounded-md border border-border bg-surface p-2 shadow-md">{cols.map((column) => <label key={column.key} className="flex items-center gap-2"><input type="checkbox" checked={!hidden.includes(column.key)} disabled={column.key === "ref"} onChange={() => setHidden((current) => current.includes(column.key) ? current.filter((key) => key !== column.key) : [...current, column.key])} />{column.header}</label>)}</div></details>
+        <select aria-label="Saved views" value="" onChange={(event) => { const chosen = saved.find((item) => item.name === event.target.value); if (chosen) { setQ(chosen.q); setView(chosen.view); setUrgentOnly(chosen.urgentOnly); setSiteF(chosen.siteF); setCatF(chosen.catF); setHidden(chosen.hidden); } }} className="h-9 rounded-md border border-border bg-surface px-2"><option value="">Saved views{saved.length ? ` (${saved.length})` : ""}</option>{saved.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select>
+        <Button size="sm" variant="secondary" onClick={() => { const name = window.prompt("Name this view"); if (name?.trim()) persistViews([{ name: name.trim().slice(0, 40), q, view, urgentOnly, siteF, catF, hidden }, ...saved.filter((item) => item.name !== name.trim())]); }}>Save view</Button>
+        {saved.length > 0 && <Button size="sm" variant="ghost" onClick={() => { const name = window.prompt("Delete which saved view?"); if (name) persistViews(saved.filter((item) => item.name !== name.trim())); }}>Delete view</Button>}
+      </div>
+      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <DataTable columns={shownCols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />}
       <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel?.ref}>
           {sel && <div className="grid gap-4 p-5">
