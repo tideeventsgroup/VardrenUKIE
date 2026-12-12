@@ -12,6 +12,7 @@ import { services } from "@/services";
 import { kindById, registerKinds, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
 import { useOpero, D } from "../store";
 import { LiveBoard } from "./live-board";
+import { FormsPanel } from "./forms-panel";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -33,11 +34,11 @@ async function sha256(file: File) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function RecordDialog({ kind, record, onClose, canWrite }: { kind: RegisterKind; record: RegisterRecord | null; onClose: () => void; canWrite: boolean }) {
+function RecordDialog({ kind, record, onClose, canWrite, initial }: { kind: RegisterKind; record: RegisterRecord | null; onClose: () => void; canWrite: boolean; initial?: Record<string, string> }) {
   const s = useOpero();
   const creating = !record;
   const locked = Boolean(record && kind.lockedFrom?.includes(record.status));
-  const [fields, setFields] = React.useState<Record<string, string>>(record?.fields ?? {});
+  const [fields, setFields] = React.useState<Record<string, string>>(record?.fields ?? initial ?? {});
   const [status, setStatus] = React.useState(record?.status ?? kind.statuses[0].code);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -74,6 +75,19 @@ function RecordDialog({ kind, record, onClose, canWrite }: { kind: RegisterKind;
     if (!record) return;
     try { await services.references.link(record.ref, linkTo.trim()); setLinks(await services.references.links(record.ref)); setLinkTo(""); } catch (error) { toast({ tone: "warning", title: "Link not added", description: error instanceof Error ? error.message : "Check the reference." }); }
   };
+  const downloadManifest = async () => {
+    const refs = (fields.references ?? "").split(/\s+/).map((item) => item.trim()).filter(Boolean);
+    const lines = ["reference,type,status,sha256"];
+    for (const ref of refs) {
+      const found = s.registers.find((item) => item.ref === ref) ?? s.incidents.find((item) => item.ref === ref);
+      if (!found) { lines.push(`${ref},not available to you,,`); continue; }
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(found)));
+      lines.push(`${ref},${"kind" in found ? found.kind : "incident"},${found.status},${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`);
+    }
+    const body = [`# Opero disclosure manifest ${record?.ref ?? ""}`, `# Recipient: ${(fields.recipient ?? "").replace(/\n/g, " ")}`, `# Generated: ${new Date().toISOString()}`, ...lines].join("\n");
+    const url = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
+    const link = document.createElement("a"); link.href = url; link.download = `${record?.ref ?? "manifest"}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const hashFile = async (file?: File) => { if (!file) return; set("sha256", await sha256(file)); toast({ title: "Hash generated", description: `${file.name} was not uploaded. Only its SHA-256 hash was recorded.` }); };
 
   return (
@@ -83,6 +97,7 @@ function RecordDialog({ kind, record, onClose, canWrite }: { kind: RegisterKind;
         <div className="grid gap-3">
           {kind.fields.map((field) => <FieldInput key={field.key} field={field} value={fields[field.key] ?? ""} onChange={(value) => set(field.key, value)} disabled={locked || !canWrite} />)}
           {kind.id === "evidence" && canWrite && !locked && <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-md border border-border-strong px-3 py-2 text-sm font-semibold hover:bg-surface-hover"><FileDigit className="size-4" />Generate hash from a file<input type="file" hidden onChange={(event) => { void hashFile(event.target.files?.[0]); event.target.value = ""; }} /></label>}
+          {kind.id === "disclosure" && record && <Button variant="secondary" className="w-fit" onClick={() => void downloadManifest()}>Download manifest with hashes</Button>}
           <label className="grid gap-1 text-sm font-medium">Status
             <select value={status} onChange={(event) => setStatus(event.target.value)} disabled={!canWrite} className={select}>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.code} · {item.label}</option>)}</select></label>
           {!creating && status !== record.status && <Input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Reason or note for this change (optional)" aria-label="Reason for status change" />}
@@ -110,9 +125,10 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
   const [kindId, setKindId] = React.useState(group === "control" ? "board" : (kinds[0]?.id ?? ""));
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("");
-  const [open, setOpen] = React.useState<{ record: RegisterRecord | null } | null>(null);
+  const [open, setOpen] = React.useState<{ record: RegisterRecord | null; initial?: Record<string, string> } | null>(null);
   const showBoard = group === "control" && kindId === "board";
-  const kind = showBoard ? kinds[0] : (kindById(kindId) ?? kinds[0]);
+  const showForms = group === "records" && kindId === "forms";
+  const kind = showBoard || showForms ? kinds[0] : (kindById(kindId) ?? kinds[0]);
   if (!kind) return <div className="p-6 text-sm text-fg-muted">Nothing is available to your role here.</div>;
   const canWrite = !kind.supervisorWrites || staff;
   const needle = query.trim().toLowerCase();
@@ -123,13 +139,15 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
     <div className="mx-auto grid max-w-[1400px] gap-4 p-3 sm:gap-5 sm:p-5 lg:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1><p className="text-sm text-fg-secondary">{group === "control" ? "Dispatch, welfare, patrols, briefings and handovers." : "Medical, evidence, statements, cases, exclusions and client requests."}</p></div>
-        {canWrite && !showBoard && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
+        {group === "control" && <Button variant="critical" onClick={() => { setKindId("emergency"); setOpen({ record: null, initial: { title: `${D.me.name} at ${s.site.name}`, location: s.site.name } }); }}>Raise emergency</Button>}
+        {canWrite && !showBoard && !showForms && <Button onClick={() => setOpen({ record: null })}><Plus />New {kind.label.toLowerCase()}</Button>}
       </div>
       <div role="tablist" aria-label={`${title} registers`} className="flex gap-1 overflow-x-auto border-b border-border">
         {group === "control" && <button type="button" role="tab" aria-selected={showBoard} onClick={() => setKindId("board")} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", showBoard ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>Live board</button>}
-        {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={!showBoard && kind.id === item.id} onClick={() => { setKindId(item.id); setFilter(""); }} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", !showBoard && kind.id === item.id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>{item.plural}<span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{s.registers.filter((record) => record.kind === item.id).length}</span></button>)}
+        {kinds.map((item) => <button key={item.id} type="button" role="tab" aria-selected={!showBoard && !showForms && kind.id === item.id} onClick={() => { setKindId(item.id); setFilter(""); }} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", !showBoard && !showForms && kind.id === item.id ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>{item.plural}<span className="ml-1.5 rounded-full bg-surface-sunken px-1.5 py-0.5 text-2xs text-fg-muted">{s.registers.filter((record) => record.kind === item.id).length}</span></button>)}
+        {group === "records" && <button type="button" role="tab" aria-selected={showForms} onClick={() => setKindId("forms")} className={cn("-mb-px min-h-11 shrink-0 border-b-2 px-3 text-sm font-medium", showForms ? "border-primary text-primary" : "border-transparent text-fg-secondary hover:text-fg")}>Forms</button>}
       </div>
-      {showBoard ? <LiveBoard records={s.registers} onOpen={(ref, id) => { const found = s.registers.find((item) => item.ref === ref); if (found) { setKindId(id); setOpen({ record: found }); } }} /> : <>
+      {showForms ? <FormsPanel /> : showBoard ? <LiveBoard records={s.registers} onOpen={(ref, id) => { const found = s.registers.find((item) => item.ref === ref); if (found) { setKindId(id); setOpen({ record: found }); } }} /> : <>
       {kind.note && <p className="rounded-lg bg-primary-subtle p-3 text-sm text-primary-subtle-foreground">{kind.note}</p>}
       <div className="flex flex-wrap gap-2">
         <SearchField value={query} onValueChange={setQuery} placeholder={`Search ${kind.plural.toLowerCase()}`} aria-label="Search" className="min-w-0 flex-1 sm:max-w-sm" />
@@ -147,7 +165,7 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
         </ul>
       )}
       </>}
-      {open && <RecordDialog key={open.record?.ref ?? "new"} kind={kind} record={open.record} canWrite={canWrite} onClose={() => setOpen(null)} />}
+      {open && <RecordDialog key={open.record?.ref ?? "new"} kind={kind} record={open.record} initial={open.initial} canWrite={canWrite} onClose={() => setOpen(null)} />}
     </div>
   );
 }

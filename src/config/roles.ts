@@ -21,7 +21,7 @@ export type Qualification = "SIA Security Guarding" | "SIA Door Supervision" | "
 export type RoleId =
   | "security-officer" | "retail-crime-officer" | "door-supervisor" | "mobile-response" | "event-steward" | "event-security"
   | "first-aider" | "medical-responder" | "paramedic" | "control-operator" | "dispatcher" | "supervisor" | "ops-manager"
-  | "clinical-lead" | "org-admin";
+  | "clinical-lead" | "org-admin" | "operations-director" | "regional-manager" | "site-manager" | "intelligence-reviewer" | "investigator";
 
 export type Role = { id: RoleId; name: string; caps: Capability[]; qualifications: Qualification[]; surface: "mobile" | "command" | "portal" };
 
@@ -41,6 +41,11 @@ export const roles: Role[] = [
   { id: "supervisor", name: "Supervisor", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "medical.firstaid", "reports"], qualifications: ["SIA Security Guarding", "First Aid at Work"], surface: "mobile" },
   { id: "ops-manager", name: "Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["SIA Security Guarding", "NEBOSH"], surface: "portal" },
   { id: "clinical-lead", name: "Clinical Lead", caps: ["ops.core", "medical.firstaid", "medical.clinical", "medical.medication", "medical.review", "events", "reports"], qualifications: ["Registered Paramedic"], surface: "mobile" },
+  { id: "operations-director", name: "Operations Director", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "regional-manager", name: "Regional Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "site-manager", name: "Site Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "records.persons", "evidence", "events", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "intelligence-reviewer", name: "Intelligence Reviewer", caps: ["ops.core", "intel.read", "intel.write", "intel.approve", "records.persons", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "investigator", name: "Investigator", caps: [...core, "ops.supervise", "intel.read", "intel.write", "records.persons", "evidence", "reports"], qualifications: ["None"], surface: "portal" },
   { id: "org-admin", name: "Organisation Administrator", caps: ["ops.core", "admin", "reports", "ops.supervise"], qualifications: ["None"], surface: "portal" },
 ];
 export const roleById = (id: RoleId) => roles.find((r) => r.id === id)!;

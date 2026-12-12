@@ -1,5 +1,6 @@
 import "server-only";
-import {notifyOrganization} from "./notifications";
+import {notifyOrganization,pushUrgentMessage} from "./notifications";
+import {escalationKind} from "@/domain/escalation";
 import { randomBytes, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -191,6 +192,8 @@ async function syncCollection(ctx: Context, raw: unknown) {
       check(insertError);
     }
     if(collection==="submissions"&&payload.state!=="draft"&&(!original||(original.payload as Record<string,unknown>).state==="draft"))await notifyOrganization(ctx,"form.submitted",reference);
+    if(!original&&collection==="registers"&&payload.kind==="emergency")await notifyOrganization(ctx,"emergency",reference);
+    if(!original&&collection==="messages"){const urgent=escalationKind(payload as Parameters<typeof escalationKind>[0]);if(urgent)await pushUrgentMessage(ctx,urgent);}
     if(!original&&collection==="intel"&&payload.status==="pending")await notifyOrganization(ctx,"intel.pending",reference);
     if(collection==="clinicalReports"&&(payload.report as {state?:string})?.state==="awaiting-review"&&(!original||((original.payload as Record<string,unknown>).report as {state?:string})?.state!=="awaiting-review"))await notifyOrganization(ctx,"clinical.review",reference);
     await audit(ctx, original ? "Record updated" : "Record created", collection, reference);

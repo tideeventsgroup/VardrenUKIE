@@ -10,7 +10,7 @@ import { catalogue } from "@/config/catalogue";
 import { templates } from "@/config/forms/templates";
 import type { Json } from "@/lib/supabase/database.types";
 
-export const coarseRole=(role:string)=>role==="org-admin"?"admin":["supervisor","ops-manager"].includes(role)?"supervisor":["control-operator","dispatcher"].includes(role)?"controller":"officer";
+export const coarseRole=(role:string)=>role==="org-admin"?"admin":["supervisor","ops-manager","operations-director","regional-manager","site-manager","intelligence-reviewer","investigator"].includes(role)?"supervisor":["control-operator","dispatcher"].includes(role)?"controller":"officer";
 const check=(error:{message:string}|null)=>{if(error)throw new HttpError(409,"This administrative change could not be saved. Refresh and retry.");};
 const siteSchema=z.object({id:z.uuid().optional(),name:z.string().trim().min(2).max(200),code:z.string().regex(/^[A-Z0-9-]{2,12}$/),region:z.string().max(200).default(""),address:z.string().max(1000).default(""),client:z.string().max(200).default(""),environment:z.enum(environmentIds),zones:z.array(z.string().trim().min(1).max(100)).min(1).max(100),jurisdiction:z.enum(["scotland","england","wales","northern-ireland"]),active:z.boolean().default(true)});
 

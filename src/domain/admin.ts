@@ -4,7 +4,7 @@ import { environments } from "@/config/environments";
 import { incidentCategories } from "@/services/mock/data/ops";
 
 export const capabilityIds=["ops.core","ops.supervise","intel.read","intel.write","intel.approve","records.persons","evidence","security.ops","safety","events","medical.firstaid","medical.clinical","medical.medication","medical.review","command","reports","admin"] as const;
-export const roleIds=["security-officer","retail-crime-officer","door-supervisor","mobile-response","event-steward","event-security","first-aider","medical-responder","paramedic","control-operator","dispatcher","supervisor","ops-manager","clinical-lead","org-admin"] as const;
+export const roleIds=["security-officer","retail-crime-officer","door-supervisor","mobile-response","event-steward","event-security","first-aider","medical-responder","paramedic","control-operator","dispatcher","supervisor","ops-manager","clinical-lead","org-admin","operations-director","regional-manager","site-manager","intelligence-reviewer","investigator"] as const;
 export const qualifications=["SIA Security Guarding","SIA Door Supervision","SIA CCTV","First Aid at Work","FREC 3","FREC 4","Registered Paramedic","Registered Nurse","NEBOSH","None"] as const;
 export const environmentIds=environments.map((env)=>env.id) as [string,...string[]];
 export const notificationEvents=["incident.critical","emergency","evidence.requested","form.submitted","intel.pending","clinical.review"] as const;
