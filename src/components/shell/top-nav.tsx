@@ -13,8 +13,8 @@ export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intellig
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */
-export function TopNav({ active, onChange, org = "Northgate Retail Group", user = "Sarah Whitlock", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav, rail = false, onApps }: {
-  onApps?: () => void;
+export function TopNav({ active, onChange, org = "Northgate Retail Group", user = "Sarah Whitlock", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav, rail = false, onApps, slot }: {
+  onApps?: () => void; slot?: React.ReactNode;
   active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[]; rail?:boolean;
 }) {
   const { theme, toggle } = useTheme();
@@ -25,6 +25,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
         {onApps && <button type="button" onClick={onApps} aria-label="Open apps" className="grid size-10 shrink-0 place-items-center rounded-md text-fg-secondary hover:bg-surface-hover hover:text-fg"><Grip className="size-5" /></button>}
         <Wordmark tone="auto" height={18} />
         {operational?<span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted md:inline-flex">{org}</span>:<button className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:text-fg md:inline-flex">{org}<ChevronDown className="size-3.5"/></button>}
+        {slot}
         <button onClick={onSearch} className="ml-auto hidden h-8 w-72 items-center gap-2 rounded-md bg-surface-sunken ring-1 ring-border px-2.5 text-sm text-fg-muted hover:text-fg lg:flex">
           <Search className="size-4" /> Search records and references
           <kbd className="ml-auto rounded border border-border px-1.5 font-mono text-2xs">⌘K</kbd>
