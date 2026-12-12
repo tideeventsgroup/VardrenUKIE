@@ -2,6 +2,7 @@ import "server-only";
 import {notifyOrganization,pushUrgentMessage} from "./notifications";
 import {escalationKind} from "@/domain/escalation";
 import { randomBytes, createHash } from "node:crypto";
+import { accessAction } from "./secure-access";
 import { isDeepStrictEqual } from "node:util";
 import { roles, type RoleId } from "@/config/roles";
 import { z } from "zod";
@@ -220,6 +221,7 @@ async function syncCollection(ctx: Context, raw: unknown) {
 }
 
 export async function workspaceAction(headers: Headers, action: string, input: unknown, organizationId?: string): Promise<unknown> {
+  if (action.startsWith("access.")) return accessAction(headers, action, input);
   if (action === "session.organizations") return organizations(headers);
   if (action === "session.createOrganization") {
     const body = z.object({ name: z.string().trim().min(2).max(120), slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(120) }).parse(input);

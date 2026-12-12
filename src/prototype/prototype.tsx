@@ -1,4 +1,5 @@
 "use client";
+import { SecureAccess } from "@/components/secure-access/secure-access";
 import * as React from "react";
 import { Info, ArrowRight } from "lucide-react";
 import { Toaster } from "@/components/ui/toast";
@@ -14,7 +15,7 @@ import { AuthFlow } from "./auth";
 import { CommandApp } from "./command/command";
 import { PortalApp } from "./portal/portal";
 import { Launcher } from "./launcher";
-import { dataSource } from "@/services";
+import { dataSource, services } from "@/services";
 import { EmptyState, ErrorState } from "@/components/patterns/states";
 import { toast } from "@/components/ui/toast";
 import { persistOperationalWrites } from "./operational-collection";
@@ -44,8 +45,10 @@ function Frame() {
     if (id === "portal" && s.portalSection === "Administration") s.setPortalSection("Overview");
     s.setSurface(id);
   };
+  const leave = () => { void services.session.signOut().catch(() => undefined).finally(() => window.location.reload()); };
   return (
     <div className="flex h-dvh flex-col bg-background text-fg">
+      {dataSource === "api" && s.backendUser && s.surface !== "auth" && <SecureAccess identity={s.backendUser} organisation={String((s.site as { name?: string } | undefined)?.name ?? "")} onUnlocked={s.retryRecords} onSignOut={leave} onSwitchAccount={leave} />}
       <div className="min-h-0 flex-1">
         {dataSource === "api" && s.surface !== "auth" && !s.recordsReady
           ? (s.loadError ? <ErrorState title="Records could not load" body={s.loadError} onRetry={s.retryRecords} /> : <EmptyState title="Loading workspace…" body="Retrieving your organization's records." />)

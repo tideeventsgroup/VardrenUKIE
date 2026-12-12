@@ -33,11 +33,15 @@ async function rpc<T>(action: string, input: unknown = null, scope?:string): Pro
     if (body.details?.code === "ORGANIZATION_REQUIRED") throw new OrganizationSelectionRequired(body.details.organizations);
     if (body.details?.code === "SYNC_CONFLICT") throw new SyncConflictError(body.details.collection,body.details.reference,body.details.remote);
     if(body.details?.code==="MFA_ENROLLMENT_REQUIRED")throw new MfaEnrollmentRequired();
+    if(body.details?.code==="DEVICE_LOCKED"&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:locked"));
     if(response.status===401&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:session-expired"));
     throw new Error(body.error ?? "The operation could not be completed.");
   }
   return body.result as T;
 }
+
+/** Secure Access calls (PIN lock/unlock). Exposed separately because they must work while the session is locked. */
+export const accessCall = <T,>(action: "access.status" | "access.setPin" | "access.removePin" | "access.lock" | "access.unlock", input: unknown = null) => rpc<T>(action, input);
 
 async function finishSignIn(email: string, organizationId?: string): Promise<WorkspaceSession> {
   const organizations = await rpc<{ id: string; name: string; slug: string }[]>("session.organizations");

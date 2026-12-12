@@ -46,6 +46,8 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
             {(pwa.push === "on" || pwa.push === "off" || pwa.push === "blocked") && <DropdownMenuItem onSelect={() => { void pwa.togglePush().then((message) => toast({ title: "Alerts", description: message })); }}>{pwa.push === "on" ? "Turn off alerts on this device" : "Turn on alerts on this device"}</DropdownMenuItem>}
             <DropdownMenuItem onSelect={onProfile}>Profile and account security</DropdownMenuItem>
             <DropdownMenuItem onSelect={onMobile}>Mobile workspace</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event("opero:lock"))}>Lock device</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => window.dispatchEvent(new Event("opero:set-pin"))}>Set or change PIN</DropdownMenuItem>
             <DropdownMenuItem onSelect={onSignOut}>Sign out</DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
         </div>
