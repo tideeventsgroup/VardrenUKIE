@@ -267,7 +267,9 @@ export function IncidentNew() {
     if (n) setStep(n.k);
   };
   const submit = handleSubmit(async (vals) => {
-    const ref = `INC-${s.site.code}-2026-${String(Math.floor(Math.random() * 9000) + 1000).padStart(5, "0")}`;
+    let ref: string;
+    try { ref = dataSource === "api" ? await services.references.allocate("INC") : `INC-${s.site.code}-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 90000) + 10000)}`; }
+    catch (error) { toast({ tone: "critical", title: "Reference could not be issued", description: error instanceof Error ? error.message : "Check your connection and try again. Your draft is kept." }); return; }
     const st = dataSource === "api" ? "submitted" : await s.commit(ref, s.terms.incident);
     const inc: Incident = {
       id: ref, ref, category: vals.category as IncidentCategory, sub: vals.sub, title: `${vals.sub}, ${vals.zone}`, priority: vals.priority, siteId: s.siteId, zone: vals.zone,
