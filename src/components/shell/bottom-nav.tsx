@@ -1,15 +1,15 @@
 "use client";
 import * as React from "react";
-import { Home, MessagesSquare, Plus, Activity, UserRound } from "lucide-react";
+import { Home, MessagesSquare, Activity, ListChecks, LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type BottomTab = "home" | "comms" | "create" | "activity" | "profile";
+export type BottomTab = "home" | "shift" | "comms" | "activity" | "launcher" | "create" | "profile";
 const tabs: { id: BottomTab; label: string; Icon: React.ElementType }[] = [
   { id: "home", label: "Home", Icon: Home },
+  { id: "shift", label: "Tasks", Icon: ListChecks },
   { id: "comms", label: "Chat", Icon: MessagesSquare },
-  { id: "create", label: "Create", Icon: Plus },
   { id: "activity", label: "Activity", Icon: Activity },
-  { id: "profile", label: "Profile", Icon: UserRound },
+  { id: "launcher", label: "Apps", Icon: LayoutGrid },
 ];
 
 export function BottomNav({ active, onChange, activityCount, className }: { active: BottomTab; onChange: (t: BottomTab) => void; activityCount?: number; className?: string }) {
@@ -18,15 +18,6 @@ export function BottomNav({ active, onChange, activityCount, className }: { acti
       <ul className="grid grid-cols-5">
         {tabs.map(({ id, label, Icon }) => {
           const isActive = active === id;
-          if (id === "create") {
-            return (
-              <li key={id} className="grid place-items-center">
-                <button onClick={() => onChange(id)} aria-label="Create record" aria-haspopup="dialog" className="grid h-12 w-14 place-items-center rounded-lg bg-primary text-primary-foreground hover:bg-primary-hover">
-                  <Icon className="size-6" strokeWidth={2.25} />
-                </button>
-              </li>
-            );
-          }
           return (
             <li key={id}>
               <button

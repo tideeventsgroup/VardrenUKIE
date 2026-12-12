@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { NotebookPen, AlertTriangle, BookOpenText, Radar, MessagesSquare, Lock, Delete } from "lucide-react";
+import { Plus, NotebookPen, AlertTriangle, BookOpenText, Radar, MessagesSquare, Lock, Delete } from "lucide-react";
 import { MobileHeader } from "@/components/shell/mobile-header";
 import { BottomNav, type BottomTab } from "@/components/shell/bottom-nav";
 import { OfflineBanner } from "@/components/patterns/states";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useOpero, D } from "../store";
 import { screens } from "./screens";
 
-const tabs: BottomTab[] = ["home", "comms", "activity", "profile"];
+const tabs: BottomTab[] = ["home", "shift", "comms", "activity", "launcher"];
 
 export function MobileApp() {
   const s = useOpero();
@@ -42,6 +42,7 @@ export function MobileApp() {
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Screen key={`${s.stack.length}-${s.screen.name}-${JSON.stringify(s.screen.params ?? {})}`} />
       </div>
+      {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <button onClick={() => setCreateOpen(true)} aria-label="Create record" aria-haspopup="dialog" className="absolute bottom-20 right-4 z-20 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary-hover"><Plus className="size-6" /></button>}
       {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <BottomNav
         active={tabs.includes(root) ? root : "home"} activityCount={s.sync.length + unread}
         onChange={(t) => (t === "create" ? setCreateOpen(true) : s.nav.reset(t))}
