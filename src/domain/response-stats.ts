@@ -1,6 +1,6 @@
 import { escalationKind, escalationSteps, kindLabels, type EscalationKind } from "./escalation.ts";
 
-type Measured = { id: string; channel: string; from: string; at: string; kind?: string; priority?: string; ack?: { required?: boolean; by?: string[]; at?: Record<string, string> }; withdrawn?: unknown };
+type Measured = { id: string; channel: string; from: string; fromId?: string; at: string; kind?: string; priority?: string; ack?: { required?: boolean; by?: string[]; at?: Record<string, string> }; withdrawn?: unknown };
 
 export type ResponseRow = { id: string; channel: string; kind: EscalationKind; sentAt: string; firstResponseSec: number | null; responder?: string; answered: boolean; withinTarget: boolean | null };
 export type ResponseSummary = { total: number; answered: number; unanswered: number; timed: number; withinTarget: number; medianSec: number | null; p90Sec: number | null; fastestSec: number | null };
@@ -15,7 +15,7 @@ export function responseRows(messages: readonly Measured[], from?: number, to?: 
     if (!kind || message.withdrawn) continue;
     const sent = Date.parse(message.at);
     if ((from !== undefined && sent < from) || (to !== undefined && sent >= to)) continue;
-    const others = (message.ack?.by ?? []).filter((name) => name !== message.from);
+    const others = (message.ack?.by ?? []).filter((key) => key !== (message.fromId ?? message.from));
     let first: number | null = null, responder: string | undefined;
     for (const name of others) {
       const stamp = message.ack?.at?.[name];

@@ -1,5 +1,5 @@
 "use client";
-import { isSender } from "@/domain/sender";
+import { isMentioned, isSender } from "@/domain/sender";
 import * as React from "react";
 import { isEvent } from "@/domain/message-thread";
 import { useOpero, D } from "../store";
@@ -30,7 +30,7 @@ export function ChatAlerts() {
       if (isSender(message, D.me) || isEvent(message)) continue;
       const channel = D.channels.find((item) => item.id === message.channel);
       if (!channel) continue;
-      const mention = Boolean(message.mentions?.includes(D.me.name));
+      const mention = isMentioned(message, D.me);
       const urgent = message.kind === "client" || message.kind === "alert" || message.kind === "broadcast" || message.kind === "checkin" || message.priority === "critical";
       if (prefs.muted.includes(channel.id) && !mention && !urgent) continue;
       try { new Notification(message.kind === "client" ? "Client request" : message.kind === "alert" ? "Emergency alert" : urgent ? "Priority message" : mention ? "You were mentioned" : "New message", { body: `${message.from} · ${channel.name}`, tag: channel.id, requireInteraction: urgent } as NotificationOptions & { requireInteraction?: boolean }); } catch { /* notifications unavailable */ }

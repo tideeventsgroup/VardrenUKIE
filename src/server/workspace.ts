@@ -3,6 +3,7 @@ import {notifyOrganization,pushUrgentMessage} from "./notifications";
 import {escalationKind} from "@/domain/escalation";
 import { randomBytes, createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { roles, type RoleId } from "@/config/roles";
 import { z } from "zod";
 import type { Incident } from "@/services/mock/data/ops";
 import type { Json } from "@/lib/supabase/database.types";
@@ -167,7 +168,7 @@ async function syncCollection(ctx: Context, raw: unknown) {
       if(message.id!==reference)throw new HttpError(400,"Message reference cannot be changed.");
       if(!original&&payload.file!==undefined)throw new HttpError(403,"Files must be sent through the attachment workflow.");
       if(!original&&(message.from!==ctx.officer.name||message.ack?.by.length))throw new HttpError(400,"Messages must identify their sender and start with no acknowledgements.");
-      if(original&&!messageUpdateAllowed(original.payload as Record<string,unknown>,payload,ctx.officer.name))throw new HttpError(403,"Sent messages cannot be edited or acknowledged on another person’s behalf.");
+      if(original&&!messageUpdateAllowed(original.payload as Record<string,unknown>,payload,ctx.user.id))throw new HttpError(403,"Sent messages cannot be edited or acknowledged on another person’s behalf.");
     }
     if(collection==="records"&&payload.kind==="exclusion"&&payload.status==="active")requireApproval(ctx,"exclusion");
     if(collection==="clinicalReports"){
@@ -378,11 +379,13 @@ export async function workspaceAction(headers: Headers, action: string, input: u
     case "communications.people": {
       requireCapability(ctx,"ops.core");
       if(ctx.settings.disabledApps.includes("comms"))throw new HttpError(403,"Communications are disabled.");
-      const {data:members,error}=await ctx.db.from("organization_members").select("user_id").eq("organization_id",ctx.organization.id).eq("disabled",false).limit(1000);check(error);
+      const {data:members,error}=await ctx.db.from("organization_members").select("user_id,role,role_id,site_ids").eq("organization_id",ctx.organization.id).eq("disabled",false).limit(1000);check(error);
       const ids=(members??[]).map((member)=>member.user_id).filter((id)=>id!==ctx.user.id);
+      const visible=new Set(ctx.sites.map((site)=>site.id));
+      const info=new Map((members??[]).map((member)=>{const roleId=(member.role_id??({admin:"org-admin",supervisor:"supervisor",controller:"control-operator",officer:"security-officer"} as Record<string,string>)[member.role]) as RoleId;return [member.user_id,{role:roles.find((item)=>item.id===roleId)?.name??"Team member",siteIds:(member.site_ids??[]).filter((id:string)=>visible.has(id))}];}));
       if(!ids.length)return [];
       const {data:profiles,error:profileError}=await ctx.db.from("profiles").select("id,full_name").in("id",ids).order("full_name");check(profileError);
-      return (profiles??[]).map((profile)=>({id:profile.id,name:profile.full_name||"Opero user"}));
+      return (profiles??[]).map((profile)=>({id:profile.id,name:profile.full_name||"Opero user",role:info.get(profile.id)?.role,siteIds:info.get(profile.id)?.siteIds??[]}));
     }
     case "communications.startGroup": {
       requireCapability(ctx,"ops.core");if(ctx.settings.disabledApps.includes("comms"))throw new HttpError(403,"Communications are disabled.");

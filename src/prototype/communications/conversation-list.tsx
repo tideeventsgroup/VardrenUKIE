@@ -1,5 +1,6 @@
 "use client";
-import { isSender } from "@/domain/sender";
+import { isMentioned, isSender } from "@/domain/sender";
+import { nameOfKey } from "./people";
 import * as React from "react";
 import { BellOff, Hash, TriangleAlert, Megaphone, MessageSquarePlus, Pin, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,7 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
     const thread = threads.get(channel.id);
     const last = thread?.items.at(-1);
     const hit = needle ? thread?.items.findLast((message) => !message.withdrawn && (shownText(message).toLowerCase().includes(needle) || message.file?.name.toLowerCase().includes(needle))) : undefined;
-    const mention = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => !isSender(message, D.me) && message.mentions?.includes(D.me.name)));
+    const mention = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => !isSender(message, D.me) && isMentioned(message, D.me)));
     const urgent = channel.unread > 0 && Boolean(thread?.items.slice(-channel.unread).some((message) => !isSender(message, D.me) && (message.kind === "alert" || message.priority === "critical")));
     return { channel, thread, last, hit, mention, urgent, pinned: prefs.pinned.includes(channel.id), muted: prefs.muted.includes(channel.id) };
   })
@@ -66,7 +67,7 @@ export function ConversationList({ channels, threads, selectedId, compact, canBr
           {escalations.slice(0, 3).map(({ message, channel, state }) => (
             <button key={message.id} type="button" onClick={() => onOpen(channel.id)} className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-surface-hover">
               <span className="font-semibold">{kindLabels[state.kind]} · {channel.name}</span>
-              <span className="text-fg-muted">{formatElapsed(state.elapsedSec)} · {levelLabels[state.level]}{state.missing.length ? ` · waiting for ${state.missing.slice(0, 2).join(", ")}${state.missing.length > 2 ? "…" : ""}` : ""}</span>
+              <span className="text-fg-muted">{formatElapsed(state.elapsedSec)} · {levelLabels[state.level]}{state.missing.length ? ` · waiting for ${state.missing.slice(0, 2).map(nameOfKey).join(", ")}${state.missing.length > 2 ? "…" : ""}` : ""}</span>
             </button>
           ))}
         </div>

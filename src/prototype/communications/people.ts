@@ -1,8 +1,9 @@
 "use client";
 import * as React from "react";
 import { services } from "@/services";
+import { D } from "../store";
 
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; role?: string; siteIds?: string[] };
 let cache: Person[] | null = null;
 let inflight: Promise<Person[]> | null = null;
 
@@ -19,9 +20,16 @@ export function usePeople(): Person[] {
   return people;
 }
 
+const accountId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Acknowledgements are keyed by account id. This turns a key into a name; older records that stored a name pass through. */
+export function nameOfKey(key: string): string {
+  if (key === D.me.id) return D.me.name;
+  const person = cache?.find((item) => item.id === key);
+  if (person) return person.name;
+  return accountId.test(key) ? "Colleague" : key;
+}
+
 /** Who must confirm a check-in or broadcast: everyone in a private group. Open channels have no fixed list. */
-export function expectedNames(channel: { participantIds?: string[] }, people: Person[], me: { id: string; name: string }): string[] | undefined {
-  if (!channel.participantIds) return undefined;
-  const names = channel.participantIds.map((id) => (id === me.id ? me.name : people.find((person) => person.id === id)?.name));
-  return names.every((name): name is string => Boolean(name)) ? names : undefined;
+export function expectedNames(channel: { participantIds?: string[] }, _people?: Person[], _me?: { id: string; name: string }): string[] | undefined {
+  return channel.participantIds;
 }

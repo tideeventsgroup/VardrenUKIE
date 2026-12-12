@@ -1,13 +1,14 @@
 import { buildTranscript, canonical, pdfSafe, sha256Hex } from "@/domain/transcript";
 import type { Thread } from "@/domain/message-thread";
 import type { Message } from "@/services/mock/data/ops";
+import { nameOfKey } from "./people";
 
 /** Builds the PDF audit record of a conversation in the browser and returns its bytes with the integrity hash. */
 export async function conversationRecordPdf(input: { channelId: string; channelName: string; scope: string; organisation: string; exportedBy: string; thread: Thread; messages: readonly Message[]; logoUrl: string; accent?: string }) {
   const raw = input.messages.filter((message) => message.channel === input.channelId).slice().sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
   const hash = await sha256Hex(canonical(raw));
   const exportedAt = new Date().toISOString();
-  const content = buildTranscript({ organisation: input.organisation, channel: pdfSafe(input.channelName), scope: input.scope, exportedBy: pdfSafe(input.exportedBy), exportedAt, items: input.thread.items, rawRecords: raw, hash });
+  const content = buildTranscript({ organisation: input.organisation, channel: pdfSafe(input.channelName), scope: input.scope, exportedBy: pdfSafe(input.exportedBy), exportedAt, items: input.thread.items.map((item) => (item.ack ? { ...item, ack: { ...item.ack, by: item.ack.by.map(nameOfKey), at: Object.fromEntries(Object.entries(item.ack.at ?? {}).map(([key, value]) => [nameOfKey(key), value])) } } : item)), rawRecords: raw, hash });
   const [{ createDocumentPdf }, font, logo] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff"), fetch(input.logoUrl)]);
   if (!font.ok || !logo.ok) throw new Error("The document font or logo could not be loaded.");
   const bytes = await createDocumentPdf({

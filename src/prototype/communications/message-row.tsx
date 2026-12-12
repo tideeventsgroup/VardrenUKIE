@@ -1,5 +1,6 @@
 "use client";
-import { isSender } from "@/domain/sender";
+import { isMentioned, isSender } from "@/domain/sender";
+import { nameOfKey } from "./people";
 import * as React from "react";
 import { Ban, Building2, Check, Copy, Eye, Link2, Megaphone, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Reply, ShieldAlert, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -40,13 +41,13 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
   const [tools, setTools] = React.useState(false);
   const [original, setOriginal] = React.useState(false);
   const urgent = message.priority === "urgent", critical = message.priority === "critical" || message.kind === "alert";
-  const acked = message.ack?.by.includes(D.me.name);
+  const acked = message.ack?.by.includes(D.me.id);
   const text = shownText(message);
   const hasNote = message.file && message.text !== "Shared a file" && message.text.trim() !== "";
   const editable = mine && isEditable(message) && !message.withdrawn;
   const withdrawable = mine && isWithdrawable(message) && !message.withdrawn;
   const names = mentionNames.concat(message.mentions ?? []);
-  const mentionsMe = Boolean(message.mentions?.includes(D.me.name)) && !mine;
+  const mentionsMe = isMentioned(message, D.me) && !mine;
   const label = message.kind === "client" ? "Client request" : message.kind === "alert" ? "Emergency alert" : message.kind === "checkin" ? "Check-in request" : message.kind === "broadcast" ? "Broadcast" : "";
 
   if (message.withdrawn) {
@@ -117,13 +118,13 @@ export function MessageRow({ message, grouped, quoted, mentionNames, canPin, can
         {message.ack?.required && (
           <div className="flex flex-wrap items-center gap-2 px-1 text-xs text-fg-muted">
             {acked ? <Badge tone="success"><Check /> {message.kind === "checkin" ? "You confirmed" : "Acknowledged"}</Badge> : !mine && <Button size="sm" variant={message.kind === "checkin" ? "primary" : "secondary"} onClick={() => actions.onAck(message)}>{message.kind === "checkin" ? "I'm safe" : "Acknowledge"}</Button>}
-            <span title={message.ack.by.join(", ") || "Nobody yet"}>{message.ack.by.length ? `${message.ack.by.length} acknowledged: ${message.ack.by.slice(0, 3).join(", ")}${message.ack.by.length > 3 ? ` +${message.ack.by.length - 3}` : ""}` : "No acknowledgements yet"}</span>
+            <span title={message.ack.by.map(nameOfKey).join(", ") || "Nobody yet"}>{message.ack.by.length ? `${message.ack.by.length} acknowledged: ${message.ack.by.slice(0, 3).map(nameOfKey).join(", ")}${message.ack.by.length > 3 ? ` +${message.ack.by.length - 3}` : ""}` : "No acknowledgements yet"}</span>
           </div>
         )}
         {escalation && (
           <p role="status" className={cn("flex flex-wrap items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold", escalation.level >= 2 ? "bg-critical text-white" : escalation.level === 1 ? "bg-warning-subtle text-fg ring-1 ring-warning" : "bg-surface-sunken text-fg-secondary")}>
             <TriangleAlert className="size-3.5" />Unanswered {formatElapsed(escalation.elapsedSec)} · {levelLabels[escalation.level]}
-            {escalation.missing.length > 0 && <span className="font-normal">· waiting for {escalation.missing.slice(0, 4).join(", ")}{escalation.missing.length > 4 ? ` +${escalation.missing.length - 4}` : ""}</span>}
+            {escalation.missing.length > 0 && <span className="font-normal">· waiting for {escalation.missing.slice(0, 4).map(nameOfKey).join(", ")}{escalation.missing.length > 4 ? ` +${escalation.missing.length - 4}` : ""}</span>}
           </p>
         )}
         {message.edited && <span className="px-0.5 text-2xs text-fg-muted" title={`Edited ${fullTime(message.edited.at)}`}>Edited</span>}

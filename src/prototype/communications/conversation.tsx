@@ -104,7 +104,7 @@ export function Conversation({ channel, thread, backButton, className, onBack, d
     onWithdraw: (message) => setWithdrawId(message.id),
     onShare: (message) => send(makeEvent({ channel: channel.id, kind: "share", targetId: message.id, op: message.shared ? "remove" : "add" })),
     onPin: (message) => send(makeEvent({ channel: channel.id, kind: "pin", targetId: message.id, op: message.pinned ? "remove" : "add" })),
-    onAck: (message) => s.setMessages((all) => all.map((item) => (item.id === message.id && item.ack && !item.ack.by.includes(D.me.name) ? { ...item, ack: { required: true, by: [...item.ack.by, D.me.name], at: { ...(item.ack.at ?? {}), [D.me.name]: new Date().toISOString() } } } : item))),
+    onAck: (message) => s.setMessages((all) => all.map((item) => (item.id === message.id && item.ack && !item.ack.by.includes(D.me.id) ? { ...item, ack: { required: true, by: [...item.ack.by, D.me.id], at: { ...(item.ack.at ?? {}), [D.me.id]: new Date().toISOString() } } } : item))),
     onJump: jump,
     onPreview: onPreview,
     onOpenIncident: () => { if (s.surface === "mobile") s.nav.push("incidents"); else s.setPortalSection("Incidents"); },

@@ -41,7 +41,7 @@ export function Launcher({ go }: { go: Go }) {
   const unreadNotifications = s.notifications.filter((item) => !item.read).length;
   const openIncidents = s.incidents.filter((item) => item.status !== "closed");
   const visibleIds = new Set(D.channels.filter((channel) => !channel.restricted || canSupervise).map((channel) => channel.id));
-  const needsAck = s.messages.filter((message) => message.ack?.required && !message.ack.by.includes(D.me.name) && visibleIds.has(message.channel)).length;
+  const needsAck = s.messages.filter((message) => message.ack?.required && !message.ack.by.includes(D.me.id) && visibleIds.has(message.channel)).length;
 
   const firstName = dataSource === "api" ? (s.backendUser && !s.backendUser.includes("@") ? s.backendUser.split(" ")[0] : "") : D.me.name.split(" ")[0];
   const greeting = hour === null ? "Welcome" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";

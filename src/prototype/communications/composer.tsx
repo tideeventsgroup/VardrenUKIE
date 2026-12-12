@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Building2, FileText, Link2, Paperclip, Pencil, Reply, Send, Smile, TriangleAlert, X } from "lucide-react";
+import { AtSign, Building2, FileText, Link2, Paperclip, Pencil, Reply, Send, Smile, TriangleAlert, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
@@ -11,7 +11,8 @@ import { shownText, type ThreadMessage } from "@/domain/message-thread";
 import { useOpero, D } from "../store";
 import { emojiPalette, makeEvent, makeMessage, priorityLabel, quickReplies } from "./compose";
 import { formatBytes } from "./file-preview";
-import { usePeople } from "./people";
+import { usePeople, type Person } from "./people";
+import { MentionPicker } from "./mention-picker";
 import { readDraft, writeDraft } from "./chat-prefs";
 import type { Channel, MessagePriority } from "@/services/mock/data/ops";
 
@@ -28,20 +29,17 @@ function fileProblem(file: File) {
 }
 
 /** Colleagues for @mentions. People in a private chat are limited to its participants. */
-function useMentionCandidates(channel: Channel, senders: string[]) {
+function useMentionCandidates(channel: Channel) {
   const people = usePeople();
   return React.useMemo(() => {
     const inChat = channel.participantIds ? people.filter((person) => channel.participantIds!.includes(person.id)) : people;
-    const names = new Set(inChat.map((person) => person.name));
-    for (const name of senders) names.add(name);
-    names.delete(D.me.name);
-    return [...names].sort((a, b) => a.localeCompare(b));
-  }, [people, channel.participantIds, senders]);
+    return inChat.filter((person) => person.id !== D.me.id).sort((a, b) => a.name.localeCompare(b.name));
+  }, [people, channel.participantIds]);
 }
 
 export type ComposerHandle = { pick: (file: File | undefined | null) => void; focus: () => void };
 
-export function Composer({ channel, blocked, canShare, replyTo, editing, onClearTarget, onSent, onEditLast, senders, handle }: {
+export function Composer({ channel, blocked, canShare, replyTo, editing, onClearTarget, onSent, onEditLast, handle }: {
   channel: Channel; blocked: boolean; canShare: boolean; replyTo: ThreadMessage | null; editing: ThreadMessage | null; onClearTarget: () => void; onSent: () => void; onEditLast: () => void; senders: string[]; handle?: React.Ref<ComposerHandle>;
 }) {
   const s = useOpero();
@@ -57,7 +55,9 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
   const input = React.useRef<HTMLTextAreaElement>(null);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const requestId = React.useRef<string | null>(null);
-  const candidates = useMentionCandidates(channel, senders);
+  const candidates = useMentionCandidates(channel);
+  const [picked, setPicked] = React.useState<Person[]>([]);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
 
   const pick = React.useCallback((file: File | undefined | null) => {
     if (!file || blocked) return;
@@ -84,10 +84,21 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
 
   const mentionMatch = /(?:^|\s)@([\w'’.-]*(?: [\w'’.-]*)?)$/.exec(text.slice(0, caret));
   const mentionQuery = mentionMatch ? mentionMatch[1].toLowerCase() : null;
-  const suggestions = mentionQuery === null ? [] : candidates.filter((name) => name.toLowerCase().includes(mentionQuery)).slice(0, 6);
+  const suggestions = mentionQuery === null ? [] : candidates.filter((person) => person.name.toLowerCase().includes(mentionQuery)).slice(0, 6);
   const showMentions = suggestions.length > 0 && !blocked;
-  const insertMention = (name: string) => {
+  const remember = (people: Person[]) => setPicked((list) => [...list, ...people.filter((person) => !list.some((item) => item.id === person.id))]);
+  const insertPicked = (people: Person[]) => {
+    remember(people);
+    const at = input.current?.selectionStart ?? text.length;
+    const insert = people.map((person) => "@" + person.name).join(" ") + " ";
+    setText(text.slice(0, at) + insert + text.slice(at));
+    setPickerOpen(false);
+    requestAnimationFrame(() => { input.current?.focus(); const position = at + insert.length; input.current?.setSelectionRange(position, position); setCaret(position); });
+  };
+  const insertMention = (person: Person) => {
     if (!mentionMatch) return;
+    remember([person]);
+    const name = person.name;
     const start = caret - mentionMatch[1].length - 1;
     const next = text.slice(0, start) + "@" + name + " " + text.slice(caret);
     setText(next);
@@ -101,7 +112,12 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
     requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(at + emoji.length, at + emoji.length); });
   };
 
-  const mentionsIn = (body: string) => candidates.filter((name) => body.includes("@" + name));
+  const mentionsIn = (body: string): Person[] => {
+    const found = new Map<string, Person>();
+    for (const person of picked) if (body.includes("@" + person.name)) found.set(person.id, person);
+    for (const person of candidates) if (!found.has(person.id) && body.includes("@" + person.name) && candidates.filter((item) => item.name === person.name).length === 1) found.set(person.id, person);
+    return [...found.values()];
+  };
 
   const sendText = () => {
     const body = text.trim();
@@ -111,9 +127,10 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
       onClearTarget();
       return;
     }
-    const message = makeMessage({ channel: channel.id, text: body, priority, incident: linked || undefined, replyTo: replyTo?.id, mentions: mentionsIn(body) });
+    const mentioned = mentionsIn(body);
+    const message = makeMessage({ channel: channel.id, text: body, priority, incident: linked || undefined, replyTo: replyTo?.id, mentions: mentioned.map((person) => person.name), mentionIds: mentioned.map((person) => person.id) });
     s.setMessages((all) => [...all, message, ...(toClient && canShare ? [makeEvent({ channel: channel.id, kind: "share", targetId: message.id, op: "add" })] : [])]);
-    setToClient(false); setText(""); writeDraft(channel.id, ""); setPriority("normal"); setLinked(""); onClearTarget(); onSent();
+    setPicked([]); setToClient(false); setText(""); writeDraft(channel.id, ""); setPriority("normal"); setLinked(""); onClearTarget(); onSent();
   };
 
   const sendFile = async () => {
@@ -178,13 +195,14 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
       )}
       {showMentions && (
         <ul role="listbox" aria-label="Mention a colleague" className="absolute bottom-full left-3 z-40 mb-1 w-64 overflow-hidden rounded-lg border border-border bg-surface shadow-overlay">
-          {suggestions.map((name, index) => (
-            <li key={name} role="option" aria-selected={index === mentionIndex % suggestions.length}>
-              <button type="button" onMouseDown={(event) => { event.preventDefault(); insertMention(name); }} className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-sm", index === mentionIndex % suggestions.length ? "bg-primary-subtle" : "hover:bg-surface-hover")}><Avatar name={name} size={24} />{name}</button>
+          {suggestions.map((person, index) => (
+            <li key={person.id} role="option" aria-selected={index === mentionIndex % suggestions.length}>
+              <button type="button" onMouseDown={(event) => { event.preventDefault(); insertMention(person); }} className={cn("flex w-full items-center gap-2 px-3 py-2 text-left text-sm", index === mentionIndex % suggestions.length ? "bg-primary-subtle" : "hover:bg-surface-hover")}><Avatar name={person.name} size={24} /><span className="min-w-0"><span className="block truncate">{person.name}</span>{person.role && <span className="block truncate text-xs text-fg-muted">{person.role}</span>}</span></button>
             </li>
           ))}
         </ul>
       )}
+      {pickerOpen && <MentionPicker people={candidates} onClose={() => setPickerOpen(false)} onPick={insertPicked} />}
       {emojiOpen && (
         <div className="absolute bottom-full left-3 z-40 mb-1 grid w-72 grid-cols-8 gap-0.5 rounded-lg border border-border bg-surface p-2 shadow-overlay" role="dialog" aria-label="Choose an emoji">
           {emojiPalette.map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded text-lg hover:bg-surface-hover" aria-label={emoji}>{emoji}</button>)}
@@ -193,6 +211,7 @@ export function Composer({ channel, blocked, canShare, replyTo, editing, onClear
       <div className="flex items-end gap-1 rounded-xl border border-border bg-surface p-1.5 focus-within:border-primary">
         <input ref={fileInput} type="file" hidden accept=".pdf,.txt,.png,.jpg,.jpeg,application/pdf,text/plain,image/png,image/jpeg" onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ""; }} />
         {!editing && <Button size="icon" variant="ghost" aria-label="Attach a file" onClick={() => fileInput.current?.click()}><Paperclip /></Button>}
+        {!editing && <Button size="icon" variant="ghost" aria-label="Mention people" onClick={() => setPickerOpen(true)}><AtSign /></Button>}
         <Button size="icon" variant="ghost" aria-label="Add an emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((value) => !value)}><Smile /></Button>
         <Textarea ref={input} rows={1} value={text} maxLength={maxText} onChange={(event) => { setText(event.target.value); setCaret(event.target.selectionStart); setMentionIndex(0); }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
