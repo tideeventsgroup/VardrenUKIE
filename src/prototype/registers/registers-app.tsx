@@ -9,7 +9,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { services } from "@/services";
-import { kindById, registerKinds, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
+import { kindById, registerKinds, registerReadable, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
 import { useOpero, D } from "../store";
 import { LiveBoard } from "./live-board";
 import { FormsPanel } from "./forms-panel";
@@ -125,7 +125,8 @@ function RecordDialog({ kind, record, onClose, canWrite, initial }: { kind: Regi
 export function RegistersApp({ group }: { group: "control" | "records" }) {
   const s = useOpero();
   const staff = s.can("ops.supervise") || s.can("command");
-  const kinds = registerKinds.filter((kind) => kind.group === group && (kind.access !== "supervisor" || staff) && (kind.access !== "medical" || s.can("medical.firstaid") || s.can("medical.clinical")));
+  const heldCaps = ["ops.core", "ops.supervise", "command", "medical.firstaid", "medical.clinical", "evidence", "security.ops", "records.persons"].filter((cap) => s.can(cap as never));
+  const kinds = registerKinds.filter((kind) => kind.group === group && registerReadable(kind, heldCaps, true));
   const [kindId, setKindId] = React.useState(() => { const wanted = pendingTab; pendingTab = ""; if (wanted && (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted))) return wanted; return group === "control" ? "board" : (kinds[0]?.id ?? ""); });
   React.useEffect(() => { const listen = (event: Event) => { const wanted = (event as CustomEvent<string>).detail; if (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted)) { pendingTab = ""; setKindId(wanted); } }; window.addEventListener("opero:register-tab", listen); return () => window.removeEventListener("opero:register-tab", listen); });
   const [query, setQuery] = React.useState("");

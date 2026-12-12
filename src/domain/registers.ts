@@ -5,7 +5,7 @@ export type RegisterField = { key: string; label: string; kind: FieldKind; requi
 export type RegisterKind = {
   id: string; label: string; plural: string; prefix: string; group: "control" | "records";
   /** Who may read: ops core staff, medical responders, or only the author and supervisors. */
-  access: "ops" | "medical" | "author-or-supervisor" | "supervisor";
+  access: "ops" | "medical" | "evidence" | "security" | "author-or-supervisor" | "supervisor";
   /** Only supervisors or control may create or change these. */
   supervisorWrites?: boolean;
   statuses: { code: string; label: string }[];
@@ -54,7 +54,7 @@ export const registerKinds: RegisterKind[] = [
     statuses: s([["MED-D", "Draft"], ["MED-S", "Submitted"], ["MED-R", "Reviewed"]]), lockedFrom: ["MED-S", "MED-R"],
     fields: [{ key: "form", label: "Form", kind: "select", options: ["MED-F01 General first aid report", "MED-F02 Patient report form", "MED-F03 Accident and injury report", "MED-F04 Ambulance handover", "MED-F05 Treatment declined record", "MED-F06 Medical equipment usage", "MED-F07 Medical event summary"], required: true }, { key: "title", label: "Summary", kind: "text", required: true }, { key: "patient", label: "Patient details", kind: "textarea" }, { key: "presentation", label: "Reported symptoms and observed injuries", kind: "textarea" }, { key: "treatment", label: "First aid provided", kind: "textarea" }, { key: "ambulance", label: "Ambulance requested and attendance", kind: "text" }, { key: "outcome", label: "Outcome and handover", kind: "textarea" }, incidentRef],
     note: "Records care provided. It gives no automated clinical decisions. Access is limited to medical responders." },
-  { id: "evidence", label: "Evidence item", plural: "Evidence log", prefix: "EVD", group: "records", access: "ops",
+  { id: "evidence", label: "Evidence item", plural: "Evidence log", prefix: "EVD", group: "records", access: "evidence",
     statuses: s([["Acquired", "Acquired"], ["Uploaded", "Stored"], ["Verified", "Hash verified"], ["Associated", "Linked"], ["Disclosed", "Disclosed"], ["Retained", "Retained or disposed"]]),
     fields: [{ key: "type", label: "Evidence type", kind: "select", options: ["EVD-01 Photograph", "EVD-02 CCTV footage", "EVD-03 Body-worn video", "EVD-04 Audio recording", "EVD-05 Document", "EVD-06 Witness statement", "EVD-07 Transaction record", "EVD-08 Screenshot", "EVD-09 Physical exhibit record", "EVD-10 External evidence reference"], required: true }, { key: "title", label: "Description", kind: "text", required: true }, { key: "source", label: "Source", kind: "text" }, { key: "acquiredAt", label: "Acquired", kind: "datetime" }, { key: "sha256", label: "SHA-256 hash", kind: "text", hint: "Generated from a file with the hash tool" }, incidentRef],
     note: "A hash shows whether a file has changed. It does not prove the contents are authentic. Originals are never overwritten." },
@@ -65,7 +65,7 @@ export const registerKinds: RegisterKind[] = [
   { id: "case", label: "Investigation case", plural: "Cases", prefix: "CAS", group: "records", access: "supervisor", supervisorWrites: true,
     statuses: s([["CAS-O", "Open"], ["CAS-R", "Under review"], ["CAS-C", "Closed"]]),
     fields: [{ key: "title", label: "Case title", kind: "text", required: true }, { key: "investigator", label: "Assigned investigator", kind: "text" }, { key: "linked", label: "Linked references", kind: "textarea", hint: "One reference per line" }, { key: "reviewBy", label: "Review deadline", kind: "datetime" }, { key: "outcome", label: "Outcome", kind: "textarea" }] },
-  { id: "exclusion", label: "Exclusion notice", plural: "Exclusions", prefix: "EXC", group: "records", access: "supervisor", supervisorWrites: true,
+  { id: "exclusion", label: "Exclusion notice", plural: "Exclusions", prefix: "EXC", group: "records", access: "security", supervisorWrites: true,
     statuses: s([["EXC-01", "Proposed"], ["EXC-02", "Awaiting approval"], ["EXC-03", "Approved"], ["EXC-04", "Notice served"], ["EXC-05", "Active"], ["EXC-06", "Suspended"], ["EXC-07", "Expired"], ["EXC-08", "Revoked"]]),
     fields: [{ key: "title", label: "Person", kind: "text", required: true }, { key: "premises", label: "Premises covered", kind: "text", required: true }, { key: "reason", label: "Documented grounds", kind: "textarea", required: true }, { key: "startsAt", label: "Effective from", kind: "datetime" }, { key: "endsAt", label: "Expires", kind: "datetime" }, { key: "service", label: "How the notice was communicated", kind: "text" }, { key: "review", label: "Review or appeal arrangements", kind: "textarea" }, incidentRef],
     note: "A private premises exclusion is not a court order or a criminal prohibition. Multi-site exclusions need lawful information-sharing arrangements." },
@@ -101,4 +101,21 @@ export function registerProblem(original: RegisterRecord | null, next: RegisterR
   if (kind.lockedFrom?.includes(original.status) && JSON.stringify(original.fields) !== JSON.stringify(next.fields)) return "This record is locked. Add a supplementary record instead.";
   if (next.status !== original.status && next.history.at(-1)?.status !== next.status) return "A status change must be recorded in the history.";
   return null;
+}
+
+/**
+ * Single source of truth for who may read a register kind, used by the server
+ * (enforcement) and the client (what to show). `caps` are the person's capabilities.
+ */
+export function registerReadable(kind: Pick<RegisterKind, "access">, caps: readonly string[], isAuthor = false) {
+  const has = (cap: string) => caps.includes(cap);
+  const staff = has("ops.supervise") || has("command");
+  switch (kind.access) {
+    case "medical": return has("medical.firstaid") || has("medical.clinical");
+    case "evidence": return has("evidence");
+    case "security": return staff || has("security.ops") || has("records.persons");
+    case "supervisor": return staff;
+    case "author-or-supervisor": return isAuthor || staff;
+    default: return has("ops.core") || has("command");
+  }
 }

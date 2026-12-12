@@ -1,5 +1,5 @@
 import "server-only";
-import { registerKinds } from "@/domain/registers";
+import { registerKinds, registerReadable } from "@/domain/registers";
 import { mayReadChannel,siteAllowed } from "@/domain/channel-access";
 import { documentVisible } from "@/domain/document";
 import type { Officer } from "@/domain/types";
@@ -95,11 +95,7 @@ export function canReadRecord(ctx: Context, type: string, payload: Record<string
   if (type === "registers") {
     const kind = registerKinds.find((item) => item.id === payload.kind);
     if (!kind) return false;
-    const staff = isSupervisor(ctx) || can(ctx, "command");
-    if (kind.access === "medical") return can(ctx, "medical.firstaid") || can(ctx, "medical.clinical");
-    if (kind.access === "supervisor") return staff;
-    if (kind.access === "author-or-supervisor") return author === ctx.user.id || staff;
-    return can(ctx, "ops.core") || can(ctx, "command");
+    return registerReadable(kind, ctx.capabilities, author === ctx.user.id);
   }
   if (type === "clinicalReports") return can(ctx, "medical.clinical");
   if (type === "medical") return can(ctx, "medical.firstaid") || can(ctx, "medical.clinical");
