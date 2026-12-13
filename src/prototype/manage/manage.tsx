@@ -223,7 +223,7 @@ function PersonSheet({ member, onChanged }: { member: Member; onChanged: () => v
         <Group><KV k="Status" v={member.disabled ? "Disabled" : "Active"} /><KV k="MFA" v={member.mfaEnabled ? "On" : "Not set up"} /><KV k="Sites" v={member.site_ids.length ? `${member.site_ids.length} assigned` : "All sites"} /></Group>
         {isSelf ? <p className="text-xs text-fg-muted">You cannot disable your own account.</p> : member.disabled
           ? <Button size="lg" disabled={busy} onClick={() => void save(false)}><CheckCircle2 /> Enable account</Button>
-          : <Button size="lg" variant="destructive" disabled={busy} onClick={() => void save(true)}>Disable account</Button>}
+          : <Button size="lg" variant="critical" disabled={busy} onClick={() => void save(true)}>Disable account</Button>}
         <p className="text-xs text-fg-muted">Changing an account asks for your PIN and is recorded in the audit log.</p>
       </div>
     </DrawerContent>
@@ -317,7 +317,7 @@ function Devices({ onBack }: { onBack: () => void }) {
       </Body>
       <Drawer open={target !== null} onOpenChange={(o) => !o && setTarget(null)}>
         {target && <DrawerContent side="bottom" title={`Revoke ${target.name}'s session?`} description="They are signed out immediately and must sign in again.">
-          <div className="grid gap-2 p-4"><Button size="lg" variant="destructive" disabled={busy} onClick={() => void revoke()}>Revoke session</Button><Button size="lg" variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div>
+          <div className="grid gap-2 p-4"><Button size="lg" variant="critical" disabled={busy} onClick={() => void revoke()}>Revoke session</Button><Button size="lg" variant="secondary" onClick={() => setTarget(null)}>Cancel</Button></div>
         </DrawerContent>}
       </Drawer>
     </>
