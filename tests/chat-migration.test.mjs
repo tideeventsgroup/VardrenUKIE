@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const sql = readFileSync(new URL("../supabase/migrations/20261213010000_chat_core.sql", import.meta.url), "utf8");
+const tables = ["chat_clients", "chat_channels", "chat_members", "chat_messages", "chat_message_revisions", "chat_reactions", "chat_pins", "chat_acks", "chat_reads"];
+
+test("every chat table exists, has RLS on and is service-role only", () => {
+  for (const table of tables) assert.match(sql, new RegExp(`create table public\\.${table} \\(`), table);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on public\.%I from public, anon, authenticated/);
+  assert.match(sql, /grant select, insert, update, delete on public\.%I to service_role/);
+  for (const table of tables) assert.ok(sql.includes(`'${table}'`), `${table} is in the RLS loop`);
+});
+
+test("messages are numbered per channel and a retry cannot duplicate", () => {
+  assert.match(sql, /unique \(channel_id, seq\)/);
+  assert.match(sql, /from public\.chat_channels where id = p_channel_id and organization_id = p_organization_id for update/);
+  assert.match(sql, /chat_messages_user_idem[^;]*client_msg_id/);
+  assert.match(sql, /'duplicate', true/);
+});
+
+test("sent messages are fixed and cannot be deleted outside a retention purge", () => {
+  assert.match(sql, /Sent messages are fixed/);
+  assert.match(sql, /opero\.chat_purge/);
+  assert.match(sql, /create trigger chat_messages_guard before update or delete/);
+  assert.match(sql, /create trigger chat_revisions_guard/);
+  assert.match(sql, /create trigger chat_acks_guard/);
+});
+
+test("clients only ever post shared messages and need a live membership", () => {
+  assert.match(sql, /check \(sender_kind <> 'client' or visibility = 'shared'\)/);
+  assert.match(sql, /revoked_at is null and \(expires_at is null or expires_at > now\(\)\)/);
+});
+
+test("the posting and import functions are not callable by the public", () => {
+  assert.match(sql, /revoke all on function public\.chat_post\([^)]*\) from public, anon, authenticated/);
+  assert.match(sql, /revoke all on function public\.chat_import_legacy\(uuid\) from public, anon, authenticated/);
+});
+
+test("the import refuses to drop messages it cannot place", () => {
+  assert.match(sql, /Legacy messages without a channel need mapping first/);
+});
