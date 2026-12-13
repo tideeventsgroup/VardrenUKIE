@@ -1,5 +1,4 @@
 import { timingSafeEqual } from "node:crypto";
-import { runEscalations } from "@/server/escalation-job";
 
 function authorised(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -11,8 +10,8 @@ function authorised(request: Request) {
 
 async function handle(request: Request) {
   if (!authorised(request)) return Response.json({ error: "Not authorised." }, { status: 401 });
-  try { return Response.json(await runEscalations()); }
-  catch (error) { console.error("Escalation job failed", error instanceof Error ? error.message : "Unknown error"); return Response.json({ error: "The escalation check failed." }, { status: 500 }); }
+  // Retired: messaging no longer has acknowledgements, so there is nothing to escalate.
+  return Response.json({ retired: true });
 }
 export const GET = handle;
 export const POST = handle;

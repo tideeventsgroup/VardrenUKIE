@@ -20,12 +20,14 @@ import { environments } from "@/config/environments";
 import { services, dataSource } from "@/services";
 import { toast } from "@/components/ui/toast";
 import { AccountSecurity } from "../account-security";
+import { useChatUnread } from "../chat/use-unread";
 import { useOpero, D } from "../store";
 import { EndShiftDialog } from "./shift";
 import { Body, SectionTitle, Group, ListRow, ScreenHeader, Chips, KV } from "./kit";
 
 /* ================= HOME ================= */
 export function Home() {
+  const liveUnread = useChatUnread();
   const s = useOpero();
   const mySiteIncidents = s.incidents.filter((i) => i.siteId === s.siteId && i.status !== "closed");
   const alerts = s.intel.filter((x) => x.status === "approved" && x.kind !== "Site information");
@@ -63,7 +65,7 @@ export function Home() {
       <div className="grid grid-cols-3 gap-2">
         {[
           { label: "Shift folder", n: s.unfinished.length, Icon: FolderOpen, go: () => s.nav.push("shift"), sub: "to finish", warn: s.unfinished.length > 0 },
-          { label: "Unread chat", n: D.channels.filter((c) => !c.restricted || s.can("ops.supervise") || s.can("command")).reduce((sum, c) => sum + c.unread, 0), Icon: MessagesSquare, go: () => s.nav.push("comms"), warn: false },
+          { label: "Unread chat", n: dataSource === "api" ? liveUnread : D.channels.filter((c) => !c.restricted || s.can("ops.supervise") || s.can("command")).reduce((sum, c) => sum + c.unread, 0), Icon: MessagesSquare, go: () => s.nav.push("comms"), warn: false },
           { label: `Active ${s.terms.incidents.toLowerCase()}`, n: mySiteIncidents.length, Icon: AlertTriangle, go: () => s.nav.push("incidents") },
         ].map(({ label, n, Icon, go, sub, warn }: { label: string; n: number; Icon: React.ElementType; go: () => void; sub?: string; warn?: boolean }) => (
           <button key={label} onClick={go} className={cn("rounded-lg border bg-surface p-3 text-left hover:border-border-strong", warn ? "border-warning" : "border-border")}>

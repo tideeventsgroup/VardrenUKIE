@@ -84,3 +84,11 @@ Decided (Kyle, 2026-12-13):
 4. The live signal uses public Supabase Realtime channels, carrying no message text.
 
 Still open: default retention period (needs advice), and whether a client link can be shared by several people at the client (assumed yes, since access is per client).
+
+## Build status (branch `messaging-phase3`, stacked on `messaging-phase2`)
+
+- Phase 3 (staff): `src/prototype/chat/` is the new screen; `chat.*` actions cover people, direct, group, incident, files, send (including emergency alerts and broadcasts).
+- Phase 4 (clients): `/api/client-chat` and `/client` give each client organisation one revocable, expiring link. Clients only see shared messages, staff appear as "Security team".
+- Phase 5 (cut-over): portal, mobile and control room use `Messaging`, which uses the new chat for the live workspace and keeps the old screen for offline demo data. The old client feed and escalation check are retired. `supabase/migrations/20261213060000_retire_escalation_job.sql.pending` is applied at cut-over.
+- Phase 6: per-organisation retention (default: keep everything), holds, integrity check, export. Nightly job `opero-chat-retention`.
+- Voice is deliberately not built.

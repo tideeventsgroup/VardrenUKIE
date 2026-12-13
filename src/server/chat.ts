@@ -2,7 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { HttpError } from "./auth-session";
 import { can, requireCapability, audit, type Context } from "./context";
+import { createHash, randomBytes } from "node:crypto";
+import { roles, type RoleId } from "@/config/roles";
+import { requireStepUp } from "./secure-access";
 import { sendPush } from "./push";
+import { directChannelReference } from "./direct-channel";
 import { sendSignal, chatTopic, type Target } from "./chat-signal";
 import { staffMayRead, staffMayPost, presentMessage, sendProblem, visibleToViewer, type ChatChannelRow, type MessageRow, type StaffReader } from "@/domain/chat";
 
@@ -10,10 +14,10 @@ import { staffMayRead, staffMayPost, presentMessage, sendProblem, visibleToViewe
 type Result<T = unknown> = PromiseLike<{ data: T; error: { message: string } | null }>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Query = any;
-type Db = { from(table: string): Query; rpc(name: string, args: Record<string, unknown>): Result };
-const dbOf = (ctx: Context) => ctx.db as unknown as Db;
-const lead = (ctx: Context) => can(ctx, "ops.supervise") || can(ctx, "command");
-const fail = (error: { message: string } | null, message = "The message system could not complete that. Try again.") => { if (error) throw new HttpError(409, message); };
+export type Db = { from(table: string): Query; rpc(name: string, args: Record<string, unknown>): Result };
+export const dbOf = (ctx: Context) => ctx.db as unknown as Db;
+export const lead = (ctx: Context) => can(ctx, "ops.supervise") || can(ctx, "command");
+export const fail = (error: { message: string } | null, message = "The message system could not complete that. Try again.") => { if (error) throw new HttpError(409, message); };
 
 const id = z.uuid();
 
@@ -32,7 +36,7 @@ async function staffReader(ctx: Context, channel: ChatChannelRow): Promise<Staff
   return { isMember, memberRole, supervisor: can(ctx, "ops.supervise"), command: can(ctx, "command"), permittedSites: ctx.sites.map((site) => site.id) };
 }
 
-async function readableChannel(ctx: Context, channelId: string) {
+export async function readableChannel(ctx: Context, channelId: string) {
   const { data, error } = await dbOf(ctx).from("chat_channels").select("*").eq("id", channelId).eq("organization_id", ctx.organization.id).maybeSingle();
   fail(error);
   const channel = data as ChatChannelRow | null;
@@ -42,34 +46,42 @@ async function readableChannel(ctx: Context, channelId: string) {
   return { channel, reader };
 }
 
+const leadRoles = ["admin", "supervisor", "controller"];
+
 /** Staff who should be told about a change in this channel. Restricted channels only reach supervisors, control and admins. */
-async function audience(ctx: Context, channel: ChatChannelRow): Promise<string[]> {
+export async function audienceOf(db: Db, organizationId: string, channel: ChatChannelRow): Promise<string[]> {
+  const out = new Set<string>();
   if (channel.access === "members") {
-    const { data, error } = await dbOf(ctx).from("chat_members").select("user_id").eq("channel_id", channel.id).eq("member_kind", "staff").is("left_at", null);
+    const { data, error } = await db.from("chat_members").select("user_id").eq("channel_id", channel.id).eq("member_kind", "staff").is("left_at", null);
     fail(error);
-    return ((data ?? []) as { user_id: string }[]).map((row) => row.user_id);
+    for (const row of (data ?? []) as { user_id: string }[]) out.add(row.user_id);
+    if (channel.kind !== "client") return [...out];
   }
-  const { data, error } = await dbOf(ctx).from("organization_members").select("user_id,role,site_ids").eq("organization_id", ctx.organization.id).eq("disabled", false);
+  const { data, error } = await db.from("organization_members").select("user_id,role,site_ids").eq("organization_id", organizationId).eq("disabled", false);
   fail(error);
-  return ((data ?? []) as { user_id: string; role: string; site_ids: string[] | null }[])
-    .filter((member) => (!channel.restricted || ["admin", "supervisor", "controller"].includes(member.role)) && (channel.access !== "site" || !member.site_ids?.length || (channel.site_id !== null && member.site_ids.includes(channel.site_id))))
-    .map((member) => member.user_id);
+  for (const member of (data ?? []) as { user_id: string; role: string; site_ids: string[] | null }[]) {
+    const ok = channel.access === "members" ? leadRoles.includes(member.role)
+      : (!channel.restricted || leadRoles.includes(member.role)) && (channel.access !== "site" || !member.site_ids?.length || (channel.site_id !== null && member.site_ids.includes(channel.site_id)));
+    if (ok) out.add(member.user_id);
+  }
+  return [...out];
 }
 
-async function clientAudience(ctx: Context, channelId: string): Promise<string[]> {
-  const { data, error } = await dbOf(ctx).from("chat_members").select("client_id").eq("channel_id", channelId).eq("member_kind", "client").is("left_at", null);
+export async function clientAudienceOf(db: Db, channelId: string): Promise<string[]> {
+  const { data, error } = await db.from("chat_members").select("client_id").eq("channel_id", channelId).eq("member_kind", "client").is("left_at", null);
   fail(error);
   return ((data ?? []) as { client_id: string }[]).map((row) => row.client_id);
 }
 
-async function notify(ctx: Context, channel: ChatChannelRow, payload: { c: string; s: number; m?: string }, opts: { clientsToo: boolean }) {
+export async function notifyChannel(db: Db, organizationId: string, channel: ChatChannelRow, payload: { c: string; s: number; m?: string }, clientsToo: boolean) {
   try {
-    const staff = await audience(ctx, channel);
-    const targets: Target[] = staff.map((userId) => ({ kind: "staff", id: userId }));
-    if (opts.clientsToo) for (const clientId of await clientAudience(ctx, channel.id)) targets.push({ kind: "client", id: clientId });
-    await sendSignal(ctx.organization.id, targets, payload);
+    const targets: Target[] = (await audienceOf(db, organizationId, channel)).map((userId) => ({ kind: "staff", id: userId }));
+    if (clientsToo) for (const clientId of await clientAudienceOf(db, channel.id)) targets.push({ kind: "client", id: clientId });
+    await sendSignal(organizationId, targets, payload);
   } catch (error) { console.error("Chat signal failed", error instanceof Error ? error.message : "Unknown error"); }
 }
+const notify = (ctx: Context, channel: ChatChannelRow, payload: { c: string; s: number; m?: string }, opts: { clientsToo: boolean }) => notifyChannel(dbOf(ctx), ctx.organization.id, channel, payload, opts.clientsToo);
+const audience = (ctx: Context, channel: ChatChannelRow) => audienceOf(dbOf(ctx), ctx.organization.id, channel);
 
 async function advanceRead(ctx: Context, channelId: string, seq: number) {
   const db = dbOf(ctx);
@@ -80,18 +92,19 @@ async function advanceRead(ctx: Context, channelId: string, seq: number) {
   if (insertError && !/duplicate|unique/i.test(insertError.message)) fail(insertError);
 }
 
-/** Loads everything needed to show a set of messages to one reader. */
-async function present(ctx: Context, rows: MessageRow[]) {
-  const db = dbOf(ctx);
+/** Loads everything needed to show a set of messages to one reader (staff member or client). */
+export async function presentRows(db: Db, viewer: { kind: "staff" | "client"; id: string }, rows: MessageRow[]) {
+  const staff = viewer.kind === "staff";
   const ids = rows.map((row) => row.id);
-  const userIds = [...new Set(rows.flatMap((row) => [row.sender_user_id, ...row.mentions]).filter((value): value is string => Boolean(value)))];
+  const userIds = staff ? [...new Set(rows.flatMap((row) => [row.sender_user_id, ...row.mentions]).filter((value): value is string => Boolean(value)))] : [];
   const clientIds = [...new Set(rows.map((row) => row.sender_client_id).filter((value): value is string => Boolean(value)))];
+  const empty = { data: [], error: null };
   const [people, clients, edits, reactions, pins] = await Promise.all([
-    userIds.length ? db.from("profiles").select("id,full_name").in("id", userIds) : { data: [], error: null },
-    clientIds.length ? db.from("chat_clients").select("id,name").in("id", clientIds) : { data: [], error: null },
-    ids.length ? db.from("chat_message_revisions").select("message_id,revision,body").eq("change", "edit").in("message_id", ids).order("revision", { ascending: false }) : { data: [], error: null },
-    ids.length ? db.from("chat_reactions").select("message_id,user_id,emoji").is("removed_at", null).in("message_id", ids) : { data: [], error: null },
-    ids.length ? db.from("chat_pins").select("message_id").is("unpinned_at", null).in("message_id", ids) : { data: [], error: null },
+    userIds.length ? db.from("profiles").select("id,full_name").in("id", userIds) : empty,
+    clientIds.length ? db.from("chat_clients").select("id,name").in("id", clientIds) : empty,
+    ids.length ? db.from("chat_message_revisions").select("message_id,revision,body").eq("change", "edit").in("message_id", ids).order("revision", { ascending: false }) : empty,
+    staff && ids.length ? db.from("chat_reactions").select("message_id,user_id,emoji").is("removed_at", null).in("message_id", ids) : empty,
+    ids.length ? db.from("chat_pins").select("message_id").is("unpinned_at", null).in("message_id", ids) : empty,
   ]) as { data: Record<string, string>[] | null; error: { message: string } | null }[];
   for (const part of [people, clients, edits, reactions, pins]) fail(part.error);
   const names = new Map((people.data ?? []).map((row) => [row.id, row.full_name]));
@@ -105,13 +118,13 @@ async function present(ctx: Context, rows: MessageRow[]) {
   }
   const reactionMap = new Map([...grouped].map(([messageId, perMessage]) => [messageId, [...perMessage].map(([emoji, by]) => ({ emoji, by }))]));
   const context = {
-    viewer: { kind: "staff" as const, id: ctx.user.id }, names,
-    clientNames: new Map((clients.data ?? []).map((row) => [row.id, row.name])), latestEdit, reactions: reactionMap, pinned: new Set((pins.data ?? []).map((row) => row.message_id)),
+    viewer, names, clientNames: new Map((clients.data ?? []).map((row) => [row.id, row.name])), latestEdit, reactions: reactionMap, pinned: new Set((pins.data ?? []).map((row) => row.message_id)),
   };
-  return rows.filter((row) => visibleToViewer(row, context.viewer)).map((row) => presentMessage(row, context));
+  return rows.filter((row) => visibleToViewer(row, viewer)).map((row) => presentMessage(row, context));
 }
+const present = (ctx: Context, rows: MessageRow[]) => presentRows(dbOf(ctx), { kind: "staff", id: ctx.user.id }, rows);
 
-async function requireMessage(ctx: Context, messageId: string) {
+export async function requireMessage(ctx: Context, messageId: string) {
   const { data, error } = await dbOf(ctx).from("chat_messages").select("*").eq("id", messageId).eq("organization_id", ctx.organization.id).maybeSingle();
   fail(error);
   if (!data) throw new HttpError(404, "Message not found.");
@@ -119,11 +132,204 @@ async function requireMessage(ctx: Context, messageId: string) {
   return { message: data as MessageRow & { channel_id: string }, ...loaded };
 }
 
+const requireLead = (ctx: Context) => { if (!lead(ctx)) throw new HttpError(403, "Only supervisors and control can do this."); };
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Direct and group channels are found by their reference, so retries and double taps open the same channel. */
+async function openMembersChannel(ctx: Context, spec: { reference: string; kind: "direct" | "group"; name: string | null; members: string[]; audit: string }) {
+  const db = dbOf(ctx);
+  const { data: existing, error } = await db.from("chat_channels").select("id").eq("organization_id", ctx.organization.id).eq("legacy_ref", spec.reference).maybeSingle();
+  fail(error);
+  let channelId = (existing as { id: string } | null)?.id;
+  if (!channelId) {
+    const { data: created, error: createError } = await db.from("chat_channels").insert({ organization_id: ctx.organization.id, kind: spec.kind, access: "members", posting: "all", name: spec.name, restricted: false, created_by: ctx.user.id, legacy_ref: spec.reference }).select("id").maybeSingle();
+    if (createError || !created) {
+      const { data: again } = await db.from("chat_channels").select("id").eq("organization_id", ctx.organization.id).eq("legacy_ref", spec.reference).maybeSingle();
+      if (!again) throw new HttpError(409, "The conversation could not be opened.");
+      channelId = (again as { id: string }).id;
+    } else {
+      channelId = (created as { id: string }).id;
+      const { error: memberError } = await db.from("chat_members").insert(spec.members.map((userId) => ({ channel_id: channelId, member_kind: "staff", user_id: userId, role: "member", notify: true })));
+      fail(memberError);
+      await audit(ctx, spec.audit, "channel", channelId);
+    }
+  }
+  const mine = await db.from("chat_members").select("user_id").eq("channel_id", channelId).eq("user_id", ctx.user.id).is("left_at", null).maybeSingle();
+  if (!(mine as { data: unknown }).data) throw new HttpError(409, "This conversation belongs to someone else.");
+  return channelId;
+}
+
+/** Recomputes the hash chain for a channel; any edited, removed or reordered message shows up as a break. */
+export async function verifyChain(db: Db, channel: { id: string }) {
+  const { data, error } = await db.rpc("chat_verify_chain", { p_channel_id: channel.id });
+  fail(error);
+  return data as { checked: number; ok: boolean; firstBadSeq: number | null; gaps: number };
+}
+
 export async function chatAction(ctx: Context, action: string, input: unknown): Promise<unknown> {
   ensureEnabled(ctx);
   const db = dbOf(ctx);
   switch (action) {
-    case "chat.topic": return { topic: chatTopic(ctx.organization.id, { kind: "staff", id: ctx.user.id }), live: chatTopic(ctx.organization.id, { kind: "staff", id: ctx.user.id }) !== null };
+    case "chat.topic": {
+      const topic = chatTopic(ctx.organization.id, { kind: "staff", id: ctx.user.id });
+      const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      return { topic, live: Boolean(topic && url && key), url: topic && url && key ? url : null, key: topic && url && key ? key : null };
+    }
+
+    case "chat.people": {
+      const { data: members, error } = await db.from("organization_members").select("user_id,role,role_id,site_ids").eq("organization_id", ctx.organization.id).eq("disabled", false).limit(1000);
+      fail(error);
+      const rows = ((members ?? []) as { user_id: string; role: string; role_id: string | null; site_ids: string[] | null }[]).filter((member) => member.user_id !== ctx.user.id);
+      if (!rows.length) return [];
+      const { data: profiles, error: profileError } = await db.from("profiles").select("id,full_name").in("id", rows.map((row) => row.user_id)).order("full_name");
+      fail(profileError);
+      const visible = new Set(ctx.sites.map((site) => site.id));
+      const legacy: Record<string, string> = { admin: "org-admin", supervisor: "supervisor", controller: "control-operator", officer: "security-officer" };
+      const info = new Map(rows.map((row) => [row.user_id, { role: roles.find((item) => item.id === ((row.role_id ?? legacy[row.role]) as RoleId))?.name ?? "Team member", siteIds: (row.site_ids ?? []).filter((siteId) => visible.has(siteId)) }]));
+      return ((profiles ?? []) as { id: string; full_name: string | null }[]).map((profile) => ({ id: profile.id, name: profile.full_name || "Opero user", role: info.get(profile.id)?.role ?? "Team member", siteIds: info.get(profile.id)?.siteIds ?? [] }));
+    }
+
+    case "chat.startDirect": {
+      const peerId = id.parse(input);
+      if (peerId === ctx.user.id) throw new HttpError(400, "Choose another person.");
+      const { data: peer, error: peerError } = await db.from("organization_members").select("user_id").eq("organization_id", ctx.organization.id).eq("user_id", peerId).eq("disabled", false).maybeSingle();
+      fail(peerError);
+      if (!peer) throw new HttpError(404, "That person is not available in this organisation.");
+      const reference = directChannelReference(ctx.organization.id, ctx.user.id, peerId);
+      const found = await openMembersChannel(ctx, { reference, kind: "direct", name: null, members: [ctx.user.id, peerId], audit: "Direct channel created" });
+      return { channelId: found };
+    }
+
+    case "chat.startGroup": {
+      const body = z.object({ requestId: id, name: z.string().trim().min(2).max(120), participants: z.array(id).min(1).max(29) }).parse(input);
+      const everyone = [ctx.user.id, ...body.participants];
+      if (new Set(everyone).size !== everyone.length) throw new HttpError(400, "Choose different colleagues and do not select your own account.");
+      const { data: members, error } = await db.from("organization_members").select("user_id").eq("organization_id", ctx.organization.id).eq("disabled", false).in("user_id", everyone);
+      fail(error);
+      if ((members ?? []).length !== everyone.length) throw new HttpError(400, "Every participant must be an active member of this organisation.");
+      const channelId = await openMembersChannel(ctx, { reference: `grp-${body.requestId}`, kind: "group", name: body.name, members: everyone, audit: "Private group created" });
+      return { channelId };
+    }
+
+    case "chat.openIncident": {
+      const body = z.object({ ref: z.string().trim().min(1).max(80) }).parse(input);
+      requireCapability(ctx, "ops.core");
+      const { data: found, error } = await db.from("chat_channels").select("*").eq("organization_id", ctx.organization.id).eq("kind", "incident").eq("incident_ref", body.ref).maybeSingle();
+      fail(error);
+      if (found) { await readableChannel(ctx, (found as ChatChannelRow).id); return { channelId: (found as ChatChannelRow).id }; }
+      const { data: incident, error: incidentError } = await db.from("operational_records").select("reference").eq("organization_id", ctx.organization.id).eq("record_type", "incidents").eq("reference", body.ref).maybeSingle();
+      fail(incidentError);
+      if (!incident) throw new HttpError(404, "Incident not found.");
+      const { data: created, error: createError } = await db.from("chat_channels").insert({ organization_id: ctx.organization.id, kind: "incident", access: "organisation", posting: "all", name: `Incident ${body.ref}`, incident_ref: body.ref, restricted: false, created_by: ctx.user.id }).select("id").maybeSingle();
+      if (createError || !created) {
+        const { data: again } = await db.from("chat_channels").select("id").eq("organization_id", ctx.organization.id).eq("kind", "incident").eq("incident_ref", body.ref).maybeSingle();
+        if (!again) throw new HttpError(409, "The incident channel could not be opened.");
+        return { channelId: (again as { id: string }).id };
+      }
+      await audit(ctx, "Incident channel opened", "channel", (created as { id: string }).id);
+      return { channelId: (created as { id: string }).id };
+    }
+
+    case "chat.fileUrl": {
+      const body = z.object({ messageId: id, purpose: z.enum(["download", "preview", "thumbnail"]).default("download") }).parse(input);
+      const { message } = await requireMessage(ctx, body.messageId);
+      const file = z.object({ path: z.string().max(500), name: z.string().min(1).max(160) }).safeParse(message.file);
+      if (message.withdrawn_at || !file.success || !file.data.path.startsWith(ctx.organization.id + "/messages/")) throw new HttpError(404, "Attachment not found.");
+      const signed = await ctx.db.storage.from("opero-evidence").createSignedUrl(file.data.path, body.purpose === "download" ? 60 : 300, body.purpose === "download" ? { download: file.data.name } : undefined);
+      if (signed.error || !signed.data) throw new HttpError(500, "Could not prepare the attachment.");
+      if (body.purpose !== "thumbnail") await audit(ctx, body.purpose === "preview" ? "Message attachment previewed" : "Message attachment downloaded", "message", message.id);
+      return { url: signed.data.signedUrl };
+    }
+
+    case "chat.clients": {
+      requireLead(ctx);
+      const { data, error } = await db.from("chat_clients").select("id,name,site_ids,expires_at,revoked_at,created_at").eq("organization_id", ctx.organization.id).order("created_at", { ascending: false });
+      fail(error);
+      const { data: channels, error: channelError } = await db.from("chat_members").select("channel_id,client_id").eq("member_kind", "client").is("left_at", null);
+      fail(channelError);
+      const channelOf = new Map(((channels ?? []) as { channel_id: string; client_id: string }[]).map((row) => [row.client_id, row.channel_id]));
+      return ((data ?? []) as { id: string; name: string; site_ids: string[]; expires_at: string | null; revoked_at: string | null; created_at: string }[]).map((row) => ({
+        id: row.id, name: row.name, siteIds: row.site_ids, expiresAt: row.expires_at, revoked: Boolean(row.revoked_at), createdAt: row.created_at, channelId: channelOf.get(row.id) ?? null,
+      }));
+    }
+
+    case "chat.clientIssue": {
+      requireLead(ctx);
+      await requireStepUp(ctx.user.id, ctx.sessionId);
+      const body = z.object({ name: z.string().trim().min(2).max(120), siteIds: z.array(id).max(50).default([]), days: z.number().int().min(1).max(365).default(90) }).parse(input);
+      const permitted = new Set(ctx.sites.map((site) => site.id));
+      if (body.siteIds.some((siteId) => !permitted.has(siteId))) throw new HttpError(403, "You can only choose sites you have access to.");
+      const token = randomBytes(32).toString("base64url");
+      const expires = new Date(Date.now() + body.days * 86_400_000).toISOString();
+      const { data: client, error } = await db.from("chat_clients").insert({ organization_id: ctx.organization.id, name: body.name, site_ids: body.siteIds, token_hash: hashToken(token), expires_at: expires, created_by: ctx.user.id }).select("id").maybeSingle();
+      fail(error, "The client link could not be created. Try again.");
+      const clientId = (client as { id: string }).id;
+      const { data: channel, error: channelError } = await db.from("chat_channels").insert({ organization_id: ctx.organization.id, kind: "client", access: "members", posting: "all", name: body.name, restricted: false, created_by: ctx.user.id }).select("id").maybeSingle();
+      fail(channelError, "The client channel could not be created. Try again.");
+      const channelId = (channel as { id: string }).id;
+      const { error: memberError } = await db.from("chat_members").insert({ channel_id: channelId, member_kind: "client", client_id: clientId, role: "member", notify: true });
+      fail(memberError);
+      await audit(ctx, "Client chat link issued", "client", clientId);
+      return { clientId, channelId, token, expires };
+    }
+
+    case "chat.clientRevoke": {
+      requireLead(ctx);
+      await requireStepUp(ctx.user.id, ctx.sessionId);
+      const body = z.object({ clientId: id }).parse(input);
+      const { data, error } = await db.from("chat_clients").update({ revoked_at: new Date().toISOString() }).eq("id", body.clientId).eq("organization_id", ctx.organization.id).is("revoked_at", null).select("id").maybeSingle();
+      fail(error);
+      if (!data) throw new HttpError(404, "Client link not found or already revoked.");
+      await audit(ctx, "Client chat link revoked", "client", body.clientId);
+      return null;
+    }
+
+    case "chat.retention": {
+      requireLead(ctx);
+      const body = z.object({ days: z.number().int().min(30).max(3650).nullable().optional() }).parse(input ?? {});
+      if (body.days === undefined) {
+        const { data, error } = await db.from("chat_settings").select("retention_days").eq("organization_id", ctx.organization.id).maybeSingle();
+        fail(error);
+        return { days: (data as { retention_days: number | null } | null)?.retention_days ?? null };
+      }
+      if (!can(ctx, "admin")) throw new HttpError(403, "Only administrators can change how long messages are kept.");
+      await requireStepUp(ctx.user.id, ctx.sessionId);
+      const { error } = await db.from("chat_settings").upsert({ organization_id: ctx.organization.id, retention_days: body.days, updated_by: ctx.user.id, updated_at: new Date().toISOString() }, { onConflict: "organization_id" });
+      fail(error);
+      await audit(ctx, "Message retention changed", "organisation", ctx.organization.id);
+      return { days: body.days };
+    }
+
+    case "chat.hold": {
+      requireLead(ctx);
+      const body = z.object({ channelId: id, on: z.boolean() }).parse(input);
+      const { channel } = await readableChannel(ctx, body.channelId);
+      const { error } = await db.from("chat_channels").update({ legal_hold: body.on }).eq("id", channel.id);
+      fail(error);
+      await audit(ctx, body.on ? "Channel placed on hold" : "Channel hold released", "channel", channel.id);
+      return null;
+    }
+
+    case "chat.verify": {
+      requireLead(ctx);
+      const body = z.object({ channelId: id }).parse(input);
+      const { channel } = await readableChannel(ctx, body.channelId);
+      return verifyChain(db, channel);
+    }
+
+    case "chat.export": {
+      requireLead(ctx);
+      await requireStepUp(ctx.user.id, ctx.sessionId);
+      const body = z.object({ channelId: id }).parse(input);
+      const { channel } = await readableChannel(ctx, body.channelId);
+      const { data, error } = await db.from("chat_messages").select("*").eq("channel_id", channel.id).order("seq", { ascending: true }).limit(20000);
+      fail(error);
+      const rows = (data ?? []) as MessageRow[];
+      const chain = await verifyChain(db, channel);
+      const messages = await present(ctx, rows);
+      await audit(ctx, "Channel exported", "channel", channel.id);
+      return { channel: { id: channel.id, kind: channel.kind, name: channel.name }, exportedAt: new Date().toISOString(), chain, messages };
+    }
 
     case "chat.channels": {
       const [{ data: channels, error }, { data: memberships, error: memberError }, { data: reads, error: readError }] = await Promise.all([
@@ -135,12 +341,23 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const memberOf = new Map(((memberships ?? []) as { channel_id: string; role: string }[]).map((row) => [row.channel_id, row.role]));
       const readAt = new Map(((reads ?? []) as { channel_id: string; read_seq: number }[]).map((row) => [row.channel_id, row.read_seq]));
       const base = { supervisor: can(ctx, "ops.supervise"), command: can(ctx, "command"), permittedSites: ctx.sites.map((site) => site.id) };
+      const directIds = ((channels ?? []) as ChatChannelRow[]).filter((channel) => channel.kind === "direct" && memberOf.has(channel.id)).map((channel) => channel.id);
+      const peerName = new Map<string, string>();
+      if (directIds.length) {
+        const { data: peers, error: peerError } = await db.from("chat_members").select("channel_id,user_id").in("channel_id", directIds).neq("user_id", ctx.user.id);
+        fail(peerError);
+        const userIds = [...new Set(((peers ?? []) as { user_id: string }[]).map((row) => row.user_id))];
+        const { data: profiles, error: profileError } = userIds.length ? await db.from("profiles").select("id,full_name").in("id", userIds) : { data: [], error: null };
+        fail(profileError);
+        const names = new Map(((profiles ?? []) as { id: string; full_name: string | null }[]).map((row) => [row.id, row.full_name || "Opero user"]));
+        for (const row of (peers ?? []) as { channel_id: string; user_id: string }[]) peerName.set(row.channel_id, names.get(row.user_id) ?? "Opero user");
+      }
       return ((channels ?? []) as (ChatChannelRow & { incident_ref: string | null })[])
         .filter((channel) => staffMayRead(channel, { ...base, isMember: memberOf.has(channel.id), memberRole: memberOf.get(channel.id) }))
         .map((channel) => {
           const readSeq = readAt.get(channel.id) ?? 0;
           return {
-            id: channel.id, kind: channel.kind, name: channel.name, access: channel.access, siteId: channel.site_id, incidentRef: channel.incident_ref,
+            id: channel.id, kind: channel.kind, name: channel.kind === "direct" ? peerName.get(channel.id) ?? "Direct message" : channel.name ?? "Conversation", legalHold: Boolean((channel as { legal_hold?: boolean }).legal_hold), access: channel.access, siteId: channel.site_id, incidentRef: channel.incident_ref,
             restricted: channel.restricted, canPost: staffMayPost(channel, { ...base, isMember: memberOf.has(channel.id), memberRole: memberOf.get(channel.id) }),
             lastSeq: channel.last_seq, readSeq, unread: Math.max(0, channel.last_seq - readSeq),
           };
@@ -172,11 +389,12 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
     case "chat.send": {
       const body = z.object({
         channelId: id, clientMsgId: id, body: z.string().trim().min(1).max(8000),
-        kind: z.enum(["message", "broadcast", "status"]).default("message"), priority: z.enum(["normal", "urgent", "critical"]).default("normal"),
+        kind: z.enum(["message", "broadcast", "status", "alert"]).default("message"), priority: z.enum(["normal", "urgent", "critical"]).default("normal"),
         replyTo: id.optional(), mentions: z.array(id).max(30).default([]), visibility: z.enum(["internal", "shared"]).default("internal"),
       }).parse(input);
       const { channel, reader } = await readableChannel(ctx, body.channelId);
       if (!staffMayPost(channel, reader)) throw new HttpError(403, "You cannot post in this channel.");
+      if (body.kind === "alert") { body.priority = "critical"; body.visibility = "internal"; }
       const problem = sendProblem(body, lead(ctx));
       if (problem) throw new HttpError(403, problem);
       let mentions: string[] = [];

@@ -118,7 +118,7 @@ export function IncidentDetail() {
   const linked: LinkedRecord[] = [...i.linked, ...subs.map((x) => ({ id: x.id, type: x.title, ref: x.ref, title: x.title, by: D.me.name, access: "standard" as const, state: x.state === "submitted" ? "submitted" as const : "draft" as const }))];
   return (
     <>
-      <ScreenHeader title={i.ref} subtitle={`${i.category} · ${i.sub}`} actions={<Button size="icon" variant="ghost" aria-label="Incident conversation" onClick={() => s.nav.push("chat", { id: "ch-inc" })}><MessagesSquare /></Button>} />
+      <ScreenHeader title={i.ref} subtitle={`${i.category} · ${i.sub}`} actions={<Button size="icon" variant="ghost" aria-label="Incident conversation" onClick={() => s.nav.push("chat", { id: "ch-inc", incident: i.ref })}><MessagesSquare /></Button>} />
       <Body>
         <div className="grid gap-2">
           <h2 className="text-xl font-semibold">{i.title}</h2>
