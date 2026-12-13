@@ -122,6 +122,10 @@
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
   }
+  @media (forced-colors: active) {
+    :focus-visible { outline: 2px solid Highlight; }
+    button, [role="tab"], [role="option"] { forced-color-adjust: auto; }
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
