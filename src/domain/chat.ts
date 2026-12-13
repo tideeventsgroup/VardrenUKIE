@@ -13,7 +13,10 @@ export type StaffReader = { isMember: boolean; memberRole?: string; supervisor: 
 export function staffMayRead(channel: Pick<ChatChannelRow, "access" | "restricted" | "archived_at" | "site_id" | "kind">, who: StaffReader): boolean {
   if (channel.archived_at) return false;
   const lead = who.supervisor || who.command;
-  if (channel.access === "members") return who.isMember && (channel.kind === "direct" || !channel.restricted || lead);
+  if (channel.access === "members") {
+    if (channel.kind === "client") return lead || who.isMember;
+    return who.isMember && (channel.kind === "direct" || !channel.restricted || lead);
+  }
   if (channel.restricted && !lead) return false;
   if (channel.access === "site") return channel.site_id !== null && who.permittedSites.includes(channel.site_id);
   return true;
@@ -73,7 +76,9 @@ export function presentMessage(row: MessageRow, c: PresentContext): Presented {
 
 /** Which kinds and priorities a sender may use. Broadcasts, critical priority and sharing to clients are for supervisors and control. */
 export function sendProblem(input: { kind: string; priority: string; visibility: string }, lead: boolean): string | null {
+  if (input.kind === "alert" && input.visibility === "shared") return "Emergency alerts stay inside the team.";
   if (input.kind === "broadcast" && !lead) return "Only supervisors and control can send broadcasts.";
+  if (input.kind === "alert") return null;
   if (input.priority === "critical" && !lead) return "Only supervisors and control can send critical messages.";
   if (input.visibility === "shared" && !lead) return "Only supervisors and control can share a message with a client.";
   return null;
