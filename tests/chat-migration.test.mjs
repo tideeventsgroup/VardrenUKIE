@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const sql = readFileSync(new URL("../supabase/migrations/20261213010000_chat_core.sql", import.meta.url), "utf8");
-const tables = ["chat_clients", "chat_channels", "chat_members", "chat_messages", "chat_message_revisions", "chat_reactions", "chat_pins", "chat_acks", "chat_reads"];
+const tables = ["chat_clients", "chat_channels", "chat_members", "chat_messages", "chat_message_revisions", "chat_reactions", "chat_pins", "chat_reads"];
 
 test("every chat table exists, has RLS on and is service-role only", () => {
   for (const table of tables) assert.match(sql, new RegExp(`create table public\\.${table} \\(`), table);
@@ -25,7 +25,6 @@ test("sent messages are fixed and cannot be deleted outside a retention purge", 
   assert.match(sql, /opero\.chat_purge/);
   assert.match(sql, /create trigger chat_messages_guard before update or delete/);
   assert.match(sql, /create trigger chat_revisions_guard/);
-  assert.match(sql, /create trigger chat_acks_guard/);
 });
 
 test("clients only ever post shared messages and need a live membership", () => {
@@ -40,4 +39,11 @@ test("the posting and import functions are not callable by the public", () => {
 
 test("the import refuses to drop messages it cannot place", () => {
   assert.match(sql, /Legacy messages without a channel need mapping first/);
+});
+
+test("acknowledgements are removed from the chat model", () => {
+  const drop = readFileSync(new URL("../supabase/migrations/20261213020000_chat_drop_acks.sql", import.meta.url), "utf8");
+  assert.match(drop, /drop table public\.chat_acks/);
+  assert.match(drop, /drop column ack_required, drop column ack_due_at, drop column legacy_ack/);
+  assert.doesNotMatch(drop.split("create function public.chat_post")[1], /ack_required|p_ack/);
 });

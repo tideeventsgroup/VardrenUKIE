@@ -10,7 +10,7 @@ What exists today, from reading the code and the live database:
 - There is no live delivery. The app re-fetches on a 20 second timer (`prototype/store.tsx`). `communications.snapshot` loads every channel and up to 1,000 recent messages per refresh.
 - Ordering is by `created_at`, with no per-channel sequence. Read position is a timestamp (`communication_reads`).
 - Clients are anonymous bearer-token links (`clientLinks`, `api/client-feed`). A link can be forwarded, there is no named person to audit, and a client has no inbox.
-- Escalation (`server/escalation-job.ts`) reads acknowledgement state out of message JSON.
+- The old escalation job (`server/escalation-job.ts`) is built on acknowledgement state held in message JSON. Acknowledgements are being dropped from messaging (Kyle, 2026-12-13), so this job is retired at cut-over.
 - Production is small: 5 channels, 18 messages. Migration risk is low and now is the cheapest time to change the model.
 
 Kept as is: account-id sender identity, per-site and restricted-channel rules (`domain/channel-access.ts`), attachments in the `opero-evidence` bucket, Web Push (VAPID), escalation levels, step-up PIN, audit log.
@@ -34,11 +34,10 @@ All tables are organisation-scoped, have RLS enabled, no access for `anon` / `au
 | `chat_messages` | id, channel_id, `seq` (per channel, gapless), sender kind and id, body, kind (`message`, `broadcast`, `system`, `status`), priority, reply_to, mentions, file, `visibility` (`internal` or `shared`), `client_msg_id` (unique per sender), created_at, edited_at, withdrawn_at, integrity hash |
 | `chat_message_revisions` | append-only history of edits and withdrawals |
 | `chat_reactions`, `chat_pins` | one row per action, soft-removed |
-| `chat_ack_requirements`, `chat_acks` | who must acknowledge a message, by when, and who has, with timestamps |
 | `chat_reads` | channel_id, member, `read_seq` (replaces the timestamp read position) |
 | `chat_clients` | one row per client organisation: display name, sites they may see, link token hash, expiry, revoked |
 
-`seq` is assigned inside one database function (`chat_post`) that locks the channel row, so two simultaneous sends cannot share a number. The function also inserts the ack requirements and returns the new `seq`.
+`seq` is assigned inside one database function (`chat_post`) that locks the channel row, so two simultaneous sends cannot share a number. It also makes a retry with the same `client_msg_id` return the original message.
 
 ## 4. Staff and clients
 
@@ -46,7 +45,7 @@ All tables are organisation-scoped, have RLS enabled, no access for `anon` / `au
 - Clients are members only of `client` channels (or shared threads on a site channel). They see only messages marked `shared`, plus their own. Internal messages, staff reactions, read lists and internal notes are filtered on the server, never on the device.
 - Clients always see staff as "Security team". Staff see client messages as the client (the organisation or site, for example "Centre management"), never an individual's name. Decided by Kyle, 2026-12-13.
 - Client access is per client, not per person: each client organisation gets its own access (the existing revocable, expiring link model, moved onto `chat_members`), with its own channel and an audit entry for every use. No personal accounts for client staff.
-- Client requests are acknowledgement-required messages, so response times are measured exactly as they are now.
+- Client requests are ordinary shared messages from the client. There is no acknowledgement or response-time timer in the new messaging.
 
 ## 5. Live delivery
 
@@ -60,7 +59,7 @@ All tables are organisation-scoped, have RLS enabled, no access for `anon` / `au
 ## 6. Reliability and operations
 
 - Offline: sends go to an on-device outbox with a `client_msg_id`. Retrying cannot duplicate.
-- Push: kept for urgent messages, mentions and acknowledgement-required messages. Per-channel notify settings. Escalation levels unchanged, now reading `chat_acks`.
+- Push: kept for urgent messages, broadcasts and mentions, with per-channel notify settings. No acknowledgement or escalation.
 - Retention: per organisation setting. Legal hold on a channel or incident stops expiry. Anything linked to an incident is never auto-removed.
 - Disclosure: export a channel or date range to PDF/CSV, with integrity hashes and a verification page.
 - Moderation: withdrawal hides the text but keeps the original for administrators, with an audit entry.
@@ -68,10 +67,10 @@ All tables are organisation-scoped, have RLS enabled, no access for `anon` / `au
 ## 7. Phases
 
 1. Data model and migration: new tables and `chat_post`; copy the 5 channels and 18 messages with `legacy_ref`; old collections read-only afterwards. Tests for sequence, idempotency, access rules, client filtering.
-2. Server API and live signal: `messages.since`, send, read, ack, broadcast signal, push hooks.
+2. Server API and live signal: load since a sequence number, send, read, react, edit, withdraw, pin, share, live signal, push hooks.
 3. New staff UI (desktop and mobile) in the Operational Minimalism design: channel list, thread, composer, mentions, offline outbox.
 4. Clients: per-client access moved onto the new tables, client page, shared-thread controls for supervisors.
-5. Acknowledgement, broadcast and escalation moved fully onto the new tables; retire the old code.
+5. Broadcast moved onto the new tables; retire the old messaging code and the escalation job.
 6. Retention, export, voice notes (live push-to-talk only if wanted later).
 
 Each phase ships behind a flag per organisation and is verified on a Vercel preview before merge. The UI has not yet been viewed in a browser at any point in this project, so real-device testing is part of phase 3.
