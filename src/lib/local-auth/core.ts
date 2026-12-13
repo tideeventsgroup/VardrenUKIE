@@ -46,7 +46,7 @@ function wrap(runner: Queryable, pool: Pool, inTransaction = false): AuthDatabas
 
 /** Tables created by Better Auth plus Opero's own server-only tables. */
 const privateTables = ["user", "session", "account", "verification", "twoFactor", "rateLimit",
-  "opero_recovery", "opero_limits", "opero_devices", "opero_pins", "opero_session_locks", "opero_integration_secrets", "opero_demo_requests"];
+  "opero_recovery", "opero_limits", "opero_devices", "opero_pins", "opero_session_locks", "opero_stepups", "opero_integration_secrets", "opero_demo_requests"];
 
 export async function createLocalAuth(connectionString: string, secret: string, baseURL: string) {
   if (secret.length < 48) throw new Error("Local authentication requires a strong, persistent server secret.");
@@ -111,6 +111,8 @@ export async function createLocalAuth(connectionString: string, secret: string, 
       locked_until BIGINT, updated_at BIGINT NOT NULL)`);
     await database.run(`CREATE TABLE IF NOT EXISTS opero_session_locks (
       session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, locked_at BIGINT NOT NULL)`);
+    await database.run(`CREATE TABLE IF NOT EXISTS opero_stepups (
+      session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL)`);
     await database.run(`CREATE TABLE IF NOT EXISTS opero_integration_secrets (
       organization_id TEXT NOT NULL, integration TEXT NOT NULL, sealed BYTEA NOT NULL,
       PRIMARY KEY (organization_id, integration))`);

@@ -1,4 +1,5 @@
 import type { OperoServices, WorkspaceSession } from "../contracts";
+import { requestStepUp } from "@/lib/step-up";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
 import { directUploadThreshold, stageFile } from "@/lib/staged-upload";
@@ -23,7 +24,7 @@ async function sendFile(url: string, file: File, metadata: Record<string, unknow
 const selectionKey = "opero.selected-organization";
 const selectedOrganization = () => typeof window === "undefined" ? undefined : sessionStorage.getItem(selectionKey) ?? undefined;
 
-async function rpc<T>(action: string, input: unknown = null, scope?:string): Promise<T> {
+async function rpc<T>(action: string, input: unknown = null, scope?:string, retried = false): Promise<T> {
   const response = await fetch("/api/opero", {
     method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json",...((action==="statements.approvalStatus"||action==="communications.snapshot"||action==="occurrences.recent"||action==="communications.markRead")?{"x-opero-background":"1"}:{}) },
     body: JSON.stringify({ action, organizationId: scope?.split("/")[0]??selectedOrganization(), expectedUserId:scope?.split("/")[1], input }),
@@ -33,6 +34,8 @@ async function rpc<T>(action: string, input: unknown = null, scope?:string): Pro
     if (body.details?.code === "ORGANIZATION_REQUIRED") throw new OrganizationSelectionRequired(body.details.organizations);
     if (body.details?.code === "SYNC_CONFLICT") throw new SyncConflictError(body.details.collection,body.details.reference,body.details.remote);
     if(body.details?.code==="MFA_ENROLLMENT_REQUIRED")throw new MfaEnrollmentRequired();
+    if(body.details?.code==="STEP_UP_REQUIRED"&&!retried&&typeof window!=="undefined"){await requestStepUp();return rpc<T>(action,input,scope,true);}
+    if(body.details?.code==="STEP_UP_NO_PIN"&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:set-pin"));
     if(body.details?.code==="DEVICE_LOCKED"&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:locked"));
     if(response.status===401&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:session-expired"));
     throw new Error(body.error ?? "The operation could not be completed.");
@@ -41,7 +44,7 @@ async function rpc<T>(action: string, input: unknown = null, scope?:string): Pro
 }
 
 /** Secure Access calls (PIN lock/unlock). Exposed separately because they must work while the session is locked. */
-export const accessCall = <T,>(action: "access.status" | "access.setPin" | "access.removePin" | "access.lock" | "access.unlock", input: unknown = null) => rpc<T>(action, input);
+export const accessCall = <T,>(action: "access.status" | "access.setPin" | "access.removePin" | "access.lock" | "access.unlock" | "access.stepUp", input: unknown = null) => rpc<T>(action, input);
 
 async function finishSignIn(email: string, organizationId?: string): Promise<WorkspaceSession> {
   const organizations = await rpc<{ id: string; name: string; slug: string }[]>("session.organizations");

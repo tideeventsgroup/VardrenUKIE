@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { ArrowRight, LayoutDashboard, LogIn, Radio, Smartphone } from "lucide-react";
+import { ArrowRight, LayoutDashboard, LogIn, Radio, ShieldCheck, Smartphone } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { useInstall } from "@/components/providers/pwa";
@@ -25,6 +25,7 @@ export function Launcher({ go }: { go: Go }) {
   const apps = [
     { id: "desktop", name: "Opero Desktop", body: "Operations, control room, investigations and administration.", Icon: LayoutDashboard, show: s.can("reports") || s.can("admin") || staff, run: () => go("portal") },
     { id: "mobile", name: "Opero Mobile", body: "Today, records, chat and reporting for frontline work.", Icon: Smartphone, show: true, run: () => go("mobile") },
+    { id: "manage", name: "Opero Admin", body: "Approvals, people, devices and service health on your phone.", Icon: ShieldCheck, show: s.can("admin") || s.can("ops.supervise") || s.can("command"), run: () => go("manage") },
     { id: "control", name: "Control room", body: "Live dispatch and radio-style command view.", Icon: Radio, show: s.can("command"), run: () => go("command") },
   ].filter((app) => app.show);
   const firstName = dataSource === "api" ? (s.backendUser && !s.backendUser.includes("@") ? s.backendUser.split(" ")[0] : "") : D.me.name.split(" ")[0];

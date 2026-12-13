@@ -84,6 +84,7 @@ export function More() {
             <ListRow icon={CircleUser} title="Profile and security" onClick={() => s.nav.push("profile")} />
             <ListRow icon={ShieldCheck} title="Set or change PIN" onClick={() => window.dispatchEvent(new Event("opero:set-pin"))} />
             {canDesk && <ListRow icon={Briefcase} title="Opero Desktop" meta="Operations workspace" onClick={() => s.setSurface("portal")} />}
+            {(s.can("admin") || s.can("ops.supervise") || s.can("command")) && <ListRow icon={ShieldCheck} title="Opero Admin" meta="Approvals, people and devices" onClick={() => s.setSurface("manage")} />}
           </Group>
         </section>
       </Body>
