@@ -77,7 +77,7 @@ export function TypeSection() {
     ["text-2xs font-semibold uppercase tracking-wide text-fg-muted", "Overline labels · Inter 11/16 600"],
   ];
   return (
-    <Section id="type" title="Typography" description="Inter for every interface surface. Poppins ExtraBold only for brand moments. JetBrains Mono for references, timestamps and identifiers so they read unambiguously (0 vs O, 1 vs l).">
+    <Section id="type" title="Typography" description="Geist for every interface surface. Poppins ExtraBold only for brand moments. Geist Mono for references, timestamps and identifiers so they read unambiguously (0 vs O, 1 vs l).">
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Specimen label="Interface scale">
           <ul className="grid gap-3">
@@ -91,7 +91,7 @@ export function TypeSection() {
         </Specimen>
         <div className="grid gap-4">
           <Specimen label="Brand · Poppins 800"><p className="font-brand text-3xl font-extrabold tracking-tight">Empowering the frontline.</p></Specimen>
-          <Specimen label="Identifiers · JetBrains Mono">
+          <Specimen label="Identifiers · Geist Mono">
             <ul className="grid gap-1.5 font-mono text-sm text-fg">
               <li>INC-QGT-2026-04821</li>
               <li>EVD-0093-ORIG</li>

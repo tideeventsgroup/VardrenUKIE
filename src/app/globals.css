@@ -77,9 +77,9 @@
   --shadow-xs: var(--shadow-xs);
   --shadow-overlay: var(--shadow-overlay);
 
-  --font-sans: "Inter Variable", "Inter", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-brand: "Poppins", "Inter Variable", ui-sans-serif, sans-serif;
-  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 
   /* Compact, legible type scale (px / line-height) */
   --text-2xs: 0.75rem;            /* 12 meta labels */
