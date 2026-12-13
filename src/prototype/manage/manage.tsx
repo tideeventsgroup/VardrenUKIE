@@ -231,8 +231,11 @@ function PersonSheet({ member, onChanged }: { member: Member; onChanged: () => v
 }
 
 /* ---------- Approvals ---------- */
+type Decision = { kind: "incident"; id: string } | { kind: "intel"; id: string };
+
 function Approvals({ pending }: { pending: ReturnType<typeof pendingApprovals> }) {
   const s = useOpero();
+  const [decision, setDecision] = React.useState<Decision | null>(null);
   const exclusions = D.exclusions.filter((x) => x.status === "pending");
   const nothing = pending.total === 0 && exclusions.length === 0;
   return (
@@ -241,17 +244,68 @@ function Approvals({ pending }: { pending: ReturnType<typeof pendingApprovals> }
       <Body>
         {nothing && <EmptyState title="All clear" body="No incidents, intelligence or exclusions are waiting for review." />}
         {pending.incidents.length > 0 && <section className="grid gap-2"><SectionTitle>Incident reports</SectionTitle><Group>{pending.incidents.map((i) => (
-          <ListRow key={i.id} icon={AlertTriangle} title={i.title} meta={<><Ref>{i.ref}</Ref> · {i.reportedBy}</>} right={<PriorityBadge priority={i.priority} />} onClick={() => { s.setSurface("mobile"); s.nav.reset("incident", { id: i.id }); }} />
+          <ListRow key={i.id} icon={AlertTriangle} title={i.title} meta={<><Ref>{i.ref}</Ref> · {i.reportedBy}</>} right={<PriorityBadge priority={i.priority} />} onClick={() => setDecision({ kind: "incident", id: i.id })} />
         ))}</Group></section>}
         {pending.intel.length > 0 && <section className="grid gap-2"><SectionTitle>Intelligence</SectionTitle><Group>{pending.intel.map((i) => (
-          <ListRow key={i.id} icon={Radar} title={i.title} meta={<><Ref>{i.ref}</Ref> · grade {i.grade}</>} onClick={() => { s.setSurface("mobile"); s.nav.reset("intel-detail", { id: i.id }); }} />
+          <ListRow key={i.id} icon={Radar} title={i.title} meta={<><Ref>{i.ref}</Ref> · grade {i.grade}</>} onClick={() => setDecision({ kind: "intel", id: i.id })} />
         ))}</Group></section>}
         {exclusions.length > 0 && <section className="grid gap-2"><SectionTitle>Exclusions</SectionTitle><Group>{exclusions.map((x) => (
           <ListRow key={x.id} icon={Gavel} title={x.subject} meta={<Ref>{x.ref}</Ref>} onClick={() => { s.setSurface("mobile"); s.nav.reset("exclusion", { id: x.id }); }} />
-        ))}</Group></section>}
-        {!nothing && <p className="text-xs text-fg-muted">Records open in Opero Mobile so you can read the full report before you decide. Approval rules are set by your organisation.</p>}
+        ))}</Group><p className="text-xs text-fg-muted">Exclusions open in Opero Mobile, where the full notice and its scope are shown before you decide.</p></section>}
       </Body>
+      <Drawer open={decision !== null} onOpenChange={(o) => !o && setDecision(null)}>
+        {decision && <DecisionSheet decision={decision} onDone={() => setDecision(null)} />}
+      </Drawer>
     </>
+  );
+}
+
+/** Approve or send back one item without leaving Opero Admin. The same rules apply as everywhere: the server decides who may approve. */
+function DecisionSheet({ decision, onDone }: { decision: Decision; onDone: () => void }) {
+  const s = useOpero();
+  const [note, setNote] = React.useState("");
+  const incident = decision.kind === "incident" ? s.incidents.find((i) => i.id === decision.id) : undefined;
+  const intel = decision.kind === "intel" ? s.intel.find((i) => i.id === decision.id) : undefined;
+  const item = incident ?? intel;
+  if (!item) return <DrawerContent side="bottom" title="Already decided"><p className="p-4 text-sm text-fg-secondary">This item is no longer waiting.</p></DrawerContent>;
+  const allowed = incident ? s.can("ops.supervise") : s.can("intel.approve");
+  const approve = () => {
+    if (incident) {
+      s.setIncidents((xs) => xs.map((x) => (x.id === incident.id ? { ...x, state: "approved", timeline: [...x.timeline, { at: new Date().toISOString(), text: "Approved by manager (Opero Admin)", by: D.me.name }] } : x)));
+      s.log("Approved", incident.ref, note); toast({ tone: "success", title: "Incident approved", description: incident.ref });
+    } else if (intel) {
+      s.setIntel((all) => all.map((x) => (x.id === intel.id ? { ...x, status: "approved" } : x)));
+      s.log("Intelligence approved", intel.ref); toast({ tone: "success", title: "Approved for distribution", description: intel.ref });
+    }
+    onDone();
+  };
+  const sendBack = () => {
+    if (incident) {
+      s.setIncidents((xs) => xs.map((x) => (x.id === incident.id ? { ...x, state: "returned", timeline: [...x.timeline, { at: new Date().toISOString(), text: `Returned: ${note}`, by: D.me.name }] } : x)));
+      s.log("Returned", incident.ref, note); toast({ tone: "success", title: "Returned to officer", description: incident.ref });
+    } else if (intel) {
+      s.setIntel((all) => all.map((x) => (x.id === intel.id ? { ...x, status: "rejected" } : x)));
+      s.log("Intelligence rejected", intel.ref); toast({ title: "Rejected", description: intel.ref });
+    }
+    onDone();
+  };
+  return (
+    <DrawerContent side="bottom" title={item.title} description={item.ref}>
+      <div className="grid gap-3 overflow-y-auto p-4">
+        <p className="whitespace-pre-wrap text-sm text-fg-secondary">{incident ? incident.summary : intel?.body}</p>
+        <Group>
+          {incident ? <><KV k="Reported by" v={incident.reportedBy} /><KV k="Priority" v={incident.priority} /><KV k="Category" v={`${incident.category} · ${incident.sub}`} /></> : intel ? <><KV k="Grade" v={intel.grade} /><KV k="Source" v={intel.source} /><KV k="Distribution" v={intel.distribution} /></> : null}
+        </Group>
+        {!allowed ? <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg-secondary">Your role cannot decide this item. Open it in Opero Mobile to read it, then ask an approver.</p> : <>
+          {incident && <textarea value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note to the reporting officer" placeholder="Note (required to send back)" className="min-h-20 rounded-lg border border-border bg-surface p-3 text-sm" />}
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="lg" variant="secondary" disabled={Boolean(incident) && !note.trim()} onClick={sendBack}>{incident ? "Return" : "Reject"}</Button>
+            <Button size="lg" onClick={approve}><CheckCircle2 /> Approve</Button>
+          </div>
+        </>}
+        <Button variant="ghost" onClick={() => { onDone(); s.setSurface("mobile"); if (incident) s.nav.reset("incident", { id: incident.id }); else if (intel) s.nav.reset("intel-detail", { id: intel.id }); }}>Open full record in Opero Mobile</Button>
+      </div>
+    </DrawerContent>
   );
 }
 

@@ -1,4 +1,5 @@
 "use client";
+import { SavedViews } from "@/components/patterns/saved-views";
 import * as React from "react";
 import { FileDigit, Link2, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -159,6 +160,7 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
         <SearchField value={query} onValueChange={setQuery} placeholder={`Search ${kind.plural.toLowerCase()}`} aria-label="Search" className="min-w-0 flex-1 sm:max-w-sm" />
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter by status" className={cn(select, "w-auto")}><option value="">All statuses</option>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>
       </div>
+      <SavedViews storageKey={`opero.register-views.${kind.id}`} current={{ query, filter }} onApply={(view) => { setQuery(view.query); setFilter(view.filter); }} isDefault={(view) => !view.query && !view.filter} />
       {rows.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">No {kind.plural.toLowerCase()} yet.{canWrite ? ` Choose “New ${kind.label.toLowerCase()}” to add the first.` : ""}</p> : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-sm">
