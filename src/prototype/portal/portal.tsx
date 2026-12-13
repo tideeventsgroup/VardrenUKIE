@@ -8,7 +8,9 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { cn } from "@/lib/utils";
 import {toCsv} from "@/lib/csv";
 import { ResponseReport } from "../communications/response-report";
-import { TopNav, PortalRail, PortalBottomBar, portalNav, type PortalSection } from "@/components/shell/top-nav";
+import { TopNav, PortalBottomBar, portalNav, type PortalSection } from "@/components/shell/top-nav";
+import { DesktopSidebar } from "../desktop/sidebar";
+import { CommandMenu } from "../desktop/command-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Ref, Timestamp } from "@/components/ui/ref";
@@ -31,7 +33,6 @@ import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import { CodesApp } from "./codes";
 import { InsightsApp } from "./insights";
-import { ContextSidebar } from "./app-launcher";
 import { RegistersApp } from "../registers/registers-app";
 import type { Incident, Intel } from "@/services/mock/data/ops";
 
@@ -48,14 +49,15 @@ export function PortalApp() {
     if(section==="Control"||section==="Records")return s.can("ops.core")||s.can("command");
     return s.can("admin");
   });
+  const [cmdOpen, setCmdOpen] = React.useState(false);
   const navKey=visible.join("|");
   React.useEffect(()=>{if(!visible.includes(s.portalSection))s.setPortalSection("Overview");},[navKey,s.portalSection,s.setPortalSection]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="flex h-full flex-col">
-      <TopNav rail sections={visible} slot={D.sites.length > 1 ? <select aria-label="Site" value={s.siteId} onChange={(event) => s.setSiteId(event.target.value)} className="hidden h-8 max-w-48 rounded-md border border-border bg-surface px-2 text-xs md:block">{D.sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select> : null} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>{s.setSurface("mobile");s.nav.reset("search");}} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
+      <TopNav rail sections={visible} slot={D.sites.length > 1 ? <select aria-label="Site" value={s.siteId} onChange={(event) => s.setSiteId(event.target.value)} className="hidden h-8 max-w-48 rounded-md border border-border bg-surface px-2 text-xs md:block">{D.sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select> : null} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>setCmdOpen(true)} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
       <div className="flex min-h-0 flex-1">
-      <PortalRail active={s.portalSection} sections={visible} onChange={(x) => s.setPortalSection(x as never)} />
-      <ContextSidebar visible={visible} />
+      <DesktopSidebar visible={visible} onSearch={() => setCmdOpen(true)} />
+      <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} visible={visible} />
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background">
         {s.portalSection === "Overview" && <Overview />}
         {s.portalSection === "Incidents" && <Incidents />}
@@ -204,6 +206,11 @@ function Incidents() {
   const [view, setView] = React.useState<"all" | "open" | "review" | "closed">("open");
   const [urgentOnly, setUrgentOnly] = React.useState(false);
   const [sel, setSel] = React.useState<Incident | null>(null);
+  React.useEffect(() => {
+    const open = (event: Event) => { const ref = String((event as CustomEvent).detail ?? ""); const found = s.incidents.find((i) => i.ref === ref); if (found) setSel(found); };
+    window.addEventListener("opero:open-incident", open);
+    return () => window.removeEventListener("opero:open-incident", open);
+  }, [s.incidents]);
   const [siteF, setSiteF] = React.useState("");
   const [catF, setCatF] = React.useState("");
   const [hidden, setHidden] = React.useState<string[]>([]);
