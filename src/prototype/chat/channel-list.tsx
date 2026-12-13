@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { BellRing, Hash, Megaphone, MessageSquarePlus, ShieldAlert, Siren, Users, UserRound, Briefcase, Building2, Lock } from "lucide-react";
+import { Hash, Megaphone, MessageSquarePlus, ShieldAlert, Siren, Users, UserRound, Briefcase, Building2, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -17,8 +17,8 @@ export function ChannelIcon({ channel, size = 20 }: { channel: Pick<ChatChannel,
   return <span aria-hidden className="grid shrink-0 place-items-center rounded-full bg-surface-sunken text-fg-secondary" style={{ width: size + 12, height: size + 12 }}><Icon size={size - 2} /></span>;
 }
 
-export function ChannelList({ channels, selectedId, canLead, onOpen, onDirect, onGroup, onAlert, onBroadcast, className }: {
-  channels: ChatChannel[]; selectedId?: string; canLead: boolean; onOpen: (id: string) => void; onDirect: () => void; onGroup: () => void; onAlert: () => void; onBroadcast: () => void; className?: string;
+export function ChannelList({ channels, selectedId, canLead, onOpen, onDirect, onGroup, onAlert, onBroadcast, onClients, className }: {
+  channels: ChatChannel[]; selectedId?: string; canLead: boolean; onOpen: (id: string) => void; onDirect: () => void; onGroup: () => void; onAlert: () => void; onBroadcast: () => void; onClients?: () => void; className?: string;
 }) {
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -32,6 +32,7 @@ export function ChannelList({ channels, selectedId, canLead, onOpen, onDirect, o
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-fg">Messages</h2>
           <div className="flex gap-1">
+            {onClients && <Button size="icon-sm" variant="ghost" aria-label="Client access" onClick={onClients}><Building2 /></Button>}
             {canLead && <Button size="icon-sm" variant="ghost" aria-label="Send a broadcast" onClick={onBroadcast}><Megaphone /></Button>}
             <Button size="icon-sm" variant="critical-outline" aria-label="Raise an emergency alert" onClick={onAlert}><ShieldAlert /></Button>
             <Button size="icon-sm" variant="ghost" aria-label="New group" onClick={onGroup}><Users /></Button>
@@ -66,7 +67,7 @@ export function ChannelList({ channels, selectedId, canLead, onOpen, onDirect, o
           </li>
         ))}
       </ul>
-      <footer className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-fg-muted"><UserRound size={12} aria-hidden /> Conversations are kept as a record.<BellRing className="hidden" /></footer>
+      <footer className="flex items-center gap-1.5 border-t border-border px-3 py-2 text-xs text-fg-muted"><UserRound size={12} aria-hidden /> Conversations are kept as a record.</footer>
     </section>
   );
 }

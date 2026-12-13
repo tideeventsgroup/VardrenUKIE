@@ -60,13 +60,10 @@ export function ChatApp({ compact = false, className, initialChannelId, initialI
 
   return (
     <div className={cn("flex min-h-0 overflow-hidden rounded-lg border border-border bg-surface", className ?? "h-full")}>
-      <ChannelList channels={channels} selectedId={channel?.id} canLead={canLead} className={cn(compact ? (showThread ? "hidden" : "flex w-full") : "hidden w-80 shrink-0 border-r border-border md:flex")}
-        onOpen={open} onDirect={() => setDialog("direct")} onGroup={() => setDialog("group")} onAlert={() => setDialog("alert")} onBroadcast={() => setDialog("broadcast")} />
-      {!compact && (
-        <ChannelList channels={channels} selectedId={channel?.id} canLead={canLead} className={cn("w-full md:hidden", showThread && "hidden")}
-          onOpen={open} onDirect={() => setDialog("direct")} onGroup={() => setDialog("group")} onAlert={() => setDialog("alert")} onBroadcast={() => setDialog("broadcast")} />
-      )}
-      <div className={cn("min-w-0 flex-1 flex-col", viewing ? "flex" : "hidden", !compact && !showThread && "max-md:hidden md:flex", !channel && "!hidden")}>
+      <ChannelList channels={channels} selectedId={channel?.id} canLead={canLead}
+        className={compact ? (showThread ? "hidden" : "flex w-full") : cn("w-full md:w-80 md:shrink-0 md:border-r md:border-border", showThread ? "hidden md:flex" : "flex")}
+        onOpen={open} onDirect={() => setDialog("direct")} onGroup={() => setDialog("group")} onAlert={() => setDialog("alert")} onBroadcast={() => setDialog("broadcast")} onClients={canLead ? () => setDialog("clients") : undefined} />
+      <div className={cn("min-w-0 flex-1 flex-col", compact ? (viewing ? "flex" : "hidden") : cn(showThread ? "flex" : "hidden md:flex"), !channel && "!hidden")}>
         {channel && (
           <>
             <Thread channel={channel} messages={thread} pending={chat.pending.filter((item) => item.channelId === channel.id)} hasMore={Boolean(chat.more[channel.id])} canLead={canLead}
@@ -97,4 +94,3 @@ export function ChatApp({ compact = false, className, initialChannelId, initialI
   );
 }
 
-export function ClientAccessButton({ onOpen }: { onOpen: () => void }) { return <button onClick={onOpen} className="text-sm font-medium text-link underline-offset-4 hover:underline">Client access</button>; }
