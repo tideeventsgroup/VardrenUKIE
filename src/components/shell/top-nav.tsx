@@ -22,7 +22,7 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   return (
     <header className={cn("border-b border-border bg-surface text-fg", className)}>
       <div className="flex h-14 items-center gap-3 px-3">
-        <Wordmark tone="auto" height={18} />
+        <Wordmark tone="auto" height={18} className={rail ? "md:hidden" : undefined} />
         {operational?<span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted md:inline-flex">{org}</span>:<button className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:text-fg md:inline-flex">{org}<ChevronDown className="size-3.5"/></button>}
         {slot}
         <button onClick={onSearch} className="ml-auto hidden h-8 w-72 items-center gap-2 rounded-md bg-surface-sunken ring-1 ring-border px-2.5 text-sm text-fg-muted hover:text-fg lg:flex">
