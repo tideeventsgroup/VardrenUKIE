@@ -104,3 +104,18 @@ test("every messaging action checks channel access and is wired into the workspa
   assert.match(source, /Only supervisors and control can do this/);
   assert.doesNotMatch(source, /ack_required|chat_acks/);
 });
+
+test("client channels are read and posted by supervisors and control, and never by ordinary staff", () => {
+  const client = channel({ kind: "client", access: "members" });
+  assert.equal(staffMayRead(client, staff), false);
+  assert.equal(staffMayRead(client, { ...staff, supervisor: true }), true);
+  assert.equal(staffMayRead(client, { ...staff, command: true }), true);
+  assert.equal(staffMayPost(client, { ...staff, supervisor: true }), true);
+  assert.equal(staffMayPost(client, staff), false);
+});
+
+test("an emergency alert can be raised by anyone who can post, but never shared with a client", () => {
+  assert.equal(sendProblem({ kind: "alert", priority: "critical", visibility: "internal" }, false), null);
+  assert.match(sendProblem({ kind: "alert", priority: "critical", visibility: "shared" }, true) ?? "", /inside the team/);
+  assert.match(sendProblem({ kind: "broadcast", priority: "urgent", visibility: "internal" }, false) ?? "", /supervisors/);
+});

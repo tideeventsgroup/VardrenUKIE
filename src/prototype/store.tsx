@@ -189,24 +189,7 @@ function useStoreState() {
     return () => { current = false; };
   }, [backendUser, backendIdentity, loadAttempt, replaceDocuments, replaceClinicalReports, replaceBriefings, replaceEvidenceLinks, replaceMedical, replaceMessages, replaceNotebook, replaceNotifications, replaceIntel, replaceRegisters, replaceOccurrences, replacePatrols, replaceProblems, replaceRecords, replaceReviews, replaceStaff, replaceSubmissions, replaceSync, replaceTasks]);
 
-  React.useEffect(()=>{
-    const screenName=stack[stack.length-1]?.name;
-    const active=(surface==="portal"&&portalSection==="Communications")||(surface==="mobile"&&(screenName==="comms"||screenName==="chat"))||surface==="command";
-    if(dataSource!=="api"||!backendIdentity||!backendUser||!recordsReady||!online||!active)return;
-    let cancelled=false,running=false;
-    const refresh=async()=>{
-      if(cancelled||running||document.hidden)return;
-      const expected=beginMessageRefresh();if(!expected)return;
-      const epoch=channelEpoch.current;running=true;
-      try{
-        const snapshot=await services.operational.communications(backendIdentity);
-        if(!cancelled&&epoch===channelEpoch.current&&finishMessageRefresh(expected,snapshot.messages))D.channels.splice(0,D.channels.length,...snapshot.channels);
-      }catch{/* Keep current messages visible; pending writes have their own sync status. */}
-      finally{running=false;}
-    };
-    void refresh();const timer=window.setInterval(()=>void refresh(),20000);
-    return()=>{cancelled=true;window.clearInterval(timer);};
-  },[backendIdentity,backendUser,recordsReady,online,surface,portalSection,stack,loadAttempt,beginMessageRefresh,finishMessageRefresh]);
+  /* Messaging refreshes itself (src/prototype/chat), so the old 20 second message poll is gone. */
 
   React.useEffect(()=>{
     const screenName=stack[stack.length-1]?.name;

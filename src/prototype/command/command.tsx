@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { EmptyState } from "@/components/patterns/states";
+import { Messaging } from "../chat/messaging";
 import { services, dataSource } from "@/services";
 import { isEvent } from "@/domain/message-thread";
 import { useOpero, D, nextRef } from "../store";
@@ -298,6 +299,11 @@ function ResourceBoard({ siteId, onAssign, canAssign }: { siteId: string; onAssi
 }
 
 function Comms({ incRef }: { incRef?: string }) {
+  if (dataSource === "api") return <div className="h-72 shrink-0 border-t border-border"><Messaging compact initialIncident={incRef} className="h-full rounded-none border-0" /></div>;
+  return <DemoComms incRef={incRef} />;
+}
+
+function DemoComms({ incRef }: { incRef?: string }) {
   const s = useOpero();
   const ch = D.channels.find((c) => !!incRef && c.incident === incRef) ?? (dataSource === "mock" ? D.channels.find((c) => c.id === "ch-rva") : undefined);
   const msgs = ch ? s.messages.filter((m) => m.channel === ch.id && !isEvent(m)).slice(-6) : [];

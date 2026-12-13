@@ -20,7 +20,7 @@ import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import { templates } from "@/config/forms/templates";
 import { appById } from "@/config/catalogue";
-import { ChatWorkspace } from "../communications/chat-workspace";
+import { Messaging } from "../chat/messaging";
 import { SignaturePad } from "../forms/widgets";
 import { useOpero, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
@@ -320,12 +320,12 @@ export function Safety() {
 
 /* ---------- Communications ---------- */
 export function Comms() {
-  return <ChatWorkspace compact />;
+  return <Messaging compact />;
 }
 
 export function Chat() {
   const s = useOpero();
-  return <ChatWorkspace compact initialId={s.screen.params?.id} onExit={() => s.nav.pop()} />;
+  return <Messaging compact initialId={s.screen.params?.id} initialIncident={s.screen.params?.incident} onExit={() => s.nav.pop()} />;
 }
 
 /* ---------- Occurrence book / event control log ---------- */

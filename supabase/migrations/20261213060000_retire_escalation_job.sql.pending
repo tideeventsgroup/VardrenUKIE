@@ -1,0 +1,3 @@
+-- APPLY AT CUT-OVER ONLY (after the new messaging is merged and deployed).
+-- Acknowledgements are gone from messaging, so the minute-by-minute escalation check has nothing left to do.
+select cron.unschedule('opero-escalations');
