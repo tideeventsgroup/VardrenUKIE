@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash,randomBytes,createCipheriv,createDecipheriv } from "node:crypto";
 import { z } from "zod";
+import { requireStepUp } from "./secure-access";
 import { adminSettingsSchema,roleIds,qualifications,environmentIds } from "@/domain/admin";
 import { getLocalAuth } from "@/lib/local-auth/server";
 import { readSettings } from "./settings";
@@ -74,6 +75,7 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       });
     }
     case "admin.saveMember":{
+      await requireStepUp(ctx.user.id,ctx.sessionId);
       const body=z.object({userId:z.uuid(),roleId:z.enum(roleIds),disabled:z.boolean(),siteIds:z.array(z.uuid()).max(100),qualifications:z.array(z.enum(qualifications)).max(20)}).parse(input);
       const {error}=await ctx.db.rpc("update_organization_member",{p_organization_id:ctx.organization.id,p_actor:ctx.user.id,p_user_id:body.userId,p_role:coarseRole(body.roleId),p_role_id:body.roleId,p_disabled:body.disabled,p_site_ids:body.siteIds,p_qualifications:body.qualifications});check(error);
       return null;
@@ -82,6 +84,7 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       const {data,error}=await ctx.db.from("organization_invites").select("id,email,role_id,site_ids,expires_at,accepted_at,revoked_at,created_at").eq("organization_id",ctx.organization.id).order("created_at",{ascending:false});check(error);return data??[];
     }
     case "admin.invite":{
+      await requireStepUp(ctx.user.id,ctx.sessionId);
       const body=z.object({email:z.email().max(254),roleId:z.enum(roleIds),siteIds:z.array(z.uuid()).max(100)}).parse(input);
       if(body.siteIds.some((id)=>!ctx.sites.some((site)=>site.id===id)))throw new HttpError(400,"Choose active sites in this organization.");
       const token=randomBytes(32).toString("hex");
@@ -90,6 +93,7 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       await audit(ctx,"Private invitation created","invite",body.email);return{token,expires};
     }
     case "admin.revokeInvite":{
+      await requireStepUp(ctx.user.id,ctx.sessionId);
       const id=z.uuid().parse(input);const {data,error}=await ctx.db.from("organization_invites").update({revoked_at:new Date().toISOString()}).eq("organization_id",ctx.organization.id).eq("id",id).is("accepted_at",null).select("id").maybeSingle();check(error);
       if(!data)throw new HttpError(404,"Pending invitation not found.");await audit(ctx,"Invitation revoked","invite",id);return null;
     }
@@ -99,6 +103,7 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       return rows.map((row)=>({...row,seen_at:Number(row.seen_at),revoked_at:row.revoked_at==null?null:Number(row.revoked_at),createdAt:row.createdAt==null?null:new Date(row.createdAt).getTime(),expiresAt:row.expiresAt==null?null:new Date(row.expiresAt).getTime(),current:row.id===ctx.sessionId}));
     }
     case "admin.revokeDevice":{
+      await requireStepUp(ctx.user.id,ctx.sessionId);
       const id=z.string().min(1).max(160).parse(input);
       if(id===ctx.sessionId)throw new HttpError(400,"Use Sign out to end your current session.");
       const {database}=await getLocalAuth();
@@ -199,6 +204,7 @@ export async function administration(ctx:Context,action:string,input:unknown):Pr
       return (await database.all<{integration:string}>("SELECT integration FROM opero_integration_secrets WHERE organization_id=?",[ctx.organization.id])).map((row)=>String(row.integration));
     }
     case "admin.saveIntegrationSecret":{
+      await requireStepUp(ctx.user.id,ctx.sessionId);
       const body=z.object({integration:z.enum(["entra","cctv","bwv","rostering","police","webhooks"]),secret:z.string().max(8000)}).parse(input);
       const {database}=await getLocalAuth();
       if(!body.secret)await database.run("DELETE FROM opero_integration_secrets WHERE organization_id=? AND integration=?",[ctx.organization.id,body.integration]);

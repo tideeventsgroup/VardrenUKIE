@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { toast } from "@/components/ui/toast";
 import { accessCall } from "@/services/api";
 import { PinKeypad } from "./pin-keypad";
+import type { StepUpRequest } from "@/lib/step-up";
 
 type Status = { hasPin: boolean; locked: boolean; cooldownUntil: number };
 const IDLE_LOCK_MS = 5 * 60_000;
@@ -25,6 +26,7 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
   const [first, setFirst] = React.useState("");
   const [forgot, setForgot] = React.useState(false);
   const lastActive = React.useRef(Date.now());
+  const [stepUp, setStepUp] = React.useState<StepUpRequest | null>(null);
 
   const refresh = React.useCallback(async () => {
     try { const next = await accessCall<Status>("access.status"); setStatus(next); if (next.locked) setLocked(true); } catch { /* signed out or offline: nothing to lock */ }
@@ -40,8 +42,10 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
     const onLock = () => void lockNow();
     const onSet = () => { setFirst(""); setError(""); setSetup("enter"); };
     const onServerLocked = () => setLocked(true);
+    const onStep = (event: Event) => { const request = (event as CustomEvent<StepUpRequest & { handled: () => void }>).detail; request.handled(); setError(""); setStepUp(request); };
+    window.addEventListener("opero:step-up", onStep);
     window.addEventListener("opero:lock", onLock); window.addEventListener("opero:set-pin", onSet); window.addEventListener("opero:locked", onServerLocked);
-    return () => { window.removeEventListener("opero:lock", onLock); window.removeEventListener("opero:set-pin", onSet); window.removeEventListener("opero:locked", onServerLocked); };
+    return () => { window.removeEventListener("opero:lock", onLock); window.removeEventListener("opero:set-pin", onSet); window.removeEventListener("opero:locked", onServerLocked); window.removeEventListener("opero:step-up", onStep); };
   }, [lockNow]);
 
   // Idle auto-lock, only for people who have a PIN (otherwise the normal session idle limit applies).
@@ -64,6 +68,15 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
     } finally { setBusy(false); }
   };
 
+  const confirmStepUp = async (pin: string) => {
+    if (!stepUp) return;
+    setBusy(true); setError("");
+    try { await accessCall("access.stepUp", { pin }); const done = stepUp; setStepUp(null); done.resolve(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not confirm."); }
+    finally { setBusy(false); }
+  };
+  const cancelStepUp = () => { stepUp?.reject(new Error("Confirmation cancelled.")); setStepUp(null); setError(""); };
+
   const choose = async (pin: string) => {
     if (setup === "enter") { setFirst(pin); setError(""); setSetup("confirm"); return; }
     if (pin !== first) { setError("The PINs did not match. Start again."); setFirst(""); setSetup("enter"); return; }
@@ -83,6 +96,15 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
           </DialogHeader>
           <PinKeypad onComplete={choose} busy={busy} error={error} />
           {status?.hasPin && <Button variant="secondary" onClick={async () => { await accessCall("access.removePin"); setStatus({ hasPin: false, locked: false, cooldownUntil: 0 }); setSetup(null); toast({ title: "PIN removed" }); }}>Remove PIN</Button>}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={stepUp !== null && !locked} onOpenChange={(open) => { if (!open) cancelStepUp(); }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirm with your PIN</DialogTitle>
+            <DialogDescription>This administrative action needs a fresh confirmation. It stays confirmed for five minutes on this device.</DialogDescription>
+          </DialogHeader>
+          <PinKeypad onComplete={confirmStepUp} busy={busy} error={error} />
         </DialogContent>
       </Dialog>
       {locked && (

@@ -12,6 +12,7 @@ import { OperoStore, useOpero, type Surface } from "./store";
 import { ChatAlerts } from "./communications/chat-alerts";
 import { MobileApp } from "./mobile/shell";
 import { AuthFlow } from "./auth";
+import { ManageApp } from "./manage/manage";
 import { CommandApp } from "./command/command";
 import { PortalApp } from "./portal/portal";
 import { Launcher } from "./launcher";
@@ -38,7 +39,7 @@ function Frame() {
   React.useEffect(()=>{const expired=()=>{void persistOperationalWrites().catch(()=>toast({tone:"critical",title:"Pending changes could not be saved",description:"Keep this device open and retry sync after signing in."}));s.prepareWorkspace();s.setBackendIdentity(null);s.setBackendUser(null);s.setSurface("auth");};window.addEventListener("opero:session-expired",expired);return()=>window.removeEventListener("opero:session-expired",expired);},[s.prepareWorkspace,s.setBackendIdentity,s.setBackendUser,s.setSurface]);
   const go = (id: Surface | "admin") => {
     if (dataSource === "api" && !s.backendUser && id !== "auth") { s.setSurface("auth"); return; }
-    if (dataSource === "api" && ((id === "admin" && !s.can("admin")) || (id === "command" && !s.can("command")) || (id === "portal" && !s.can("reports") && !s.can("admin")))) {
+    if (dataSource === "api" && ((id === "manage" && !(s.can("admin") || s.can("ops.supervise") || s.can("command"))) || (id === "admin" && !s.can("admin")) || (id === "command" && !s.can("command")) || (id === "portal" && !s.can("reports") && !s.can("admin")))) {
       toast({ tone: "warning", title: "Access restricted", description: "Your organization has not assigned access to this workspace." }); return;
     }
     if (id === "admin") { s.setSurface("portal"); s.setPortalSection("Administration"); return; }
@@ -59,6 +60,7 @@ function Frame() {
         {s.surface === "mobile" && <MobileStage />}
         {s.surface === "command" && <CommandApp />}
         {s.surface === "portal" && <PortalApp />}
+        {s.surface === "manage" && <ManageApp />}
         </>}
       </div>
     </div>
