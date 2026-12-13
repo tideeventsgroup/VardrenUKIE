@@ -3,6 +3,7 @@ import { z } from "zod";
 import { HttpError } from "./auth-session";
 import { can, requireCapability, audit, type Context } from "./context";
 import { createHash, randomBytes } from "node:crypto";
+import { roles, type RoleId } from "@/config/roles";
 import { requireStepUp } from "./secure-access";
 import { sendPush } from "./push";
 import { directChannelReference } from "./direct-channel";
@@ -176,15 +177,16 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
     }
 
     case "chat.people": {
-      const { data: members, error } = await db.from("organization_members").select("user_id,role,site_ids").eq("organization_id", ctx.organization.id).eq("disabled", false).limit(1000);
+      const { data: members, error } = await db.from("organization_members").select("user_id,role,role_id,site_ids").eq("organization_id", ctx.organization.id).eq("disabled", false).limit(1000);
       fail(error);
-      const rows = ((members ?? []) as { user_id: string; role: string; site_ids: string[] | null }[]).filter((member) => member.user_id !== ctx.user.id);
+      const rows = ((members ?? []) as { user_id: string; role: string; role_id: string | null; site_ids: string[] | null }[]).filter((member) => member.user_id !== ctx.user.id);
       if (!rows.length) return [];
       const { data: profiles, error: profileError } = await db.from("profiles").select("id,full_name").in("id", rows.map((row) => row.user_id)).order("full_name");
       fail(profileError);
       const visible = new Set(ctx.sites.map((site) => site.id));
-      const info = new Map(rows.map((row) => [row.user_id, { role: row.role, siteIds: (row.site_ids ?? []).filter((siteId) => visible.has(siteId)) }]));
-      return ((profiles ?? []) as { id: string; full_name: string | null }[]).map((profile) => ({ id: profile.id, name: profile.full_name || "Opero user", role: info.get(profile.id)?.role ?? "officer", siteIds: info.get(profile.id)?.siteIds ?? [] }));
+      const legacy: Record<string, string> = { admin: "org-admin", supervisor: "supervisor", controller: "control-operator", officer: "security-officer" };
+      const info = new Map(rows.map((row) => [row.user_id, { role: roles.find((item) => item.id === ((row.role_id ?? legacy[row.role]) as RoleId))?.name ?? "Team member", siteIds: (row.site_ids ?? []).filter((siteId) => visible.has(siteId)) }]));
+      return ((profiles ?? []) as { id: string; full_name: string | null }[]).map((profile) => ({ id: profile.id, name: profile.full_name || "Opero user", role: info.get(profile.id)?.role ?? "Team member", siteIds: info.get(profile.id)?.siteIds ?? [] }));
     }
 
     case "chat.startDirect": {

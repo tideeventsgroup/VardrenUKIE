@@ -4,7 +4,7 @@ import { context, can } from "@/server/context";
 import { HttpError, requireLocalUser, verifySameOrigin } from "@/server/auth-session";
 import { readUploadRequest, resolveUpload } from "@/server/staged-upload";
 import { documentFileTypes, validDocumentFile } from "@/domain/document-file";
-import { readableChannel, dbOf, fail, notifyChannel } from "@/server/chat";
+import { readableChannel, dbOf, notifyChannel } from "@/server/chat";
 import { staffMayPost } from "@/domain/chat";
 
 export const maxDuration = 60;
@@ -38,7 +38,6 @@ export async function POST(request: Request) {
     // A retry of the same request returns the original message; the copy just uploaded is not referenced and is removed.
     if (result.duplicate) await ctx.db.storage.from("opero-evidence").remove([path]);
     else await notifyChannel(dbOf(ctx), ctx.organization.id, channel, { c: channel.id, s: result.seq }, metadata.visibility === "shared");
-    fail(null);
     return Response.json({ result: { id: result.id, seq: result.seq, duplicate: result.duplicate } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = error instanceof HttpError ? error.status : error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 500;

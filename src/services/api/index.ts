@@ -26,7 +26,7 @@ const selectedOrganization = () => typeof window === "undefined" ? undefined : s
 
 async function rpc<T>(action: string, input: unknown = null, scope?:string, retried = false): Promise<T> {
   const response = await fetch("/api/opero", {
-    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json",...((action==="statements.approvalStatus"||action==="communications.snapshot"||action==="occurrences.recent"||action==="communications.markRead")?{"x-opero-background":"1"}:{}) },
+    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json",...((action==="statements.approvalStatus"||action==="communications.snapshot"||action==="occurrences.recent"||action==="communications.markRead"||action==="chat.since"||action==="chat.channels"||action==="chat.read"||action==="chat.topic")?{"x-opero-background":"1"}:{}) },
     body: JSON.stringify({ action, organizationId: scope?.split("/")[0]??selectedOrganization(), expectedUserId:scope?.split("/")[1], input }),
   });
   const body = await response.json();
@@ -165,3 +165,8 @@ export const apiServices: OperoServices = {
     },
   },
 };
+
+/** Messaging calls. The same permission-checked API the rest of the app uses; polling calls are marked as background so they do not count as activity. */
+export const chatCall = <T,>(action: string, input: unknown = null) => rpc<T>(action, input);
+export const chatUpload = (file: File, metadata: { channelId: string; requestId: string; visibility?: "internal" | "shared" }, identity: string) =>
+  sendFile("/api/chat/attachment", file, { organizationId: identity.split("/")[0], expectedUserId: identity.split("/")[1], ...metadata }, identity.split("/")[0], "File could not be sent.");
