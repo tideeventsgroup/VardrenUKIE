@@ -1,5 +1,6 @@
 import "server-only";
 import {notifyOrganization,pushUrgentMessage} from "./notifications";
+import { chatAction } from "./chat";
 import {escalationKind} from "@/domain/escalation";
 import { randomBytes, createHash } from "node:crypto";
 import { accessAction } from "./secure-access";
@@ -239,6 +240,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
   }
   if (action === "session.bootstrap") return bootstrap(headers, organizationId);
   const ctx = await context(headers, organizationId);
+  if (action.startsWith("chat.")) return chatAction(ctx, action, input);
   switch (action) {
     case "settings.preferences":return {preferences:workspacePreferences(ctx.settings),officer:ctx.officer,sites:ctx.sites,organizationName:ctx.organization.name};
     case "session.currentOfficer": return ctx.officer;
