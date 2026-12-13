@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils";
 import { useOpero, D } from "../store";
 import { screens } from "./screens";
 
-const tabs: BottomTab[] = ["home", "shift", "comms", "activity", "launcher"];
+/** Which of the four primary tabs a root screen belongs to. Anything not a record or chat lives under More. */
+const recordRoots = new Set(["records-hub", "incidents", "notebook", "records", "persons", "vehicles", "occurrence", "evidence", "intel", "exclusions", "cases", "property", "forms"]);
+const tabFor = (root: string): BottomTab => root === "home" ? "home" : root === "comms" || root === "chat" ? "comms" : recordRoots.has(root) ? "records-hub" : "more";
 
 export function MobileApp() {
   const s = useOpero();
@@ -44,7 +46,7 @@ export function MobileApp() {
       </div>
       {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <button onClick={() => setCreateOpen(true)} aria-label="Create record" aria-haspopup="dialog" className="absolute bottom-20 right-4 z-20 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary-hover"><Plus className="size-6" /></button>}
       {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <BottomNav
-        active={tabs.includes(root) ? root : "home"} activityCount={s.sync.length + unread}
+        active={tabFor(root)} activityCount={s.sync.length + unread}
         onChange={(t) => (t === "create" ? setCreateOpen(true) : s.nav.reset(t))}
       />}
 

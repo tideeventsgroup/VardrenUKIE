@@ -1,4 +1,5 @@
 "use client";
+import { RecordsHub, More } from "./hub";
 import { Documents } from "../documents/library";
 import { ShiftFolder } from "./shift";
 import type * as React from "react";
@@ -14,7 +15,7 @@ import { MedicalDashboard, MedicalSummary, EprfList, Eprf } from "../medical/med
 
 /** Screen registry for the mobile app's internal navigation stack. */
 export const screens: Record<string, React.ComponentType> = {
-  shift: ShiftFolder, home: Home, search: SearchScreen, activity: Activity, profile: Profile, launcher: Launcher,
+  "records-hub": RecordsHub, more: More, shift: ShiftFolder, home: Home, search: SearchScreen, activity: Activity, profile: Profile, launcher: Launcher,
   notebook: Notebook, "notebook-new": NotebookNew, "notebook-entry": NotebookEntry,
   incidents: IncidentList, incident: IncidentDetail, "incident-new": IncidentNew,
   records: RecordsSearch, record: RecordView, "record-new": RecordNew, property: PropertyStore, reviews: ReviewQueue, problems: Problems, problem: ProblemView,
