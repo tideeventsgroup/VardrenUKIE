@@ -120,7 +120,7 @@ async function syncCollection(ctx: Context, raw: unknown) {
         if (next.createdBy !== ctx.user.id) throw new HttpError(400, "The author must be the signed-in account.");
         const loose = ctx.db as unknown as { from(table: string): { select(cols: string): { eq(col: string, value: string): { eq(col: string, value: string): { maybeSingle(): Promise<{ data: { allocated_by: string } | null }> } } } } };
         const { data: registered } = await loose.from("record_registry").select("allocated_by").eq("organization_id", ctx.organization.id).eq("reference", reference).maybeSingle();
-        if ((registered || parseReference(incident.ref)) && (!registered || registered.allocated_by !== ctx.user.id)) throw new HttpError(400, "Allocate a reference from the server before saving this record.");
+        if (!registered || registered.allocated_by !== ctx.user.id) throw new HttpError(400, "Allocate a reference from the server before saving this record.");
       }
     }
     if(collection === "documents"){
