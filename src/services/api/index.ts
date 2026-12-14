@@ -2,6 +2,7 @@ import type { OperoServices, WorkspaceSession } from "../contracts";
 import { requestStepUp } from "@/lib/step-up";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
+import { clearSignedInBrand } from "@/lib/brand-store";
 import { directUploadThreshold, stageFile } from "@/lib/staged-upload";
 
 /** Sends a file as multipart when small, or via direct storage upload when too big for a function body. */
@@ -55,13 +56,14 @@ async function finishSignIn(email: string, organizationId?: string): Promise<Wor
     try { setup = JSON.parse(raw); } catch { localStorage.removeItem("opero.pending-organization-setup"); throw new Error("Please start organization setup again."); }
     if (setup.email === email.trim().toLowerCase()) {
       chosen = await rpc<string>("session.createOrganization", { name: setup.name, slug: setup.slug });
+      if (sessionStorage.getItem(selectionKey) !== chosen) clearSignedInBrand();
       sessionStorage.setItem(selectionKey, chosen);
       await rpc("session.createSite", { name: setup.siteName, code: setup.siteCode });
       localStorage.removeItem("opero.pending-organization-setup");
     }
   }
   if (!chosen && organizations.length > 1) throw new OrganizationSelectionRequired(organizations);
-  if (chosen) sessionStorage.setItem(selectionKey, chosen);
+  if (chosen) { if (sessionStorage.getItem(selectionKey) !== chosen) clearSignedInBrand(); sessionStorage.setItem(selectionKey, chosen); }
   else sessionStorage.removeItem(selectionKey);
   return rpc<WorkspaceSession>("session.bootstrap");
 }
@@ -104,6 +106,7 @@ export const apiServices: OperoServices = {
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message ?? "Sign-out failed.");
       sessionStorage.removeItem(selectionKey);
+      clearSignedInBrand();
     },
     async resetPassword(email, recovery) {
       if (!recovery) throw new Error("Use one of your saved account recovery codes.");

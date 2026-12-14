@@ -78,3 +78,17 @@ test("realtime topics are bound to the organisation by a server secret", () => {
   const signal = readFileSync(join(root, "src/server/chat-signal.ts"), "utf8");
   assert.match(signal, /\$\{organizationId\}:\$\{target\.kind\}:\$\{target\.id\}/);
 });
+
+test("a public brand lookup never replaces the signed-in organisation's brand, and sign-out or an organisation change clears it", () => {
+  const store = readFileSync(join(root, "src/lib/brand-store.ts"), "utf8");
+  assert.match(store, /if \(signedInSlug\) return;[^\n]*\n[^\n]*state = \{ brand: body\.brand/);
+  assert.match(store, /export function clearSignedInBrand/);
+  const api = readFileSync(join(root, "src/services/api/index.ts"), "utf8");
+  assert.match(api, /signOut\(\)[\s\S]{0,300}clearSignedInBrand\(\)/);
+  assert.equal((api.match(/clearSignedInBrand\(\)/g) ?? []).length >= 3, true);
+});
+
+test("brand assets are served only from the owning organisation's folder", () => {
+  const route = readFileSync(join(root, "src/app/api/brand/asset/route.ts"), "utf8");
+  assert.match(route, /asset\.path\.startsWith\(asset\.organization_id \+ "\/brand\/"\)/);
+});

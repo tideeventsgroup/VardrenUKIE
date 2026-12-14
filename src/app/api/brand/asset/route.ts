@@ -59,6 +59,7 @@ export async function GET(request: Request) {
     const { data } = await db.from("tenant_brand_assets").select("id,organization_id,path,content_type,sha256").eq("id", id.data).maybeSingle();
     const asset = data as { id: string; organization_id: string; path: string; content_type: string; sha256: string } | null;
     if (!asset) return notFound();
+    if (!asset.path.startsWith(asset.organization_id + "/brand/") || asset.path.includes("..")) return notFound();
     const { data: versions } = await db.from("tenant_brand_versions").select("config").eq("organization_id", asset.organization_id).eq("status", "published").maybeSingle();
     const config = (versions as { config: { logos?: Record<string, string>; client?: { logo?: string } } } | null)?.config;
     const published = !!config && (Object.values(config.logos ?? {}).includes(asset.id) || config.client?.logo === asset.id);
