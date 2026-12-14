@@ -7,6 +7,8 @@ import type { Capability } from "@/config/roles";
 import { can, audit, type Context } from "./context";
 import { HttpError } from "./auth-session";
 import { dbOf, type Db } from "./chat";
+import { readSettings } from "./settings";
+import type { Json } from "@/lib/supabase/database.types";
 
 /**
  * The shared engine behind HR, Workforce, Compliance, Recruitment, Payroll, Clients, Assets and Patrols.
@@ -494,6 +496,7 @@ async function employeeActivate(ctx: Context, raw: unknown) {
 async function bootstrap(ctx: Context) {
   const existing = await myEmployee(ctx);
   if (existing) return directory(existing);
+  if (!anyCap(ctx, ["admin", "hr.manage"])) throw new HttpError(403, "Ask HR to create your employee record.");
   const name = (ctx.officer.name || "").trim().split(/\s+/);
   const first = name[0] || "Employee", last = name.slice(1).join(" ") || "—";
   const number = await nextEmployeeNumber(ctx);
@@ -825,6 +828,33 @@ async function tasks(ctx: Context) {
   return out.slice(0, 40);
 }
 
+// ------------------------------------------------------------------ administration of applications
+async function catalogue(ctx: Context) {
+  if (!can(ctx, "admin")) throw new HttpError(403, "Your account does not have permission to manage applications.");
+  const entitled = await entitledApps(ctx);
+  const { data } = await dbOf(ctx).from("tenant_entitlements").select("apps").eq("organization_id", ctx.organization.id).maybeSingle();
+  const granted: string[] | null = data?.apps ?? null;
+  const off = new Set((ctx.settings.disabledApps ?? []).filter((item: string) => item.startsWith("app:")).map((item: string) => item.slice(4)));
+  return apps.map((app) => ({ id: app.id, name: app.name, group: app.group, description: app.description, includedInPlan: granted === null || granted.includes(app.id), switchedOff: off.has(app.id), available: entitled.has(app.id), locked: app.id === "admin" }));
+}
+
+async function setApp(ctx: Context, raw: unknown) {
+  if (!can(ctx, "admin")) throw new HttpError(403, "Your account does not have permission to manage applications.");
+  const input = z.object({ app: z.string().max(30), enabled: z.boolean() }).parse(raw);
+  if (!appById(input.app)) throw new HttpError(404, "Not found.");
+  if (input.app === "admin" && !input.enabled) throw new HttpError(400, "Administration cannot be switched off.");
+  const current = await readSettings(ctx.organization.id);
+  const rest = current.settings.disabledApps.filter((item) => item !== `app:${input.app}`);
+  const disabledApps = input.enabled ? rest : [...rest, `app:${input.app}`];
+  const settings = { ...current.settings, disabledApps };
+  const payload = { settings: settings as unknown as NonNullable<Json>, revision: current.revision + 1, updated_by: ctx.user.id, updated_at: new Date().toISOString() };
+  const db = dbOf(ctx);
+  if (current.revision === 0) { const { error } = await db.from("organization_settings").insert({ organization_id: ctx.organization.id, ...payload }); fail(error); }
+  else { const { data, error } = await db.from("organization_settings").update(payload).eq("organization_id", ctx.organization.id).eq("revision", current.revision).select("revision").maybeSingle(); fail(error); if (!data) throw new HttpError(409, "Another administrator changed the settings. Reload and try again."); }
+  await audit(ctx, input.enabled ? "Application switched on" : "Application switched off", "settings", input.app);
+  return catalogue(ctx);
+}
+
 // ------------------------------------------------------------------ dispatcher
 export async function suiteAction(ctx: Context, action: string, input: unknown): Promise<unknown> {
   switch (action) {
@@ -837,6 +867,8 @@ export async function suiteAction(ctx: Context, action: string, input: unknown):
     case "suite.transition": return transition(ctx, input);
     case "suite.search": return search(ctx, input);
     case "suite.tasks": return tasks(ctx);
+    case "suite.catalogue": return catalogue(ctx);
+    case "suite.setApp": return setApp(ctx, input);
     case "suite.bootstrap": return bootstrap(ctx);
     case "employees.list": return employeesList(ctx, input);
     case "employees.get": return employeeGet(ctx, input);
