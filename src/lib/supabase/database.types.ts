@@ -809,6 +809,8 @@ export type Database = {
       }
       organization_members: {
         Row: {
+          support_grant_id: string | null
+          support_until: string | null
           capabilities: string[]
           created_at: string
           disabled: boolean
@@ -821,6 +823,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          support_grant_id?: string | null
+          support_until?: string | null
           capabilities?: string[]
           created_at?: string
           disabled?: boolean
@@ -832,6 +836,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          support_grant_id?: string | null
+          support_until?: string | null
           capabilities?: string[]
           created_at?: string
           disabled?: boolean

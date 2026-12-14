@@ -21,9 +21,11 @@ export async function organizations(headers: Headers) {
   const { user } = await requireLocalUser(headers);
   await provisionIdentity(user);
   const db = database();
-  const { data: members, error } = await db.from("organization_members").select("organization_id").eq("user_id", user.id).eq("disabled",false);
+  const { data: allMembers, error } = await db.from("organization_members").select("organization_id, support_until").eq("user_id", user.id).eq("disabled",false);
   if (error) throw new Error("Could not load your organizations.");
-  if (!members?.length) return [];
+  // A support session that has run out is gone, even before anyone tidies the row up.
+  const members = (allMembers ?? []).filter((member) => !member.support_until || Date.parse(member.support_until) > Date.now());
+  if (!members.length) return [];
   const { data, error: organizationError } = await db.from("organizations").select("id, name, slug, suspended_at").in("id", members.map((member) => member.organization_id)).order("name");
   if (organizationError) throw new Error("Could not load your organizations.");
   return data ?? [];
@@ -47,6 +49,7 @@ export async function context(headers: Headers, organizationId?: string) {
   ]);
   if (memberError || profileError || siteError || !member || !profile) throw new Error("Could not load the workspace.");
   if(member.disabled)throw new HttpError(403,"Your membership in this organization is disabled.");
+  if(member.support_until&&Date.parse(member.support_until)<=Date.now())throw new HttpError(403,"This support session has ended.",{code:"SUPPORT_ENDED"});
   const {settings}=await readSettings(organization.id);
   const roleId=(member.role_id??({admin:"org-admin",supervisor:"supervisor",controller:"control-operator",officer:"security-officer"}[member.role])) as RoleId;
   let capabilities=[...new Set([...(settings.roleCapabilities[roleId]??roles.find((role)=>role.id===roleId)?.caps??defaults[member.role]??[]),...member.capabilities])];
@@ -72,7 +75,7 @@ export async function context(headers: Headers, organizationId?: string) {
     role: member.role as Officer["role"], capabilities,
     roleId,qualifications:qualified,
   };
-  return { db,user,organization,officer,sites:(sites??[]).filter((site)=>member.role==="admin"||!member.site_ids.length||member.site_ids.includes(site.id)),capabilities,settings,roleId,sessionId:session.session.id };
+  return { db,user,organization,officer,support:member.support_grant_id?{grantId:member.support_grant_id,until:member.support_until}:null,sites:(sites??[]).filter((site)=>member.role==="admin"||!member.site_ids.length||member.site_ids.includes(site.id)),capabilities,settings,roleId,sessionId:session.session.id };
 }
 export type Context = Awaited<ReturnType<typeof context>>;
 export const can = (ctx: Context, capability: string) => ctx.capabilities.includes(capability);
@@ -124,8 +127,10 @@ export function assertWrite(ctx: Context, type: string, payload: Record<string, 
 }
 
 export async function audit(ctx: Context, action: string, type: string, reference: string, reason?: string) {
+  // Anything done in a remote support session is labelled, so the company can always tell it apart from its own staff.
+  const labelled = ctx.support ? "[Opero support] " + action : action;
   const { error } = await ctx.db.from("audit_events").insert({
-    organization_id: ctx.organization.id, actor_id: ctx.user.id, action, record_type: type, record_id: reference, reason,
+    organization_id: ctx.organization.id, actor_id: ctx.user.id, action: labelled, record_type: type, record_id: reference, reason,
   });
   if (error) throw new Error("The action could not be recorded in the audit log.");
 }

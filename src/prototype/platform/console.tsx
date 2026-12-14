@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { Building2, Activity, ScrollText, Plus, ShieldAlert, Search, Pause, Play, CheckCircle2, Sun, Moon, KeyRound } from "lucide-react";
+import { Building2, Activity, ScrollText, Plus, ShieldAlert, Search, Pause, Play, CheckCircle2, Sun, Moon, KeyRound, LifeBuoy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,8 @@ import { accessCall } from "@/services/api";
 
 type Company = { id: string; name: string; slug: string; created_at: string; suspended_at: string | null; suspended_reason: string | null; plan: string; members: number; active_members: number; sites: number; incidents: number; messages: number; last_activity: string | null };
 type AuditRow = { id: string; at: string; actor_email: string; action: string; organization_name: string | null; detail: Record<string, unknown> };
-type Overview = { admin: { email: string }; companies: Company[]; audit: AuditRow[]; health: { databaseMs: number; chatSignalConfigured: boolean; platformAdmins: number; serverTime: string } };
+type SupportRow = { id: string; organization_id: string; created_at: string; redeem_before: string; session_minutes: number; note: string | null; redeemed_at: string | null; session_until: string | null; revoked_at: string | null };
+type Overview = { admin: { email: string }; companies: Company[]; audit: AuditRow[]; support: SupportRow[]; health: { databaseMs: number; chatSignalConfigured: boolean; platformAdmins: number; serverTime: string } };
 class ApiError extends Error { constructor(message: string, public status: number, public code?: string) { super(message); } }
 
 async function call<T>(action: string, input: unknown = null): Promise<T> {
@@ -29,7 +30,9 @@ const planTone = { standard: "neutral", professional: "info", enterprise: "succe
 export function PlatformConsole() {
   const [data, setData] = React.useState<Overview | null>(null);
   const [state, setState] = React.useState<"loading" | "ready" | "signin" | "denied" | "mfa" | "error">("loading");
-  const [view, setView] = React.useState<"companies" | "health" | "audit">("companies");
+  const [view, setView] = React.useState<"companies" | "support" | "health" | "audit">("companies");
+  const [supporting, setSupporting] = React.useState<Company | null>(null);
+  const [issued, setIssued] = React.useState<{ code: string; company: string; sessionMinutes: number } | null>(null);
   const [query, setQuery] = React.useState("");
   const [notice, setNotice] = React.useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [creating, setCreating] = React.useState(false);
@@ -66,7 +69,8 @@ export function PlatformConsole() {
 
   const list = data.companies.filter((item) => !query || `${item.name} ${item.slug}`.toLowerCase().includes(query.toLowerCase()));
   const suspendedCount = data.companies.filter((item) => item.suspended_at).length;
-  const nav = [{ id: "companies", label: "Companies", icon: Building2, count: data.companies.length }, { id: "health", label: "Platform health", icon: Activity }, { id: "audit", label: "Audit trail", icon: ScrollText, count: data.audit.length }] as const;
+  const nav = [{ id: "companies", label: "Companies", icon: Building2, count: data.companies.length }, { id: "support", label: "Support access", icon: LifeBuoy, count: data.support.filter((row) => !row.revoked_at && (row.session_until ? Date.parse(row.session_until) > Date.now() : Date.parse(row.redeem_before) > Date.now())).length },
+    { id: "health", label: "Platform health", icon: Activity }, { id: "audit", label: "Audit trail", icon: ScrollText, count: data.audit.length }] as const;
 
   return (
     <Shell theme={theme} toggle={toggle} admin={data.admin.email}
@@ -77,8 +81,8 @@ export function PlatformConsole() {
         </button>))}</nav>}>
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 p-6 lg:px-10 lg:py-8">
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <div><h1 className="text-2xl font-semibold tracking-[-0.02em]">{view === "companies" ? "Companies" : view === "health" ? "Platform health" : "Audit trail"}</h1>
-            <p className="mt-1 text-sm text-fg-muted">{view === "companies" ? "Create, plan and suspend companies. Usage shows counts only; you cannot see a company's records, messages or people from here." : view === "health" ? "Facts about the platform itself. No company data." : "Every change made in this console. It cannot be edited or deleted."}</p></div>
+          <div><h1 className="text-2xl font-semibold tracking-[-0.02em]">{view === "companies" ? "Companies" : view === "support" ? "Support access" : view === "health" ? "Platform health" : "Audit trail"}</h1>
+            <p className="mt-1 text-sm text-fg-muted">{view === "companies" ? "Create, plan and suspend companies. Usage shows counts only; you cannot see a company's records, messages or people from here." : view === "support" ? "One-time codes that let one person into one company for a limited time, with full admin rights. Every action is labelled as Opero support in that company's audit log." : view === "health" ? "Facts about the platform itself. No company data." : "Every change made in this console. It cannot be edited or deleted."}</p></div>
           {view === "companies" && <Button onClick={() => setCreating(true)}><Plus /> New company</Button>}
         </header>
         {notice && <div role="status" className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm", notice.tone === "ok" ? "border-success/30 bg-success-subtle text-success-subtle-foreground" : "border-critical/30 bg-critical-subtle text-critical-subtle-foreground")}>{notice.tone === "ok" ? <CheckCircle2 className="size-4" /> : <ShieldAlert className="size-4" />}{notice.text}<button className="ml-auto text-xs underline" onClick={() => setNotice(null)}>Dismiss</button></div>}
@@ -103,7 +107,7 @@ export function PlatformConsole() {
                       {plans.map((plan) => <option key={plan} value={plan}>{plan}</option>)}</select></label>
                   <Num label="People" value={item.active_members} /><Num label="Sites" value={item.sites} /><Num label="Incidents" value={item.incidents} /><Num label="Messages" value={item.messages} />
                   <span className="text-xs text-fg-muted">{ago(item.last_activity)}</span>
-                  <div className="flex justify-end">{item.suspended_at
+                  <div className="flex justify-end gap-1.5">{!item.suspended_at && <Button size="sm" variant="ghost" aria-label={`Give support access to ${item.name}`} onClick={() => setSupporting(item)}><LifeBuoy /></Button>}{item.suspended_at
                     ? <Button size="sm" variant="secondary" onClick={() => void change(() => call("platform.restore", { id: item.id }), `${item.name} was restored.`)}><Play /> Restore</Button>
                     : <Button size="sm" variant="critical-outline" onClick={() => setSuspending(item)}><Pause /> Suspend</Button>}</div>
                 </li>))}
@@ -111,6 +115,15 @@ export function PlatformConsole() {
             </ul>
           </div>
         </>}
+
+        {view === "support" && <div className="overflow-hidden rounded-xl border border-border bg-surface"><ul className="divide-y divide-border">
+          {data.support.map((row) => { const company = data.companies.find((item) => item.id === row.organization_id); const live = row.session_until ? Date.parse(row.session_until) > Date.now() : Date.parse(row.redeem_before) > Date.now(); const status = row.revoked_at ? "Revoked" : row.redeemed_at ? (live ? "In session" : "Ended") : (live ? "Waiting to be used" : "Expired");
+            return <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{company?.name ?? "Company"} <span className="font-normal text-fg-muted">· {row.session_minutes} min session{row.note ? ` · ${row.note}` : ""}</span></p>
+              <p className="text-xs text-fg-muted">Created {ago(row.created_at)}{row.session_until && row.redeemed_at ? ` · ends ${new Date(row.session_until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : ""}</p></div>
+              <Badge tone={status === "In session" ? "warning" : status === "Waiting to be used" ? "info" : "neutral"}>{status}</Badge>
+              {!row.revoked_at && live && <Button size="sm" variant="critical-outline" onClick={() => void change(() => call("platform.revokeSupport", { id: row.id }), "Support access was revoked.")}>Revoke</Button>}</li>; })}
+          {!data.support.length && <li className="px-4 py-10 text-center text-sm text-fg-muted">No support codes yet. Use the lifebuoy button on a company to create one.</li>}
+        </ul></div>}
 
         {view === "health" && <div className="grid gap-3 sm:grid-cols-2">
           <Health label="Database" ok={data.health.databaseMs < 1500} detail={`Responded in ${data.health.databaseMs} ms`} />
@@ -130,6 +143,9 @@ export function PlatformConsole() {
       </div>
 
       <CreateDialog open={creating} onOpenChange={setCreating} onCreate={(input) => change(async () => { const result = await call<{ invite: { path: string } | null }>("platform.createCompany", input); setCreating(false); return result.invite ? `Company created. First administrator link (shown once, valid 7 days): ${location.origin}${result.invite.path}` : "Company created."; }, "Company created.")} />
+      <SupportDialog company={supporting} onClose={() => setSupporting(null)} onCreate={(minutes, note) => { const target = supporting!; setSupporting(null); void change(async () => { const result = await call<{ code: string; sessionMinutes: number }>("platform.createSupportCode", { id: target.id, minutes, note: note || undefined }); setIssued({ code: result.code, company: target.name, sessionMinutes: result.sessionMinutes }); return "Support code created. It is shown once."; }, "Support code created."); }} />
+      <Dialog open={!!issued} onOpenChange={(open) => { if (!open) setIssued(null); }}><DialogContent><DialogHeader><DialogTitle>Support code for {issued?.company}</DialogTitle><DialogDescription>Shown once. Give it to one person. It must be used within 1 hour, works once, then opens a {issued?.sessionMinutes}-minute full-admin session. They enter it at /support while signed in with their own account.</DialogDescription></DialogHeader>
+        <p className="select-all rounded-lg border border-border bg-surface-sunken p-3 text-center font-mono text-lg tracking-widest">{issued?.code}</p><DialogFooter><Button onClick={() => setIssued(null)}>Done</Button></DialogFooter></DialogContent></Dialog>
       <SuspendDialog company={suspending} onClose={() => setSuspending(null)} onConfirm={(reason) => { const target = suspending!; setSuspending(null); void change(() => call("platform.suspend", { id: target.id, reason }), `${target.name} was suspended. Nobody there can sign in or use the workspace.`); }} />
       <PinDialog open={pinFor !== null} onCancel={() => setPinFor(null)} onConfirmed={() => { const retry = pinFor; setPinFor(null); void retry?.(); }} />
     </Shell>
@@ -184,6 +200,18 @@ function CreateDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpenC
       </div>
       <DialogFooter><Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button disabled={!valid} loading={busy} onClick={() => { setBusy(true); void onCreate({ name: name.trim(), slug, plan, adminEmail: email || undefined }).finally(() => setBusy(false)); }}>Create company</Button></DialogFooter>
+    </DialogContent></Dialog>
+  );
+}
+function SupportDialog({ company, onClose, onCreate }: { company: Company | null; onClose: () => void; onCreate: (minutes: number, note: string) => void }) {
+  const [minutes, setMinutes] = React.useState(60); const [note, setNote] = React.useState("");
+  React.useEffect(() => { if (!company) { setMinutes(60); setNote(""); } }, [company]);
+  return (
+    <Dialog open={!!company} onOpenChange={(open) => { if (!open) onClose(); }}><DialogContent>
+      <DialogHeader><DialogTitle>Support access to {company?.name}</DialogTitle><DialogDescription>Creates a one-time code. Whoever redeems it gets full administrator rights in this company until the time runs out. The company's own administrators can see them and everything they do.</DialogDescription></DialogHeader>
+      <label className="grid gap-1 text-sm font-medium">Session length<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))} className="h-10 rounded-md border border-border bg-surface-raised px-2 text-sm sm:h-8">{[15, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
+      <label className="grid gap-1 text-sm font-medium">What is it for? <span className="font-normal text-fg-muted">(optional, recorded)</span><Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} placeholder="Ticket 1432, fixing site access" /></label>
+      <DialogFooter><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => onCreate(minutes, note.trim())}>Create code</Button></DialogFooter>
     </DialogContent></Dialog>
   );
 }

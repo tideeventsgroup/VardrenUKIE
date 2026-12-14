@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { database } from "./database";
 import { HttpError, provisionIdentity, requireLocalUser } from "./auth-session";
 import { requireStepUp } from "./secure-access";
@@ -50,14 +50,15 @@ export async function platformAction(headers: Headers, action: string, input: un
   switch (action) {
     case "platform.overview": {
       const started = Date.now();
-      const [{ data: companies, error }, { data: audit, error: auditError }] = await Promise.all([
+      const [{ data: companies, error }, { data: audit, error: auditError }, { data: support }] = await Promise.all([
         db.rpc("platform_company_overview", {}) as PromiseLike<{ data: unknown[] | null; error: unknown }>,
         db.from("platform_audit").select("id,at,actor_email,action,organization_name,detail").order("at", { ascending: false }).limit(40),
+        db.from("support_codes").select("id,organization_id,created_at,redeem_before,session_minutes,note,redeemed_by,redeemed_at,session_until,revoked_at").order("created_at", { ascending: false }).limit(30),
       ]);
       if (error || auditError) throw new Error("The overview could not be loaded.");
       // Health is limited to facts about the platform itself: no company data.
       const health = { databaseMs: Date.now() - started, chatSignalConfigured: (process.env.CHAT_SIGNAL_SECRET ?? "").length >= 32, platformAdmins: allowed().length, serverTime: new Date().toISOString() };
-      return { admin: { email: admin.email }, companies: companies ?? [], audit: audit ?? [], health };
+      return { admin: { email: admin.email }, companies: companies ?? [], audit: audit ?? [], support: support ?? [], health };
     }
     case "platform.createCompany": {
       await write();
@@ -108,6 +109,64 @@ export async function platformAction(headers: Headers, action: string, input: un
       await record(db, admin, "Company restored", target);
       return null;
     }
+    case "platform.createSupportCode": {
+      await write();
+      const body = company.extend({ minutes: z.number().int().min(15).max(240).default(60), note: z.string().trim().max(200).optional() }).parse(input);
+      const target = await load(body.id);
+      if (target.suspended_at) throw new HttpError(409, "Restore this company before giving support access.");
+      // 16 characters from an alphabet without look-alikes: about 80 bits, shown once and never stored.
+      const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+      const raw = Array.from({ length: 16 }, () => alphabet[randomInt(alphabet.length)]).join("");
+      const { error } = await db.from("support_codes").insert({ organization_id: target.id, code_hash: createHash("sha256").update(raw).digest("hex"), created_by: admin.id, redeem_before: new Date(Date.now() + 60 * 60_000).toISOString(), session_minutes: body.minutes, note: body.note ?? null });
+      if (error) throw new Error("The support code could not be created.");
+      await record(db, admin, "Support code created", target, { sessionMinutes: body.minutes, note: body.note ?? "" });
+      return { code: raw.match(/.{4}/g)!.join("-"), redeemWithinMinutes: 60, sessionMinutes: body.minutes };
+    }
+    case "platform.revokeSupport": {
+      await write();
+      const body = company.parse(input); // the support code's id
+      const { data: code } = await db.from("support_codes").select("id,organization_id").eq("id", body.id).maybeSingle();
+      if (!code) throw new HttpError(404, "Support code not found.");
+      const row = code as { id: string; organization_id: string };
+      const target = await load(row.organization_id);
+      const now = new Date().toISOString();
+      await db.from("support_codes").update({ revoked_at: now }).eq("id", row.id);
+      await db.from("organization_members").update({ disabled: true, support_until: now }).eq("organization_id", row.organization_id).eq("support_grant_id", row.id);
+      await record(db, admin, "Support access revoked", target, { code: row.id });
+      return null;
+    }
     default: throw new HttpError(404, "Not found.");
   }
+}
+
+/** A signed-in person with two-step sign-in turns a one-time code into a temporary admin membership of one company. */
+export async function redeemSupportCode(headers: Headers, rawCode: string): Promise<{ slug: string; until: string }> {
+  const session = await requireLocalUser(headers);
+  if (!session.user.twoFactorEnabled) throw new HttpError(403, "Turn on two-step sign-in before using a support code.", { code: "MFA_ENROLLMENT_REQUIRED" });
+  const { getLocalAuth } = await import("@/lib/local-auth/server");
+  const { countAttempt } = await import("./rate-limit");
+  const { database: limits } = await getLocalAuth();
+  if (await countAttempt(limits, "support-code:" + session.user.id, 15 * 60_000) > 6) throw new HttpError(429, "Too many attempts. Wait a few minutes.");
+  const normalised = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const refuse = () => new HttpError(400, "That code is not valid, has expired or was already used.");
+  if (normalised.length !== 16) throw refuse();
+  await provisionIdentity(session.user);
+  const db = database() as unknown as Db;
+  const hash = createHash("sha256").update(normalised).digest("hex");
+  const { data } = await db.from("support_codes").select("id,organization_id,redeem_before,session_minutes,redeemed_at,revoked_at").eq("code_hash", hash).maybeSingle();
+  const code = data as { id: string; organization_id: string; redeem_before: string; session_minutes: number; redeemed_at: string | null; revoked_at: string | null } | null;
+  if (!code || code.redeemed_at || code.revoked_at || Date.parse(code.redeem_before) < Date.now()) throw refuse();
+  const { data: org } = await db.from("organizations").select("id,slug,suspended_at").eq("id", code.organization_id).maybeSingle();
+  const company = org as { id: string; slug: string; suspended_at: string | null } | null;
+  if (!company || company.suspended_at) throw refuse();
+  const { data: existing } = await db.from("organization_members").select("user_id,support_grant_id").eq("organization_id", company.id).eq("user_id", session.user.id).maybeSingle();
+  if (existing) throw new HttpError(409, "This account already belongs to that company. Use your normal sign-in.");
+  const until = new Date(Date.now() + code.session_minutes * 60_000).toISOString();
+  // Claim the code first (single use); only the request that wins the claim gets a membership.
+  const { data: claimed } = await db.from("support_codes").update({ redeemed_by: session.user.id, redeemed_at: new Date().toISOString(), session_until: until }).eq("id", code.id).is("redeemed_at", null).is("revoked_at", null).select("id");
+  if (!claimed?.length) throw refuse();
+  const { error } = await db.from("organization_members").insert({ organization_id: company.id, user_id: session.user.id, role: "admin", role_id: "org-admin", site_ids: [], capabilities: [], qualifications: [], disabled: false, support_grant_id: code.id, support_until: until });
+  if (error) throw new Error("The support session could not be started.");
+  await db.from("platform_audit").insert({ actor_id: session.user.id, actor_email: String(session.user.email ?? "").toLowerCase(), action: "Support session started", organization_id: company.id, organization_name: null, detail: { until, code: code.id } });
+  return { slug: company.slug, until };
 }
