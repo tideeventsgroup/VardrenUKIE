@@ -3,8 +3,8 @@ import { roles } from "@/config/roles";
 import { environments } from "@/config/environments";
 import { incidentCategories } from "@/services/mock/data/ops";
 
-export const capabilityIds=["ops.core","ops.supervise","intel.read","intel.write","intel.approve","records.persons","evidence","security.ops","safety","events","medical.firstaid","medical.clinical","medical.medication","medical.review","command","reports","admin"] as const;
-export const roleIds=["security-officer","retail-crime-officer","door-supervisor","mobile-response","event-steward","event-security","first-aider","medical-responder","paramedic","control-operator","dispatcher","supervisor","ops-manager","clinical-lead","org-admin","operations-director","regional-manager","site-manager","intelligence-reviewer","investigator"] as const;
+export const capabilityIds=["ops.core","ops.supervise","intel.read","intel.write","intel.approve","records.persons","evidence","security.ops","safety","events","medical.firstaid","medical.clinical","medical.medication","medical.review","command","reports","admin","hr.directory","hr.manage","hr.cases","hr.health","hr.sensitive","workforce.read","workforce.manage","compliance.read","compliance.manage","recruitment","payroll.manage","clients.read","clients.manage","assets.manage","patrols.manage","documents.manage"] as const;
+export const roleIds=["security-officer","retail-crime-officer","door-supervisor","mobile-response","event-steward","event-security","first-aider","medical-responder","paramedic","control-operator","dispatcher","supervisor","ops-manager","clinical-lead","org-admin","operations-director","regional-manager","site-manager","intelligence-reviewer","investigator","hr-manager","scheduler","payroll-officer","recruiter","compliance-officer"] as const;
 export const qualifications=["SIA Security Guarding","SIA Door Supervision","SIA CCTV","First Aid at Work","FREC 3","FREC 4","Registered Paramedic","Registered Nurse","NEBOSH","None"] as const;
 export const environmentIds=environments.map((env)=>env.id) as [string,...string[]];
 export const notificationEvents=["incident.critical","emergency","evidence.requested","form.submitted","intel.pending","clinical.review"] as const;
@@ -24,7 +24,7 @@ export const adminSettingsSchema=z.object({
   showSpecialistApps:z.boolean().default(false),
   disabledApps:z.array(z.string().max(100)).max(200).default([]),
   terminology:z.partialRecord(z.enum(["site","sites","officer","officers","shift","incident","incidents","zone","subject","customer","control","patrol"]),z.string().trim().min(1).max(60)).default({}),
-  roleCapabilities:z.partialRecord(z.enum(roleIds),z.array(z.enum(capabilityIds)).max(30)).default(Object.fromEntries(roles.map((role)=>[role.id,role.id==="org-admin"?capabilityIds.filter((cap)=>!cap.startsWith("medical.")):role.caps])) as Record<typeof roleIds[number],typeof capabilityIds[number][]>),
+  roleCapabilities:z.partialRecord(z.enum(roleIds),z.array(z.enum(capabilityIds)).max(60)).default(Object.fromEntries(roles.map((role)=>[role.id,role.id==="org-admin"?capabilityIds.filter((cap)=>!cap.startsWith("medical.")&&!["hr.cases","hr.health","hr.sensitive"].includes(cap)):role.caps])) as Record<typeof roleIds[number],typeof capabilityIds[number][]>),
   forms:z.record(z.string().max(100),z.object({enabled:z.boolean(),approval:z.enum(["none","supervisor","clinical"])})).default({}),
   customForms:z.array(customFormSchema).max(100).default([]),
   categories:z.record(z.string().trim().min(1).max(80),z.array(z.string().trim().min(1).max(100)).min(1).max(100)).default(incidentCategories),

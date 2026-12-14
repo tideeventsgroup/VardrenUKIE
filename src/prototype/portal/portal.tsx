@@ -8,8 +8,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 import { cn } from "@/lib/utils";
 import {toCsv} from "@/lib/csv";
 import { ResponseReport } from "../communications/response-report";
-import { TopNav, PortalBottomBar, portalNav, type PortalSection } from "@/components/shell/top-nav";
-import { DesktopSidebar } from "../desktop/sidebar";
+import { TopNav, portalNav, type PortalSection } from "@/components/shell/top-nav";
 import { CommandMenu } from "../desktop/command-menu";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +33,8 @@ import { CommandApp } from "../command/command";
 import { AdminApp } from "./admin";
 import { CodesApp } from "./codes";
 import { InsightsApp } from "./insights";
-import { RegistersApp } from "../registers/registers-app";
+import { RegistersApp, requestRegisterTab } from "../registers/registers-app";
+import { SuiteWorkspace } from "../suite/workspace";
 import type { Incident, Intel } from "@/services/mock/data/ops";
 
 export function PortalApp() {
@@ -56,23 +56,29 @@ export function PortalApp() {
   return (
     <div className="flex h-full flex-col">
       <TopNav rail sections={visible} slot={D.sites.length > 1 ? <select aria-label="Site" value={s.siteId} onChange={(event) => s.setSiteId(event.target.value)} className="hidden h-8 max-w-48 rounded-md border border-border bg-surface px-2 text-xs md:block">{D.sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}</select> : null} operational={dataSource === "api"} unread={s.notifications.filter((item)=>!item.read).length} onSearch={()=>setCmdOpen(true)} onNotifications={()=>{s.setSurface("mobile");s.nav.reset("activity");}} active={s.portalSection} onChange={(x) => s.setPortalSection(x as never)} org={D.ORG.name} user={D.me.name} onProfile={()=>{s.setSurface("mobile");s.nav.reset("profile");}} onMobile={()=>{s.setSurface("mobile");s.nav.reset("home");}} onSignOut={async()=>{try{await s.flushWrites();await services.session.signOut();window.location.reload();}catch(error){toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."});}}} />
-      <div className="flex min-h-0 flex-1">
-      <DesktopSidebar visible={visible} onSearch={() => setCmdOpen(true)} />
       <CommandMenu open={cmdOpen} onOpenChange={setCmdOpen} visible={visible} />
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background">
-        {s.portalSection === "Overview" && <Overview />}
-        {s.portalSection === "Incidents" && <Incidents />}
-        {s.portalSection === "Daily occurrence" && <div className="mx-auto max-w-5xl"><Occurrence portal/></div>}
-        {s.portalSection === "Intelligence" && <Intelligence />}
-        {s.portalSection === "Communications" && <Connect />}
-        {s.portalSection === "Control" && <RegistersApp group="control" />}
-        {s.portalSection === "Records" && <RegistersApp group="records" />}
-        {s.portalSection === "Insights" && <InsightsApp />}
-        {s.portalSection === "Codes" && <CodesApp />}
-        {s.portalSection === "Administration" && <AdminApp />}
-      </div>
-      </div>
-      <PortalBottomBar active={s.portalSection} sections={visible} onChange={(x) => s.setPortalSection(x as never)} />
+      <SuiteWorkspace onSearch={() => setCmdOpen(true)} openMobile={(screen) => { s.setSurface("mobile"); s.nav.reset(screen as never); }} renderLegacy={(section, tab) => <LegacySection section={section as PortalSection} tab={tab} />} />
+    </div>
+  );
+}
+
+/** An existing module shown inside one of the suite applications. */
+function LegacySection({ section, tab }: { section: PortalSection; tab?: string }) {
+  const s = useVardren();
+  const setSection = s.setPortalSection;
+  React.useEffect(() => { if (tab && (section === "Control" || section === "Records")) requestRegisterTab(tab); setSection(section); }, [section, tab, setSection]);
+  return (
+    <div className="min-w-0">
+      {section === "Overview" && <Overview />}
+      {section === "Incidents" && <Incidents />}
+      {section === "Daily occurrence" && <div className="mx-auto max-w-5xl"><Occurrence portal/></div>}
+      {section === "Intelligence" && <Intelligence />}
+      {section === "Communications" && <Connect />}
+      {section === "Control" && <RegistersApp group="control" />}
+      {section === "Records" && <RegistersApp group="records" />}
+      {section === "Insights" && <InsightsApp />}
+      {section === "Codes" && <CodesApp />}
+      {section === "Administration" && <AdminApp />}
     </div>
   );
 }
