@@ -8,8 +8,8 @@ const ThemeContext = React.createContext<{ theme: Theme; setTheme: (t: Theme) =>
 /* Theme lives on <html data-theme>, set before paint by the inline script in layout.tsx. */
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
-const getSnapshot = (): Theme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-const getServerSnapshot = (): Theme => "light";
+const getSnapshot = (): Theme => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+const getServerSnapshot = (): Theme => "dark";
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);

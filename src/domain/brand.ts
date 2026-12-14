@@ -61,7 +61,7 @@ export function mix(colour: string, target: string, amount: number) {
 }
 
 const LIGHT_SURFACE = "#FFFFFF";
-const DARK_SURFACE = "#19191D";
+const DARK_SURFACE = "#0F1011";
 /** Brand colours must stay visible as interface elements (3:1) on the page surface in each theme. */
 export function brandProblems(config: BrandConfig): string[] {
   const problems: string[] = [];

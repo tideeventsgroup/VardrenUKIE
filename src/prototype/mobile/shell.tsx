@@ -44,7 +44,7 @@ export function MobileApp() {
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <Screen key={`${s.stack.length}-${s.screen.name}-${JSON.stringify(s.screen.params ?? {})}`} />
       </div>
-      {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <button onClick={() => setCreateOpen(true)} aria-label="Create record" aria-haspopup="dialog" className="absolute bottom-20 right-4 z-20 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary-hover"><Plus className="size-6" /></button>}
+      {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <button onClick={() => setCreateOpen(true)} aria-label="Create record" aria-haspopup="dialog" className="absolute bottom-24 right-4 z-20 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-md hover:bg-primary-hover"><Plus className="size-6" /></button>}
       {!(s.screen.name === "app" && s.screen.params?.mode === "new") && <BottomNav
         active={tabFor(root)} activityCount={s.sync.length + unread}
         onChange={(t) => (t === "create" ? setCreateOpen(true) : s.nav.reset(t))}

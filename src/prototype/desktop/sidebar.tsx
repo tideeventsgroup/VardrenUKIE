@@ -54,9 +54,9 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
   const toggleGroup = (id: string) => { const next = closed.includes(id) ? closed.filter((x) => x !== id) : [...closed, id]; setClosed(next); persist(CLOSED_GROUPS, JSON.stringify(next)); };
   const toggleSidebar = () => { setCollapsed(!collapsed); persist(COLLAPSED, collapsed ? "0" : "1"); };
   return (
-    <aside aria-label="Opero Desktop" className={cn("hidden shrink-0 flex-col border-r border-nav-border bg-nav text-nav-foreground transition-[width] duration-150 md:flex", collapsed ? "w-14" : "w-60")}>
+    <aside aria-label="Opero Desktop" className={cn("hidden shrink-0 flex-col border-r border-nav-border bg-nav text-nav-foreground transition-[width] duration-200 ease-out md:flex", collapsed ? "w-14" : "w-[15.5rem]")}>
       <div className={cn("flex h-12 items-center border-b border-nav-border", collapsed ? "justify-center" : "justify-between px-3")}>
-        {!collapsed && <Wordmark tenant tone="reverse" height={18} />}
+        {!collapsed && <Wordmark tenant tone="auto" height={18} />}
         <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} className="grid size-8 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground">{collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}</button>
       </div>
       <div className="p-2">
@@ -77,7 +77,7 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
                   const on = entry.id === activeEntry;
                   return (
                     <li key={entry.id}><button type="button" onClick={() => go(entry)} title={navName(entry)} aria-current={on ? "page" : undefined}
-                      className={cn("flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus", collapsed ? "justify-center" : "px-2", on ? "bg-nav-hover text-nav-foreground" : "text-nav-muted hover:bg-nav-hover hover:text-nav-foreground")}>
+                      className={cn("flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus", collapsed ? "justify-center" : "px-2", on ? "bg-nav-hover font-medium text-nav-foreground ring-1 ring-nav-border" : "text-nav-muted hover:bg-nav-hover hover:text-nav-foreground")}>
                       <entry.icon className={cn("size-4 shrink-0", on && "text-nav-active")} aria-hidden />{!collapsed && <span className="truncate">{navName(entry)}</span>}
                     </button></li>
                   );

@@ -13,8 +13,8 @@ const tabs: { id: BottomTab; label: string; Icon: React.ElementType }[] = [
 
 export function BottomNav({ active, onChange, activityCount, className }: { active: BottomTab; onChange: (t: BottomTab) => void; activityCount?: number; className?: string }) {
   return (
-    <nav aria-label="Primary" className={cn("border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]", className)}>
-      <ul className="grid grid-cols-4">
+    <nav aria-label="Primary" className={cn("px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-1", className)}>
+      <ul className="glass grid grid-cols-4 rounded-2xl border border-border-strong shadow-overlay">
         {tabs.map(({ id, label, Icon }) => {
           const isActive = active === id;
           return (
@@ -22,11 +22,11 @@ export function BottomNav({ active, onChange, activityCount, className }: { acti
               <button
                 onClick={() => onChange(id)}
                 aria-current={isActive ? "page" : undefined}
-                className={cn("relative flex h-16 min-h-12 w-full flex-col items-center justify-center gap-1 text-2xs font-medium", isActive ? "text-primary" : "text-fg-muted hover:text-fg")}
+                className={cn("relative flex h-14 min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl text-2xs font-medium transition-colors", isActive ? "text-fg" : "text-fg-muted hover:text-fg")}
               >
-                {isActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-b-full bg-primary" aria-hidden />}
+                {isActive && <span className="absolute inset-1 -z-10 rounded-xl bg-surface-hover" aria-hidden />}
                 <span className="relative">
-                  <Icon className="size-[22px]" strokeWidth={isActive ? 2.25 : 1.75} />
+                  <Icon className={cn("size-[22px]", isActive && "text-primary")} strokeWidth={isActive ? 2.1 : 1.6} />
                   {id === "more" && activityCount ? <span className="absolute -right-2 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">{activityCount}</span> : null}
                 </span>
                 {label}

@@ -24,7 +24,7 @@ export async function organizations(headers: Headers) {
   const { data: members, error } = await db.from("organization_members").select("organization_id").eq("user_id", user.id).eq("disabled",false);
   if (error) throw new Error("Could not load your organizations.");
   if (!members?.length) return [];
-  const { data, error: organizationError } = await db.from("organizations").select("id, name, slug").in("id", members.map((member) => member.organization_id)).order("name");
+  const { data, error: organizationError } = await db.from("organizations").select("id, name, slug, suspended_at").in("id", members.map((member) => member.organization_id)).order("name");
   if (organizationError) throw new Error("Could not load your organizations.");
   return data ?? [];
 }
@@ -38,6 +38,7 @@ export async function context(headers: Headers, organizationId?: string) {
   if (!organizationId && available.length > 1) throw new HttpError(409, "Choose your organization.", { code: "ORGANIZATION_REQUIRED", organizations: available });
   const organization = available.find((item) => item.id === organizationId) ?? (!organizationId ? available[0] : undefined);
   if (!organization) throw new HttpError(403, "You do not belong to this organization.");
+  if (organization.suspended_at) throw new HttpError(403, "This company's workspace is suspended. Contact Opero support.", { code: "ORG_SUSPENDED" });
   const db = database();
   const [{ data: member, error: memberError }, { data: profile, error: profileError }, { data: sites, error: siteError }] = await Promise.all([
     db.from("organization_members").select("*").eq("organization_id", organization.id).eq("user_id", user.id).single(),

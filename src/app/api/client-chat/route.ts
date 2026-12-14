@@ -29,6 +29,7 @@ export async function POST(request: Request) {
     const tokenHash = hashToken(body.token);
     const { data: client, error } = await db.from("chat_clients").select("id,organization_id,name,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
     const found = client as { id: string; organization_id: string; name: string; expires_at: string | null; revoked_at: string | null } | null;
+    if (found) { const { data: org } = await db.from("organizations").select("suspended_at").eq("id", found.organization_id).maybeSingle(); if ((org as { suspended_at: string | null } | null)?.suspended_at) throw unavailable(); }
     if (error || !found || found.revoked_at || (found.expires_at && Date.parse(found.expires_at) <= Date.now())) throw unavailable();
     const { data: membership } = await db.from("chat_members").select("channel_id").eq("organization_id", found.organization_id).eq("client_id", found.id).eq("member_kind", "client").is("left_at", null).maybeSingle();
     const channelId = (membership as { channel_id: string } | null)?.channel_id;
