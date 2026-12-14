@@ -36,13 +36,13 @@ export async function processMedia(file:Blob,mime:string,kind:string,input:unkno
   if(file.size<1||file.size>50*1024*1024)throw new MediaError(413,"Choose an original smaller than 50 MB.");
   if(!photo&&!audio&&!["bwv","cctv"].includes(kind))throw new MediaError(400,"Only images, audio and video can be processed here.");
   if((photo&&(options.mute||options.start||options.end))||(audio&&(options.faces||options.plates||options.regions.length)))throw new MediaError(400,"These operations do not apply to this media type.");
-  const directory=await mkdtemp(join(tmpdir(),"opero-redaction-"));
+  const directory=await mkdtemp(join(tmpdir(),"vardren-redaction-"));
   try {
     const source=join(directory,"original");
     await writeFile(source,Buffer.from(await file.arrayBuffer()),{mode:0o600});
     const result=join(directory,photo?"working.png":audio?"working.wav":"working.mp4");
     const config=join(directory,"options.json");
-    const python=process.env.OPERO_REDACTION_PYTHON??resolve(process.cwd(),".venv-redaction/bin/python");
+    const python=process.env.VARDREN_REDACTION_PYTHON??resolve(process.cwd(),".venv-redaction/bin/python");
     const ffmpeg=process.env.FFMPEG_PATH??"ffmpeg";
     const ffprobe=process.env.FFPROBE_PATH??"ffprobe";
     const processing:string[]=[];

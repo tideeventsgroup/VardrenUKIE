@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Prototype } from "@/prototype/prototype";
 import { isCompanyAddress } from "@/domain/tenant-address";
 
-export const metadata: Metadata = { title: "Opero · Sign in", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Vardren · Sign in", robots: { index: false, follow: false } };
 
 async function Company({ params }: { params: Promise<{ org: string }> }) {
   const { org } = await params;

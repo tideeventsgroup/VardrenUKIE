@@ -8,7 +8,7 @@ export function Messaging({ compact = false, className, initialId, initialIncide
   return <ChatApp compact={compact} className={className} initialIncident={initialIncident} onExit={onExit} />;
 }
 
-const incidentKey = "opero.chat.incident";
+const incidentKey = "vardren.chat.incident";
 /** Lets another screen ask messaging to open an incident's conversation, without a shared store. */
 export const requestIncidentChat = (ref: string) => { try { sessionStorage.setItem(incidentKey, ref); } catch { /* the list opens instead */ } };
 export const takeIncidentChat = () => { try { const ref = sessionStorage.getItem(incidentKey) ?? undefined; sessionStorage.removeItem(incidentKey); return ref; } catch { return undefined; } };

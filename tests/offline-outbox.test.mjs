@@ -11,7 +11,7 @@ test("pending records survive a module reload and stay scoped to the account", a
   const reopened=await import("../src/lib/offline-outbox.ts?reopened");
   assert.deepEqual((await reopened.readPending(scope,"notebook")).next,value.next);
   assert.equal(await readPending(crypto.randomUUID(),"notebook"),null);
-  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("opero-outbox-v1",1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open("vardren-outbox-v1",1);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
   const record=await new Promise((resolve,reject)=>{const request=db.transaction("pending").objectStore("pending").get(scope+":notebook");request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
   assert.equal(JSON.stringify(record).includes("Sensitive test-only"),false);
   assert.ok(record.ciphertext instanceof ArrayBuffer);
@@ -23,7 +23,7 @@ test("acknowledging an older write cannot erase a newer pending version", async 
   const second=await savePending(scope,"tasks",{previous:[],next:[{id:"one",done:true}]},first);
   await removePending(scope,"tasks",first);
   assert.equal((await readPending(scope,"tasks")).next[0].done,true);
-  await assert.rejects(savePending(scope,"tasks",{previous:[],next:[]},first),/Another Opero tab/);
+  await assert.rejects(savePending(scope,"tasks",{previous:[],next:[]},first),/Another Vardren tab/);
   await removePending(scope,"tasks",second);
   assert.equal(await readPending(scope,"tasks"),null);
 });

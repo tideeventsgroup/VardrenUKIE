@@ -23,7 +23,7 @@ const out = process.argv[3];
   let n = 0; const shot = async (name) => { await wait(300); await pg.screenshot({ path: `${out}/${String(++n).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 80 }); };
 
   await click('Mobile', 'nav button');
-  await click('Tag body-worn video in Opero Evidence');
+  await click('Tag body-worn video in Vardren Evidence');
   await scrollTo('Body-worn video to tag'); await shot('shift-untagged');
   await click('Tag to incident'); await shot('tag-dialog');
   await pg.evaluate(() => [...document.querySelectorAll('[role=dialog] li button')][0].click()); await wait(200);
@@ -56,10 +56,10 @@ const out = process.argv[3];
 
   // Statement production
   await click('Take a witness statement'); await click('Continue'); await click('Continue'); await pg.evaluate(() => { const l = [...document.querySelectorAll('label')].find((e) => e.textContent.includes('has been given this information')); l && l.querySelector('button[role=switch]').click(); }); await wait(250); await click('Information given');
-  await click('Continue'); await click('Add from Opero Evidence'); await wait(1000); await shot('stmt-picker');
+  await click('Continue'); await click('Add from Vardren Evidence'); await wait(1000); await shot('stmt-picker');
   await pg.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button')].filter((x) => !x.disabled).find((x) => x.textContent.trim() === 'Link' || x.textContent.trim() === 'Tag and link'); b && b.click(); }); await wait(800);
   await shot('stmt-production');
-  await click('Back'); const acct = await pg.evaluate(() => { const t = document.querySelector('textarea'); console.log('ACCT ' + (t ? t.value.slice(-220) : 'none')); return !!t && t.value.includes('held in Opero Evidence as EVD-'); });
+  await click('Back'); const acct = await pg.evaluate(() => { const t = document.querySelector('textarea'); console.log('ACCT ' + (t ? t.value.slice(-220) : 'none')); return !!t && t.value.includes('held in Vardren Evidence as EVD-'); });
   if (!acct) errs.push('NO production sentence');
 
   // Notebook

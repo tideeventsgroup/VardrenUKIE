@@ -8,20 +8,20 @@ import { cn } from "@/lib/utils";
 import type { PortalSection } from "@/components/shell/top-nav";
 import { launcherEntries } from "../portal/app-launcher";
 import { requestRegisterTab } from "../registers/registers-app";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { deskGroups, entryAllowed, type DeskEntry } from "./nav";
 
-const COLLAPSED = "opero.desk-collapsed", CLOSED_GROUPS = "opero.desk-groups", ACTIVE = "opero.desk-entry";
+const COLLAPSED = "vardren.desk-collapsed", CLOSED_GROUPS = "vardren.desk-groups", ACTIVE = "vardren.desk-entry";
 
 /** Open a destination in the desktop workspace. Shared by sidebar and command menu. */
 export function useDeskNavigate() {
-  const s = useOpero();
+  const s = useVardren();
   return React.useCallback((entry: DeskEntry) => {
     if (entry.section) {
       if (entry.tab && (entry.section === "Control" || entry.section === "Records")) requestRegisterTab(entry.tab);
       s.setPortalSection(entry.section);
       try { window.localStorage.setItem(ACTIVE, entry.id); } catch { /* preference only */ }
-      window.dispatchEvent(new CustomEvent("opero:desk-entry", { detail: entry.id }));
+      window.dispatchEvent(new CustomEvent("vardren:desk-entry", { detail: entry.id }));
     }
   }, [s]);
 }
@@ -30,7 +30,7 @@ export function useDeskNavigate() {
 export function DesktopSidebar({ visible, onSearch }: { visible: readonly PortalSection[]; onSearch: () => void }) {
   const brand = useBrand();
   const navName = (entry: DeskEntry) => (navLabelKey[entry.id] && brand?.labels?.[navLabelKey[entry.id]]?.trim()) || entry.name;
-  const s = useOpero();
+  const s = useVardren();
   const go = useDeskNavigate();
   const [collapsed, setCollapsed] = React.useState(false);
   const [closed, setClosed] = React.useState<string[]>([]);
@@ -42,8 +42,8 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
       setActiveId(window.localStorage.getItem(ACTIVE) ?? "");
     } catch { /* preferences only */ }
     const onEntry = (event: Event) => setActiveId(String((event as CustomEvent).detail ?? ""));
-    window.addEventListener("opero:desk-entry", onEntry);
-    return () => window.removeEventListener("opero:desk-entry", onEntry);
+    window.addEventListener("vardren:desk-entry", onEntry);
+    return () => window.removeEventListener("vardren:desk-entry", onEntry);
   }, []);
   const can = s.can as (capability: string) => boolean;
   const byId = new Map(launcherEntries.map((entry) => [entry.id, entry]));
@@ -54,7 +54,7 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
   const toggleGroup = (id: string) => { const next = closed.includes(id) ? closed.filter((x) => x !== id) : [...closed, id]; setClosed(next); persist(CLOSED_GROUPS, JSON.stringify(next)); };
   const toggleSidebar = () => { setCollapsed(!collapsed); persist(COLLAPSED, collapsed ? "0" : "1"); };
   return (
-    <aside aria-label="Opero Desktop" className={cn("hidden shrink-0 flex-col border-r border-nav-border bg-nav text-nav-foreground transition-[width] duration-200 ease-out md:flex", collapsed ? "w-14" : "w-[15.5rem]")}>
+    <aside aria-label="Vardren Desktop" className={cn("hidden shrink-0 flex-col border-r border-nav-border bg-nav text-nav-foreground transition-[width] duration-200 ease-out md:flex", collapsed ? "w-14" : "w-[15.5rem]")}>
       <div className={cn("flex h-12 items-center border-b border-nav-border", collapsed ? "justify-center" : "justify-between px-3")}>
         {!collapsed && <Wordmark tenant tone="auto" height={18} />}
         <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} className="grid size-8 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground">{collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}</button>

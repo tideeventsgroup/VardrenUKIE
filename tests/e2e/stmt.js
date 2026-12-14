@@ -31,7 +31,7 @@ const out = process.argv[3] || '/tmp/shots3';
   await wait(200); await shot('advokate');
   await click('Add to statement'); await wait(300);
   await click('Continue'); await shot('exhibits');
-  await click('Add from Opero Evidence'); await wait(900); await pg.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button')].filter((x) => !x.disabled).find((x) => x.textContent.trim() === 'Link' || x.textContent.trim() === 'Tag and link'); b && b.click(); }); await wait(700); await shot('exhibit-added');
+  await click('Add from Vardren Evidence'); await wait(900); await pg.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button')].filter((x) => !x.disabled).find((x) => x.textContent.trim() === 'Link' || x.textContent.trim() === 'Tag and link'); b && b.click(); }); await wait(700); await shot('exhibit-added');
   await click('Continue'); await shot('readback');
   if (process.argv[4]==='ew') { await click('Witness initials page 1'); } else { await pg.evaluate(() => { const l=[...document.querySelectorAll('label')].find((e)=>e.textContent.includes('accurate record')); l?.querySelector('button[role=switch]')?.click(); }); await wait(200); } await shot('readback-initialled');
   await click('Read back complete'); await sign(); await click('Apply signature'); await click('Apply signature'); await shot('signatures');

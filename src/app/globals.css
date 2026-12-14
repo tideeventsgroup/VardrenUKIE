@@ -58,10 +58,10 @@
   --color-nav-active: var(--nav-active);
   --color-nav-border: var(--nav-border);
 
-  --color-light-blue: var(--opero-light-blue);
-  --color-electric-blue: var(--opero-electric-blue);
+  --color-light-blue: var(--vardren-light-blue);
+  --color-electric-blue: var(--vardren-electric-blue);
   --color-navy-700: var(--navy-700);
-  --color-navy: var(--opero-midnight-navy);
+  --color-navy: var(--vardren-midnight-navy);
   --color-deep-navy: #080F1F;
   --color-glow: var(--glow);
   --color-chart-1: var(--chart-1);
@@ -79,7 +79,7 @@
   --shadow-overlay: var(--shadow-overlay);
 
   --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-brand: "Poppins", "Inter Variable", ui-sans-serif, sans-serif;
+  --font-brand: "Geist Variable", "Geist", ui-sans-serif, sans-serif;
   --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 
   /* Compact, legible type scale (px / line-height) */

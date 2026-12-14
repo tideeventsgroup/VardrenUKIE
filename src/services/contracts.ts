@@ -63,7 +63,7 @@ export interface OperationalStateService {
 }
 
 /**
- * Opero Evidence: Opero's own digital evidence store. Originals are hashed on upload and never
+ * Vardren Evidence: Vardren's own digital evidence store. Originals are hashed on upload and never
  * changed; redaction creates working copies; every action is added to the chain of custody.
  */
 export interface EvidenceService {
@@ -73,7 +73,7 @@ export interface EvidenceService {
   recordAction(ref: string, action: string): Promise<void>;
   /** Recent items recorded or uploaded by this officer, plus public uploads for their incidents. */
   recent(input: { owner: string }): Promise<Evidence[]>;
-  /** Find one item by its Opero evidence reference (EVD-…). */
+  /** Find one item by its Vardren evidence reference (EVD-…). */
   get(ref: string): Promise<Evidence | null>;
   /** Tag an item to an incident with categories (sets retention). */
   tag(ref: string, input: { incident: string; categories: string[] }): Promise<Evidence>;
@@ -84,7 +84,7 @@ export interface EvidenceService {
   create(input: { file: File; title: string; kind: Evidence["kind"]; siteId: string; incident?: string; categories: string[]; source?:"external-link" }): Promise<Evidence>;
 }
 
-export interface OperoServices {
+export interface VardrenServices {
   admin: {
     get():Promise<AdminSnapshot>;
     save(input:{revision:number;settings:AdminSettings;name:string}):Promise<AdminSnapshot>;

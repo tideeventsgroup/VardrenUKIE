@@ -1,5 +1,5 @@
 /**
- * Opero Records: one record per real-world person, vehicle, location, organisation or item of property,
+ * Vardren Records: one record per real-world person, vehicle, location, organisation or item of property,
  * linked to every incident, notebook entry, statement and evidence item they appear in.
  * Modelled on how police records systems (NEC Connect, Niche RMS) keep a single "POLE" record
  * (People, Objects, Locations, Events), adapted for private security companies.
@@ -50,9 +50,9 @@ export const reviews: Review[] = [];
 
 /** Tasks a record creates when it is approved (NEC: "each new record gets to work immediately, triggering tasks"). */
 export const TRIGGERS: Record<string, string[]> = {
-  Theft: ["Ask the store for CCTV within 1 hour", "Check Opero Records for the subject's description", "Consider an exclusion notice", "Send the weekly client summary entry"],
+  Theft: ["Ask the store for CCTV within 1 hour", "Check Vardren Records for the subject's description", "Consider an exclusion notice", "Send the weekly client summary entry"],
   Assault: ["Check welfare of staff involved", "Preserve body-worn video", "Review flags on the subject's record"],
-  default: ["Check people and places are linked to Opero Records"],
+  default: ["Check people and places are linked to Vardren Records"],
 };
 
 /** Standard reports (both products ship hundreds; these are the security-company essentials). */

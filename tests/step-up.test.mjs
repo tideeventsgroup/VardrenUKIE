@@ -20,7 +20,7 @@ test("sensitive administrative actions require a fresh PIN confirmation on the s
 test("step-up grants are short-lived, per session, and cleared after too many wrong PINs", () => {
   assert.match(access, /STEP_UP_MS = 5 \* 60_000/);
   assert.match(access, /session_id=\? AND user_id=\?/);
-  assert.match(access, /DELETE FROM opero_stepups WHERE session_id=\?/);
+  assert.match(access, /DELETE FROM vardren_stepups WHERE session_id=\?/);
   assert.match(access, /code: "STEP_UP_REQUIRED"/);
   assert.match(access, /code: "STEP_UP_NO_PIN"/);
 });

@@ -9,7 +9,7 @@ const sourceFiles = walk(join(root, "src")).filter((file) => /\.(ts|tsx)$/.test(
 const migrations = readdirSync(join(root, "supabase/migrations")).filter((name) => name.endsWith(".sql")).map((name) => [name, readFileSync(join(root, "supabase/migrations", name), "utf8")]);
 const allSql = migrations.map(([, sql]) => sql).join("\n");
 
-const orgTables = ["audit_events", "chat_channels", "chat_clients", "chat_settings", "communication_reads", "document_versions", "emergency_alerts", "escalation_notices", "evidence_custody_events", "evidence_items", "evidence_shares", "form_submissions", "incidents", "notebook_entries", "operational_records", "opero_integration_secrets", "organization_members", "organization_settings", "push_subscriptions", "record_links", "record_registry", "reference_sequences", "retention_review_runs", "shifts", "sites", "chat_messages", "tenant_brand_assets", "tenant_brand_audit", "tenant_brand_versions", "tenant_entitlements", "tenant_reference_formats", "chat_members", "chat_message_revisions", "chat_pins", "chat_reactions", "chat_reads"];
+const orgTables = ["audit_events", "chat_channels", "chat_clients", "chat_settings", "communication_reads", "document_versions", "emergency_alerts", "escalation_notices", "evidence_custody_events", "evidence_items", "evidence_shares", "form_submissions", "incidents", "notebook_entries", "operational_records", "vardren_integration_secrets", "organization_members", "organization_settings", "push_subscriptions", "record_links", "record_registry", "reference_sequences", "retention_review_runs", "shifts", "sites", "chat_messages", "tenant_brand_assets", "tenant_brand_audit", "tenant_brand_versions", "tenant_entitlements", "tenant_reference_formats", "chat_members", "chat_message_revisions", "chat_pins", "chat_reactions", "chat_reads"];
 // Lookups by an unguessable token (the link itself is the credential); the organisation then comes from the row, never from the caller.
 const tokenLookups = [/statement_approvals"\)\.select\([^)]*\)\.eq\("token_hash"/, /organization_invites"\)\.select\("\*"\)\.eq\("token_hash"/];
 
@@ -100,7 +100,7 @@ test("a company's address decides its brand and its workspace; nothing remembere
   const runtime = readFileSync(join(root, "src/components/brand/brand-runtime.tsx"), "utf8");
   assert.match(runtime, /companyFromLocation\(location\.pathname, location\.search\)/);
   assert.doesNotMatch(runtime, /localStorage/);
-  assert.doesNotMatch(readFileSync(join(root, "src/lib/brand-store.ts"), "utf8"), /opero\.brand\.org/);
+  assert.doesNotMatch(readFileSync(join(root, "src/lib/brand-store.ts"), "utf8"), /vardren\.brand\.org/);
   const api = readFileSync(join(root, "src/services/api/index.ts"), "utf8");
   assert.match(api, /does not have access to that company/);
   // Every top-level route folder must be reserved, otherwise a company could claim its name.
@@ -138,7 +138,7 @@ test("remote support is one-time, short, single-person, labelled and ends by its
   assert.match(platform, /twoFactorEnabled/);                                            // redeemer needs two-step sign-in
   assert.match(platform, /already belongs to that company/);                              // never overlays a real member
   const context = readFileSync(join(root, "src/server/context.ts"), "utf8");
-  assert.match(context, /SUPPORT_ENDED/); assert.match(context, /\[Opero support\]/);
+  assert.match(context, /SUPPORT_ENDED/); assert.match(context, /\[Vardren support\]/);
   const sql = readFileSync(join(root, "supabase/migrations/20261214040000_support_access.sql"), "utf8");
   assert.match(sql, /session_minutes between 15 and 240/); assert.doesNotMatch(sql, /grant [^;]*to (anon|authenticated|public)/i);
   assert.doesNotMatch(readFileSync(join(root, "src/server/platform.ts"), "utf8"), /password|pin\s*=\s*["'0-9]/i);

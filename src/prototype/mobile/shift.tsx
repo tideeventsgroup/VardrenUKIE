@@ -13,7 +13,7 @@ import { Ref, Timestamp } from "@/components/ui/ref";
 import { SyncBadge } from "@/components/ui/status";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { useOpero, D, type Submission } from "../store";
+import { useVardren, D, type Submission } from "../store";
 import { Body, ScreenHeader, SectionTitle } from "./kit";
 import { EvidenceCard, useUntaggedBwv, TagDialog } from "../evidence/vault";
 import type { Evidence } from "@/services/mock/data/ops";
@@ -23,7 +23,7 @@ const stateLabel: Record<Submission["state"], string> = {
 };
 
 export function ShiftFolder() {
-  const s = useOpero();
+  const s = useVardren();
   const [handover, setHandover] = React.useState<Submission | null>(null);
   const [endOpen, setEndOpen] = React.useState(false);
   const [tagging, setTagging] = React.useState<Evidence | null>(null);
@@ -109,7 +109,7 @@ export function ShiftFolder() {
 }
 
 function HandoverDialog({ doc, onClose }: { doc: Submission | null; onClose: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [to, setTo] = React.useState<string | null>(null);
   const colleagues = D.staff.filter((p) => p.siteId === s.siteId && p.id !== D.me.id);
   return (
@@ -139,7 +139,7 @@ function HandoverDialog({ doc, onClose }: { doc: Submission | null; onClose: () 
 }
 
 export function EndShiftDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const untagged = useUntaggedBwv();
   const queued = s.sync.filter((x) => x.state === "queued").length;
   const end = () => {

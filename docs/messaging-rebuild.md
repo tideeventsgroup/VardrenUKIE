@@ -1,6 +1,6 @@
-# Opero messaging rebuild: design
+# Vardren messaging rebuild: design
 
-Status: proposal, nothing built yet. Audience: staff and clients (external guests) of each security company on Opero.
+Status: proposal, nothing built yet. Audience: staff and clients (external guests) of each security company on Vardren.
 
 ## 1. Why rebuild
 
@@ -13,7 +13,7 @@ What exists today, from reading the code and the live database:
 - The old escalation job (`server/escalation-job.ts`) is built on acknowledgement state held in message JSON. Acknowledgements are being dropped from messaging (Kyle, 2026-12-13), so this job is retired at cut-over.
 - Production is small: 5 channels, 18 messages. Migration risk is low and now is the cheapest time to change the model.
 
-Kept as is: account-id sender identity, per-site and restricted-channel rules (`domain/channel-access.ts`), attachments in the `opero-evidence` bucket, Web Push (VAPID), escalation levels, step-up PIN, audit log.
+Kept as is: account-id sender identity, per-site and restricted-channel rules (`domain/channel-access.ts`), attachments in the `vardren-evidence` bucket, Web Push (VAPID), escalation levels, step-up PIN, audit log.
 
 ## 2. Principles
 
@@ -53,7 +53,7 @@ All tables are organisation-scoped, have RLS enabled, no access for `anon` / `au
 2. Topics are per member, named with an HMAC of the member id and an app secret, so they cannot be guessed. Staff and clients use the same mechanism (a client's topic is derived from its client id). The browser subscribes with the project's publishable key.
 3. On an event, or on reconnect, or when the tab becomes visible, the client calls `messages.since(channel, after_seq)` and gets only what that person may see.
 4. The 20 second poll stays as a fallback if the socket is down.
-5. Check before building: the project must allow public Realtime channels (private channels need Supabase-issued sign-in tokens, which Opero's own sign-in does not produce). The payload contains no message text and the topic is unguessable.
+5. Check before building: the project must allow public Realtime channels (private channels need Supabase-issued sign-in tokens, which Vardren's own sign-in does not produce). The payload contains no message text and the topic is unguessable.
 6. Plan limits: the Pro plan allows 500 concurrent connections (10,000 without a spend cap), far above current need.
 
 ## 6. Reliability and operations
@@ -90,5 +90,5 @@ Still open: default retention period (needs advice), and whether a client link c
 - Phase 3 (staff): `src/prototype/chat/` is the new screen; `chat.*` actions cover people, direct, group, incident, files, send (including emergency alerts and broadcasts).
 - Phase 4 (clients): `/api/client-chat` and `/client` give each client organisation one revocable, expiring link. Clients only see shared messages, staff appear as "Security team".
 - Phase 5 (cut-over): portal, mobile and control room use `Messaging`, which uses the new chat for the live workspace and keeps the old screen for offline demo data. The old client feed and escalation check are retired. `supabase/migrations/20261213060000_retire_escalation_job.sql.pending` is applied at cut-over.
-- Phase 6: per-organisation retention (default: keep everything), holds, integrity check, export. Nightly job `opero-chat-retention`.
+- Phase 6: per-organisation retention (default: keep everything), holds, integrity check, export. Nightly job `vardren-chat-retention`.
 - Voice is deliberately not built.

@@ -1,7 +1,7 @@
 const maxBytes=50*1024*1024;
 const videoTypes:Record<string,string>={"video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 
-/** Downloads a user-supplied HTTPS video in the browser; the link is never sent to Opero. */
+/** Downloads a user-supplied HTTPS video in the browser; the link is never sent to Vardren. */
 export async function loadRemoteVideo(link:string,request:typeof fetch=fetch):Promise<File>{
   let url:URL;try{url=new URL(link);}catch{throw new Error("Enter a valid HTTPS download link.");}
   if(url.protocol!=="https:"||url.username||url.password)throw new Error("Use an HTTPS link without a username or password in the address.");

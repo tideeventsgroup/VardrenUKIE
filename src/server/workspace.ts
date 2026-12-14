@@ -321,10 +321,10 @@ export async function workspaceAction(headers: Headers, action: string, input: u
     case "links.add": {
       requireCapability(ctx,"ops.core");
       const body=z.object({from:z.string().max(60),to:z.string().max(60),relation:z.string().regex(/^[a-z-]{2,40}$/).default("related")}).parse(input);
-      if(!looseReferencePattern.test(body.from)||!looseReferencePattern.test(body.to))throw new HttpError(400,"Both records need a valid Opero reference.");
+      if(!looseReferencePattern.test(body.from)||!looseReferencePattern.test(body.to))throw new HttpError(400,"Both records need a valid Vardren reference.");
       const registry=ctx.db as unknown as {from(table:string):{select(cols:string):{eq(col:string,value:string):{in(col:string,values:string[]):Promise<{data:{reference:string}[]|null}>}}}};
       const {data:known}=await registry.from("record_registry").select("reference").eq("organization_id",ctx.organization.id).in("reference",[body.from,body.to]);
-      if(![body.from,body.to].every((reference)=>known?.some((row)=>row.reference===reference)))throw new HttpError(400,"Both references must be Opero references issued to your organization.");
+      if(![body.from,body.to].every((reference)=>known?.some((row)=>row.reference===reference)))throw new HttpError(400,"Both references must be Vardren references issued to your organization.");
       const loose=ctx.db as unknown as {from(table:string):{insert(row:Record<string,unknown>):Promise<{error:{code?:string;message:string}|null}>}};
       const {error}=await loose.from("record_links").insert({organization_id:ctx.organization.id,from_reference:body.from,to_reference:body.to,relation:body.relation,created_by:ctx.user.id});
       if(error&&error.code!=="23505")throw new HttpError(409,"The link could not be saved.");
@@ -334,7 +334,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
     case "links.list": {
       requireCapability(ctx,"ops.core");
       const body=z.object({reference:z.string().max(60)}).parse(input);
-      if(!looseReferencePattern.test(body.reference))throw new HttpError(400,"Enter a valid Opero reference.");
+      if(!looseReferencePattern.test(body.reference))throw new HttpError(400,"Enter a valid Vardren reference.");
       const loose=ctx.db as unknown as {from(table:string):{select(cols:string):{eq(col:string,value:string):{or(filter:string):{limit(count:number):Promise<{data:Record<string,string>[]|null;error:{message:string}|null}>}}}}};
       const {data,error}=await loose.from("record_links").select("from_reference,to_reference,relation,created_at").eq("organization_id",ctx.organization.id).or(`from_reference.eq.${body.reference},to_reference.eq.${body.reference}`).limit(200);
       if(error)throw new HttpError(409,"Links could not be loaded.");
@@ -354,7 +354,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const file=z.object({path:z.string().max(500),name:z.string().min(1).max(160)}).safeParse(payload.file);
       if(!file.success||!file.data.path.startsWith(ctx.organization.id+"/messages/"))throw new HttpError(404,"Attachment not found.");
       // Previews are served inline so images and PDFs render in the chat; downloads keep their file name.
-      const {data,error:signError}=await ctx.db.storage.from("opero-evidence").createSignedUrl(file.data.path,purpose==="download"?60:300,purpose==="download"?{download:file.data.name}:undefined);
+      const {data,error:signError}=await ctx.db.storage.from("vardren-evidence").createSignedUrl(file.data.path,purpose==="download"?60:300,purpose==="download"?{download:file.data.name}:undefined);
       if(signError||!data)throw new HttpError(500,"Could not prepare the attachment.");
       if(purpose!=="thumbnail")await audit(ctx,purpose==="preview"?"Message attachment previewed":"Message attachment downloaded","message",reference);
       return {url:data.signedUrl};
@@ -398,7 +398,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const info=new Map((members??[]).map((member)=>{const roleId=(member.role_id??({admin:"org-admin",supervisor:"supervisor",controller:"control-operator",officer:"security-officer"} as Record<string,string>)[member.role]) as RoleId;return [member.user_id,{role:roles.find((item)=>item.id===roleId)?.name??"Team member",siteIds:(member.site_ids??[]).filter((id:string)=>visible.has(id))}];}));
       if(!ids.length)return [];
       const {data:profiles,error:profileError}=await ctx.db.from("profiles").select("id,full_name").in("id",ids).order("full_name");check(profileError);
-      return (profiles??[]).map((profile)=>({id:profile.id,name:profile.full_name||"Opero user",role:info.get(profile.id)?.role,siteIds:info.get(profile.id)?.siteIds??[]}));
+      return (profiles??[]).map((profile)=>({id:profile.id,name:profile.full_name||"Vardren user",role:info.get(profile.id)?.role,siteIds:info.get(profile.id)?.siteIds??[]}));
     }
     case "communications.startGroup": {
       requireCapability(ctx,"ops.core");if(ctx.settings.disabledApps.includes("comms"))throw new HttpError(403,"Communications are disabled.");
@@ -427,7 +427,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       ]);check(memberError);check(profileError);
       if(!member||!profile)throw new HttpError(404,"That person is not available in this organisation.");
       const id=directChannelReference(ctx.organization.id,ctx.user.id,peerId);
-      const payload={id,name:`${ctx.officer.name} · ${profile.full_name||"Opero user"}`,kind:"direct",participantIds:[ctx.user.id,peerId].sort(),restricted:false,unread:0};
+      const payload={id,name:`${ctx.officer.name} · ${profile.full_name||"Vardren user"}`,kind:"direct",participantIds:[ctx.user.id,peerId].sort(),restricted:false,unread:0};
       const {data:inserted,error:insertError}=await ctx.db.from("operational_records").insert({organization_id:ctx.organization.id,record_type:"channels",reference:id,payload,created_by:ctx.user.id}).select("payload").maybeSingle();
       if(insertError&&insertError.code!=="23505")check(insertError);
       if(inserted){await audit(ctx,"Direct channel created","channel",id);return inserted.payload;}
@@ -482,7 +482,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const {data:row,error}=await ctx.db.from("operational_records").select("payload,created_by").eq("organization_id",ctx.organization.id).eq("record_type","documents").eq("reference",reference).maybeSingle();check(error);
       if(!row||!canReadRecord(ctx,"documents",row.payload as Record<string,unknown>,row.created_by))throw new HttpError(404,"Document not found.");
       const doc=documentSchema.safeParse(row.payload);if(!doc.success||!doc.data.attachment||!doc.data.attachment.path.startsWith(ctx.organization.id+"/documents/"))throw new HttpError(404,"Document file not found.");
-      const {data,error:signError}=await ctx.db.storage.from("opero-evidence").createSignedUrl(doc.data.attachment.path,60,{download:doc.data.attachment.name});
+      const {data,error:signError}=await ctx.db.storage.from("vardren-evidence").createSignedUrl(doc.data.attachment.path,60,{download:doc.data.attachment.name});
       if(signError||!data)throw new HttpError(500,"Could not prepare the download.");
       await audit(ctx,"Document file downloaded","document",reference);return {url:data.signedUrl};
     }

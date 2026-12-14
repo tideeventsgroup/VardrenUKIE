@@ -1,6 +1,6 @@
-/* Opero service worker. Keeps the app installable and gives a clear offline page.
+/* Vardren service worker. Keeps the app installable and gives a clear offline page.
    It never caches API responses or signed-in pages, so nobody sees another person's data. */
-const VERSION = "opero-v1";
+const VERSION = "vardren-v1";
 const STATIC = `${VERSION}-static`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png", "/manifest.webmanifest"];
 
@@ -40,9 +40,9 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (error) { data = {}; }
-  event.waitUntil(self.registration.showNotification(data.title || "Opero", {
-    body: data.body || "Open Opero to review.", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
-    tag: "opero-alert", renotify: true, requireInteraction: Boolean(data.urgent),
+  event.waitUntil(self.registration.showNotification(data.title || "Vardren", {
+    body: data.body || "Open Vardren to review.", icon: "/icons/icon-192.png", badge: "/icons/icon-192.png",
+    tag: "vardren-alert", renotify: true, requireInteraction: Boolean(data.urgent),
   }));
 });
 

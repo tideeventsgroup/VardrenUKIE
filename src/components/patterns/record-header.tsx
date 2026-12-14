@@ -9,7 +9,7 @@ import { toast } from "@/components/ui/toast";
 export type RecordAction = { label: string; run: () => void; tone?: "critical" };
 
 /**
- * One header for every record panel in Opero: reference, title, status chips, an actions menu and close.
+ * One header for every record panel in Vardren: reference, title, status chips, an actions menu and close.
  * Using the same header everywhere keeps the reference and the actions where people expect them.
  */
 export function RecordHeader({ reference, title, kind, chips, actions = [], onClose }: { reference: string; title: string; kind?: string; chips?: React.ReactNode; actions?: RecordAction[]; onClose: () => void }) {

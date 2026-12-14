@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   try {
     const origin = request.headers.get("origin");
     const expected = new URL(process.env.BETTER_AUTH_URL ?? request.url).origin;
-    if (origin !== expected) throw new HttpError(403, "This request must come from the Opero website.");
+    if (origin !== expected) throw new HttpError(403, "This request must come from the Vardren website.");
     const body = schema.parse(JSON.parse(new TextDecoder().decode(await readLimitedBody(request, 20_000))));
     if (body.website) return Response.json({ ok: true }, { headers }); // silently drop bots
     const { database } = await getLocalAuth();
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (await countAttempt(database, "contact:" + client, 3600_000) > 5) throw new HttpError(429, "Too many requests. Please try again later.");
     if (await countAttempt(database, "contact:global", 3600_000) > 200) throw new HttpError(429, "We are receiving a lot of requests. Please try again later.");
     await database.run(
-      "INSERT INTO opero_demo_requests(name,email,company,role,company_size,message) VALUES(?,?,?,?,?,?)",
+      "INSERT INTO vardren_demo_requests(name,email,company,role,company_size,message) VALUES(?,?,?,?,?,?)",
       [body.name, body.email.toLowerCase(), body.company, body.role || null, body.size ?? null, body.message || null]);
     return Response.json({ ok: true }, { headers });
   } catch (error) {

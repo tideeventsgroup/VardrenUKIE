@@ -8,7 +8,7 @@ import { chatUpload } from "@/services/api";
 import { MentionDialog } from "./dialogs";
 import type { ChatChannel, ChatMessage, Person, Pending } from "./types";
 
-const drafts = (channelId: string) => "opero.chat.draft." + channelId;
+const drafts = (channelId: string) => "vardren.chat.draft." + channelId;
 const readDraft = (channelId: string) => { try { return localStorage.getItem(drafts(channelId)) ?? ""; } catch { return ""; } };
 const writeDraft = (channelId: string, text: string) => { try { if (text) localStorage.setItem(drafts(channelId), text); else localStorage.removeItem(drafts(channelId)); } catch { /* storage unavailable */ } };
 

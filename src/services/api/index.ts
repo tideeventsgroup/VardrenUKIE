@@ -1,4 +1,4 @@
-import type { OperoServices, WorkspaceSession } from "../contracts";
+import type { VardrenServices, WorkspaceSession } from "../contracts";
 import { requestStepUp } from "@/lib/step-up";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
@@ -23,12 +23,12 @@ async function sendFile(url: string, file: File, metadata: Record<string, unknow
   return body.result;
 }
 
-const selectionKey = "opero.selected-organization";
+const selectionKey = "vardren.selected-organization";
 const selectedOrganization = () => typeof window === "undefined" ? undefined : sessionStorage.getItem(selectionKey) ?? undefined;
 
 async function rpc<T>(action: string, input: unknown = null, scope?:string, retried = false): Promise<T> {
-  const response = await fetch("/api/opero", {
-    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json",...((action==="statements.approvalStatus"||action==="communications.snapshot"||action==="occurrences.recent"||action==="communications.markRead"||action==="chat.since"||action==="chat.channels"||action==="chat.read"||action==="chat.topic")?{"x-opero-background":"1"}:{}) },
+  const response = await fetch("/api/vardren", {
+    method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json",...((action==="statements.approvalStatus"||action==="communications.snapshot"||action==="occurrences.recent"||action==="communications.markRead"||action==="chat.since"||action==="chat.channels"||action==="chat.read"||action==="chat.topic")?{"x-vardren-background":"1"}:{}) },
     body: JSON.stringify({ action, organizationId: scope?.split("/")[0]??selectedOrganization(), expectedUserId:scope?.split("/")[1], input }),
   });
   const body = await response.json();
@@ -37,9 +37,9 @@ async function rpc<T>(action: string, input: unknown = null, scope?:string, retr
     if (body.details?.code === "SYNC_CONFLICT") throw new SyncConflictError(body.details.collection,body.details.reference,body.details.remote);
     if(body.details?.code==="MFA_ENROLLMENT_REQUIRED")throw new MfaEnrollmentRequired();
     if(body.details?.code==="STEP_UP_REQUIRED"&&!retried&&typeof window!=="undefined"){await requestStepUp();return rpc<T>(action,input,scope,true);}
-    if(body.details?.code==="STEP_UP_NO_PIN"&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:set-pin"));
-    if(body.details?.code==="DEVICE_LOCKED"&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:locked"));
-    if(response.status===401&&typeof window!=="undefined")window.dispatchEvent(new Event("opero:session-expired"));
+    if(body.details?.code==="STEP_UP_NO_PIN"&&typeof window!=="undefined")window.dispatchEvent(new Event("vardren:set-pin"));
+    if(body.details?.code==="DEVICE_LOCKED"&&typeof window!=="undefined")window.dispatchEvent(new Event("vardren:locked"));
+    if(response.status===401&&typeof window!=="undefined")window.dispatchEvent(new Event("vardren:session-expired"));
     throw new Error(body.error ?? "The operation could not be completed.");
   }
   return body.result as T;
@@ -58,16 +58,16 @@ async function finishSignIn(email: string, organizationId?: string): Promise<Wor
     if (!match) throw new Error("This account does not have access to that company.");
     chosen = match.id;
   }
-  const raw = localStorage.getItem("opero.pending-organization-setup");
+  const raw = localStorage.getItem("vardren.pending-organization-setup");
   if (!organizations.length && raw) {
     let setup: { email: string; name: string; slug: string; siteName: string; siteCode: string };
-    try { setup = JSON.parse(raw); } catch { localStorage.removeItem("opero.pending-organization-setup"); throw new Error("Please start organization setup again."); }
+    try { setup = JSON.parse(raw); } catch { localStorage.removeItem("vardren.pending-organization-setup"); throw new Error("Please start organization setup again."); }
     if (setup.email === email.trim().toLowerCase()) {
       chosen = await rpc<string>("session.createOrganization", { name: setup.name, slug: setup.slug });
       if (sessionStorage.getItem(selectionKey) !== chosen) clearSignedInBrand();
       sessionStorage.setItem(selectionKey, chosen);
       await rpc("session.createSite", { name: setup.siteName, code: setup.siteCode });
-      localStorage.removeItem("opero.pending-organization-setup");
+      localStorage.removeItem("vardren.pending-organization-setup");
     }
   }
   if (!chosen && organizations.length > 1) throw new OrganizationSelectionRequired(organizations);
@@ -76,7 +76,7 @@ async function finishSignIn(email: string, organizationId?: string): Promise<Wor
   return rpc<WorkspaceSession>("session.bootstrap");
 }
 
-export const apiServices: OperoServices = {
+export const apiServices: VardrenServices = {
   admin:{
     get:()=>rpc("admin.get"),
     save:(input)=>rpc("admin.save",input),
@@ -93,7 +93,7 @@ export const apiServices: OperoServices = {
     },
     async currentWorkspace(organizationId) {
       const current = await authClient.getSession();
-      if (!current.data) throw new Error("Sign in to Opero.");
+      if (!current.data) throw new Error("Sign in to Vardren.");
       return finishSignIn(current.data.user.email,organizationId??selectedOrganization());
     },
     async signUp({ email, password, fullName }) {

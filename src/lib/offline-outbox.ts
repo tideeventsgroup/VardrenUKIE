@@ -1,7 +1,7 @@
 /** Encrypted, account-scoped pending writes. Keys are non-extractable browser CryptoKeys. */
 export type PendingCollection<T = unknown> = { previous: T[]; next: T[] };
 type Sealed = { id: string; version: string; iv: Uint8Array<ArrayBuffer>; ciphertext: ArrayBuffer };
-const DATABASE = "opero-outbox-v1";
+const DATABASE = "vardren-outbox-v1";
 let database: Promise<IDBDatabase> | undefined;
 const keys = new Map<string, Promise<CryptoKey>>();
 
@@ -15,7 +15,7 @@ function openDatabase() {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => { database = undefined; reject(request.error); };
-    request.onblocked = () => { database = undefined; reject(new Error("Close older Opero tabs to enable offline storage.")); };
+    request.onblocked = () => { database = undefined; reject(new Error("Close older Vardren tabs to enable offline storage.")); };
   });
   return database;
 }
@@ -74,7 +74,7 @@ export async function savePending(scope: string, collection: string, pending: Pe
       store.put({ id, iv, ciphertext, version } satisfies Sealed);
     };
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(new Error(conflict ? "Another Opero tab changed this queue. Reload this workspace before editing further." : "Could not save the offline queue."));
+    transaction.onabort = () => reject(new Error(conflict ? "Another Vardren tab changed this queue. Reload this workspace before editing further." : "Could not save the offline queue."));
     transaction.onerror = () => reject(transaction.error);
   });
   return version;

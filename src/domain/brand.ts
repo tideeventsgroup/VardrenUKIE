@@ -13,14 +13,14 @@ const url = z.union([z.literal(""), z.url({ protocol: /^https$/ }).max(300)]);
 const assetId = z.union([z.literal(""), z.uuid()]);
 
 export const fontStacks = {
-  geist: { label: "Geist (Opero default)", css: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif" },
+  geist: { label: "Geist (Vardren default)", css: "var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif" },
   system: { label: "System", css: "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
   humanist: { label: "Humanist", css: "'Segoe UI', Optima, Candara, 'Noto Sans', sans-serif" },
   serif: { label: "Serif", css: "Georgia, 'Times New Roman', serif" },
 } as const;
 export type FontKey = keyof typeof fontStacks;
 
-/** Navigation and module names an organisation may rename. Everything else keeps its Opero wording. */
+/** Navigation and module names an organisation may rename. Everything else keeps its Vardren wording. */
 export const labelKeys = ["occurrenceBook", "notebook", "control", "intelligence", "dispatch", "briefing", "welfare", "case", "client", "patrol", "incidents", "messages"] as const;
 export type LabelKey = (typeof labelKeys)[number];
 export const defaultLabels: Record<LabelKey, string> = {
@@ -35,7 +35,7 @@ export const brandConfigSchema = z.object({
   font: z.enum(["geist", "system", "humanist", "serif"]).default("geist"),
   logos: z.object({ light: assetId.default(""), dark: assetId.default(""), icon: assetId.default(""), favicon: assetId.default("") }).default({ light: "", dark: "", icon: "", favicon: "" }),
   login: z.object({ headline: text(80).default(""), message: text(300).default(""), pinMessage: text(120).default("") }).default({ headline: "", message: "", pinMessage: "" }),
-  showPoweredByOpero: z.boolean().default(true),
+  showPoweredByVardren: z.boolean().default(true),
   support: z.object({ email: z.union([z.literal(""), z.email().max(200)]).default(""), phone: text(40).default(""), url: url.default(""), hours: text(120).default("") }).default({ email: "", phone: "", url: "", hours: "" }),
   legal: z.object({ privacyUrl: url.default(""), termsUrl: url.default(""), footer: text(200).default("") }).default({ privacyUrl: "", termsUrl: "", footer: "" }),
   labels: z.partialRecord(z.enum(labelKeys), text(40)).default({}),
@@ -71,9 +71,9 @@ export function brandProblems(config: BrandConfig): string[] {
   if (contrast(dark, DARK_SURFACE) < 3) problems.push(primaryDark ? "The dark-mode primary colour is too dark to see on the dark page (contrast at least 3:1)." : "The primary colour is too dark to see in dark mode. Add a lighter dark-mode primary colour.");
   for (const key of ["secondary", "accent"] as const) { const value = config.colours[key]; if (value && contrast(value, LIGHT_SURFACE) < 3) problems.push(`The ${key} colour is too light to see on a white page.`); }
   if (config.client.primary && contrast(config.client.primary, LIGHT_SURFACE) < 3) problems.push("The client portal colour is too light to see on a white page.");
-  const reserved = /\b(opero|official|police|emergency|999|112)\b/i;
+  const reserved = /\b(vardren|official|police|emergency|999|112)\b/i;
   if (config.appName && /^\s*$/.test(config.appName)) problems.push("Enter an application name or leave it empty.");
-  if (config.appName && reserved.test(config.appName) && !/opero/i.test(config.appName)) problems.push("The application name cannot imply an emergency service.");
+  if (config.appName && reserved.test(config.appName) && !/vardren/i.test(config.appName)) problems.push("The application name cannot imply an emergency service.");
   return problems;
 }
 
@@ -94,13 +94,13 @@ export function themeVariables(config: BrandConfig, mode: "light" | "dark"): Rec
 export type Entitlements = {
   plan: Plan;
   logo: boolean; colours: "primary" | "full"; appName: boolean; font: boolean; labels: boolean; login: boolean; documents: boolean; emails: boolean;
-  clientBranding: boolean; referenceFormats: boolean; removeOperoBranding: boolean; support: boolean;
+  clientBranding: boolean; referenceFormats: boolean; removeVardrenBranding: boolean; support: boolean;
 };
 export function entitlementsFor(plan: Plan): Entitlements {
-  const base = { plan, logo: true, colours: "primary" as const, appName: false, font: false, labels: false, login: false, documents: false, emails: false, clientBranding: false, referenceFormats: false, removeOperoBranding: false, support: false };
+  const base = { plan, logo: true, colours: "primary" as const, appName: false, font: false, labels: false, login: false, documents: false, emails: false, clientBranding: false, referenceFormats: false, removeVardrenBranding: false, support: false };
   if (plan === "standard") return base;
   if (plan === "professional") return { ...base, colours: "full", appName: true, font: true, labels: true, login: true, documents: true, emails: true, clientBranding: true, referenceFormats: true, support: true };
-  return { ...base, colours: "full", appName: true, font: true, labels: true, login: true, documents: true, emails: true, clientBranding: true, referenceFormats: true, removeOperoBranding: true, support: true };
+  return { ...base, colours: "full", appName: true, font: true, labels: true, login: true, documents: true, emails: true, clientBranding: true, referenceFormats: true, removeVardrenBranding: true, support: true };
 }
 
 /** Removes every setting the plan does not include, so a crafted request cannot buy a feature. Pure and deterministic. */
@@ -118,7 +118,7 @@ export function enforceEntitlements(config: BrandConfig, plan: Plan): { config: 
   drop(e.emails, "Email branding", () => { next.emails = { fromName: "", footer: "", signature: "" }; }, !!(config.emails.fromName || config.emails.footer || config.emails.signature));
   drop(e.clientBranding, "Client portal branding", () => { next.client = { name: "", logo: "", primary: "", message: "" }; }, !!(config.client.name || config.client.logo || config.client.primary || config.client.message));
   drop(e.support, "Support and legal details", () => { next.support = { email: "", phone: "", url: "", hours: "" }; next.legal = { privacyUrl: "", termsUrl: "", footer: "" }; }, !!(config.support.email || config.support.phone || config.support.url || config.support.hours || config.legal.privacyUrl || config.legal.termsUrl || config.legal.footer));
-  drop(e.removeOperoBranding, "Removing Powered by Opero", () => { next.showPoweredByOpero = true; }, !config.showPoweredByOpero);
+  drop(e.removeVardrenBranding, "Removing Powered by Vardren", () => { next.showPoweredByVardren = true; }, !config.showPoweredByVardren);
   drop(e.logo, "Logos", () => { next.logos = { light: "", dark: "", icon: "", favicon: "" }; }, false);
   return { config: next, removed };
 }

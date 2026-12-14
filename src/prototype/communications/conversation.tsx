@@ -9,7 +9,7 @@ import { Ref } from "@/components/ui/ref";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { isEditable, shownText, type Thread, type ThreadMessage } from "@/domain/message-thread";
 import { escalationState } from "@/domain/escalation";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { makeEvent } from "./compose";
 import { Composer, type ComposerHandle } from "./composer";
 import { MessageRow, type RowActions } from "./message-row";
@@ -33,7 +33,7 @@ function dayLabel(iso: string) {
 export function Conversation({ channel, thread, backButton, className, onBack, details, onToggleDetails, onPreview, previewId, onAlert }: {
   channel: Channel; thread: Thread; backButton: boolean; className?: string; onBack: () => void; details: boolean; onToggleDetails: () => void; onPreview: (id: string | null) => void; previewId: string | null; onAlert: () => void;
 }) {
-  const s = useOpero();
+  const s = useVardren();
   const scroller = React.useRef<HTMLDivElement>(null);
   const composer = React.useRef<ComposerHandle>(null);
   const stick = React.useRef(true);

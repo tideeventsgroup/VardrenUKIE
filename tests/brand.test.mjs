@@ -9,13 +9,13 @@ import { imageInfo } from "../src/lib/image-size.ts";
 
 const full = (over = {}) => brandConfigSchema.parse({
   appName: "Harbour Guard", tagline: "Safe ports", colours: { primary: "#0B5FA5", primaryDark: "#6CB4F0", secondary: "#222222", accent: "#C2410C" }, font: "serif",
-  login: { headline: "Welcome", message: "m", pinMessage: "p" }, showPoweredByOpero: false, labels: { control: "Ops room" },
+  login: { headline: "Welcome", message: "m", pinMessage: "p" }, showPoweredByVardren: false, labels: { control: "Ops room" },
   documents: { headerText: "H", footerText: "F", confidentiality: "C" }, emails: { fromName: "HG", footer: "f", signature: "s" },
   support: { email: "a@b.co", phone: "1", url: "https://x.co", hours: "9-5" }, legal: { privacyUrl: "https://x.co/p", termsUrl: "", footer: "" },
   client: { name: "Client", logo: "", primary: "#0B5FA5", message: "hi" }, ...over,
 });
 
-test("colours: text on the brand colour is always readable and chosen by Opero", () => {
+test("colours: text on the brand colour is always readable and chosen by Vardren", () => {
   assert.equal(readableOn("#FFFFFF"), "#111114");
   assert.equal(readableOn("#0B5FA5"), "#FFFFFF");
   for (const colour of ["#635BDF", "#FFD400", "#00A86B", "#222222", "#E11D48"]) assert.ok(contrast(colour, readableOn(colour)) >= 4.5, colour);
@@ -46,19 +46,19 @@ test("config schema rejects unknown fields, bad colours and non-https links", ()
   assert.throws(() => brandConfigSchema.parse({ logos: { light: "../../etc/passwd" } }));
 });
 
-test("entitlements: standard keeps only a logo and the primary colour, and cannot hide Powered by Opero", () => {
+test("entitlements: standard keeps only a logo and the primary colour, and cannot hide Powered by Vardren", () => {
   const { config, removed } = enforceEntitlements(full(), "standard");
   assert.equal(config.appName, ""); assert.equal(config.font, "geist"); assert.deepEqual(config.labels, {});
   assert.equal(config.colours.primary, "#0B5FA5"); assert.equal(config.colours.secondary, ""); assert.equal(config.colours.primaryDark, "");
-  assert.equal(config.showPoweredByOpero, true); assert.equal(config.client.name, ""); assert.equal(config.emails.footer, "");
+  assert.equal(config.showPoweredByVardren, true); assert.equal(config.client.name, ""); assert.equal(config.emails.footer, "");
   assert.ok(removed.length >= 6);
 });
 
-test("entitlements: professional cannot remove Powered by Opero; enterprise can; nothing is lost on enterprise", () => {
-  assert.equal(enforceEntitlements(full(), "professional").config.showPoweredByOpero, true);
+test("entitlements: professional cannot remove Powered by Vardren; enterprise can; nothing is lost on enterprise", () => {
+  assert.equal(enforceEntitlements(full(), "professional").config.showPoweredByVardren, true);
   assert.equal(enforceEntitlements(full(), "professional").config.appName, "Harbour Guard");
   const enterprise = enforceEntitlements(full(), "enterprise");
-  assert.equal(enterprise.config.showPoweredByOpero, false); assert.deepEqual(enterprise.removed, []);
+  assert.equal(enterprise.config.showPoweredByVardren, false); assert.deepEqual(enterprise.removed, []);
   assert.deepEqual(enterprise.config, full());
   assert.equal(entitlementsFor("standard").referenceFormats, false); assert.equal(entitlementsFor("professional").referenceFormats, true);
 });

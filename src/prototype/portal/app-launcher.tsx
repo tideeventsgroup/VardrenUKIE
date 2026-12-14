@@ -8,7 +8,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { PortalSection } from "@/components/shell/top-nav";
 import { requestRegisterTab } from "../registers/registers-app";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 type Entry = { id: string; name: string; description: string; icon: LucideIcon; section?: PortalSection; tab?: string; mobile?: string; needs?: (can: (capability: string) => boolean) => boolean };
 const staff = (can: (capability: string) => boolean) => can("ops.supervise") || can("command");
@@ -37,16 +37,16 @@ export const launcherEntries: Entry[] = [
   { id: "admin", name: "Administration", description: "Organisation settings and audit", icon: Settings2, section: "Administration", needs: (can) => can("admin") },
 ];
 
-const PINS = "opero.portal-pins", RECENT = "opero.portal-recent";
+const PINS = "vardren.portal-pins", RECENT = "vardren.portal-recent";
 const read = (key: string): string[] => { try { const parsed = JSON.parse(window.localStorage.getItem(key) ?? "[]"); return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : []; } catch { return []; } };
 const write = (key: string, value: string[]) => { try { window.localStorage.setItem(key, JSON.stringify(value.slice(0, 12))); } catch { /* preferences only */ } };
 
 
-const SIDEBAR = "opero.portal-sidebar";
+const SIDEBAR = "vardren.portal-sidebar";
 
 /** 232px contextual sidebar: apps in the current section, then pinned and recent apps. Collapsible; the choice is remembered per browser. */
 export function ContextSidebar({ visible }: { visible: readonly PortalSection[] }) {
-  const s = useOpero();
+  const s = useVardren();
   const [collapsed, setCollapsed] = React.useState(false);
   const [pins, setPins] = React.useState<string[]>([]);
   const [recent, setRecent] = React.useState<string[]>([]);

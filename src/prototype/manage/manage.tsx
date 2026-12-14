@@ -18,7 +18,7 @@ import { roles } from "@/config/roles";
 import { services } from "@/services";
 import { accessCall } from "@/services/api";
 import { useInstall } from "@/components/providers/pwa";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { useAdminResource } from "../portal/admin-live/provider";
 import { Body, Group, KV, ListRow, SectionTitle } from "../mobile/kit";
 
@@ -35,21 +35,21 @@ const tabs: { id: Tab; label: string; Icon: React.ElementType }[] = [
   { id: "manage", label: "Manage", Icon: Settings2 },
 ];
 
-/** Who may open Opero Admin. The server still decides every action; this only keeps the app out of reach of frontline roles. */
+/** Who may open Vardren Admin. The server still decides every action; this only keeps the app out of reach of frontline roles. */
 export const canUseManage = (can: (capability: string) => boolean) => can("admin") || can("ops.supervise") || can("command");
 
 /**
- * Opero Admin: a dedicated phone app for managers and administrators. It is not the desktop administration portal made smaller:
+ * Vardren Admin: a dedicated phone app for managers and administrators. It is not the desktop administration portal made smaller:
  * it covers what a manager does away from a desk (see who is working, approve work, deal with a lost device, check service health).
  * Sensitive actions ask for a PIN on the server before they run.
  */
 export function ManageApp() {
-  const s = useOpero();
+  const s = useVardren();
   const [tab, setTab] = React.useState<Tab>("overview");
   const isAdmin = s.can("admin");
   const pending = pendingApprovals(s);
   if (!canUseManage(s.can as (capability: string) => boolean)) {
-    return <div className="grid h-full place-items-center p-6"><EmptyState title="Opero Admin is for managers" body="Your role does not include management access. Use Opero Mobile for frontline work." action={<Button onClick={() => s.setSurface("mobile")}>Open Opero Mobile</Button>} /></div>;
+    return <div className="grid h-full place-items-center p-6"><EmptyState title="Vardren Admin is for managers" body="Your role does not include management access. Use Vardren Mobile for frontline work." action={<Button onClick={() => s.setSurface("mobile")}>Open Vardren Mobile</Button>} /></div>;
   }
   return (
     <div className="mx-auto flex h-full w-full max-w-[480px] flex-col bg-background">
@@ -63,7 +63,7 @@ export function ManageApp() {
         {tab === "approvals" && <Approvals pending={pending} />}
         {tab === "manage" && <Manage isAdmin={isAdmin} />}
       </div>
-      <nav aria-label="Opero Admin" className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Vardren Admin" className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]">
         <ul className="grid grid-cols-4">
           {tabs.map(({ id, label, Icon }) => {
             const on = tab === id;
@@ -80,7 +80,7 @@ export function ManageApp() {
   );
 }
 
-function pendingApprovals(s: ReturnType<typeof useOpero>) {
+function pendingApprovals(s: ReturnType<typeof useVardren>) {
   const incidents = s.incidents.filter((i) => i.status === "awaiting-review" || i.state === "in-review");
   const intel = s.intel.filter((i) => i.status === "pending");
   return { incidents, intel, total: incidents.length + intel.length };
@@ -105,7 +105,7 @@ function Stat({ label, value, tone, onClick }: { label: string; value: React.Rea
 
 /* ---------- Overview ---------- */
 function Overview({ go, pending }: { go: (tab: Tab) => void; pending: number }) {
-  const s = useOpero();
+  const s = useVardren();
   const open = s.incidents.filter((i) => i.status !== "closed");
   const urgent = open.filter((i) => i.priority !== "routine");
   const queued = s.sync.length;
@@ -135,7 +135,7 @@ function Overview({ go, pending }: { go: (tab: Tab) => void; pending: number }) 
 }
 
 function Health({ queued }: { queued: number }) {
-  const s = useOpero();
+  const s = useVardren();
   const pwa = useInstall();
   const [api, setApi] = React.useState<{ ok: boolean; ms: number } | null>(null);
   const check = React.useCallback(async () => {
@@ -149,7 +149,7 @@ function Health({ queued }: { queued: number }) {
   return (
     <>
       <Group>
-        {row("Opero service", api ? api.ok : null, api ? (api.ok ? `Reachable · ${api.ms} ms` : "Not reachable") : "Checking…")}
+        {row("Vardren service", api ? api.ok : null, api ? (api.ok ? `Reachable · ${api.ms} ms` : "Not reachable") : "Checking…")}
         {row("This device", s.online, s.online ? "Online" : "Offline")}
         {row("Waiting to sync", queued === 0, queued === 0 ? "All synced" : `${queued} queued`)}
         {row("Alerts on this device", pwa.push === "on" ? true : pwa.push === "unsupported" ? null : false, pwa.push === "on" ? "On" : pwa.push === "unsupported" ? "Not supported here" : pwa.push === "blocked" ? "Blocked in browser" : "Off")}
@@ -163,7 +163,7 @@ function Health({ queued }: { queued: number }) {
 function People({ isAdmin }: { isAdmin: boolean }) { return isAdmin ? <AdminPeople /> : <TeamList />; }
 
 function TeamList() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const needle = q.trim().toLowerCase();
   return (
@@ -204,7 +204,7 @@ function AdminPeople() {
 }
 
 function PersonSheet({ member, onChanged }: { member: Member; onChanged: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [busy, setBusy] = React.useState(false);
   const isSelf = Boolean(s.backendUser) && (s.backendUser === member.email || s.backendUser === member.name);
   const save = async (disabled: boolean) => {
@@ -234,7 +234,7 @@ function PersonSheet({ member, onChanged }: { member: Member; onChanged: () => v
 type Decision = { kind: "incident"; id: string } | { kind: "intel"; id: string };
 
 function Approvals({ pending }: { pending: ReturnType<typeof pendingApprovals> }) {
-  const s = useOpero();
+  const s = useVardren();
   const [decision, setDecision] = React.useState<Decision | null>(null);
   const exclusions = D.exclusions.filter((x) => x.status === "pending");
   const nothing = pending.total === 0 && exclusions.length === 0;
@@ -251,7 +251,7 @@ function Approvals({ pending }: { pending: ReturnType<typeof pendingApprovals> }
         ))}</Group></section>}
         {exclusions.length > 0 && <section className="grid gap-2"><SectionTitle>Exclusions</SectionTitle><Group>{exclusions.map((x) => (
           <ListRow key={x.id} icon={Gavel} title={x.subject} meta={<Ref>{x.ref}</Ref>} onClick={() => { s.setSurface("mobile"); s.nav.reset("exclusion", { id: x.id }); }} />
-        ))}</Group><p className="text-xs text-fg-muted">Exclusions open in Opero Mobile, where the full notice and its scope are shown before you decide.</p></section>}
+        ))}</Group><p className="text-xs text-fg-muted">Exclusions open in Vardren Mobile, where the full notice and its scope are shown before you decide.</p></section>}
       </Body>
       <Drawer open={decision !== null} onOpenChange={(o) => !o && setDecision(null)}>
         {decision && <DecisionSheet decision={decision} onDone={() => setDecision(null)} />}
@@ -260,9 +260,9 @@ function Approvals({ pending }: { pending: ReturnType<typeof pendingApprovals> }
   );
 }
 
-/** Approve or send back one item without leaving Opero Admin. The same rules apply as everywhere: the server decides who may approve. */
+/** Approve or send back one item without leaving Vardren Admin. The same rules apply as everywhere: the server decides who may approve. */
 function DecisionSheet({ decision, onDone }: { decision: Decision; onDone: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [note, setNote] = React.useState("");
   const incident = decision.kind === "incident" ? s.incidents.find((i) => i.id === decision.id) : undefined;
   const intel = decision.kind === "intel" ? s.intel.find((i) => i.id === decision.id) : undefined;
@@ -271,7 +271,7 @@ function DecisionSheet({ decision, onDone }: { decision: Decision; onDone: () =>
   const allowed = incident ? s.can("ops.supervise") : s.can("intel.approve");
   const approve = () => {
     if (incident) {
-      s.setIncidents((xs) => xs.map((x) => (x.id === incident.id ? { ...x, state: "approved", timeline: [...x.timeline, { at: new Date().toISOString(), text: "Approved by manager (Opero Admin)", by: D.me.name }] } : x)));
+      s.setIncidents((xs) => xs.map((x) => (x.id === incident.id ? { ...x, state: "approved", timeline: [...x.timeline, { at: new Date().toISOString(), text: "Approved by manager (Vardren Admin)", by: D.me.name }] } : x)));
       s.log("Approved", incident.ref, note); toast({ tone: "success", title: "Incident approved", description: incident.ref });
     } else if (intel) {
       s.setIntel((all) => all.map((x) => (x.id === intel.id ? { ...x, status: "approved" } : x)));
@@ -296,14 +296,14 @@ function DecisionSheet({ decision, onDone }: { decision: Decision; onDone: () =>
         <Group>
           {incident ? <><KV k="Reported by" v={incident.reportedBy} /><KV k="Priority" v={incident.priority} /><KV k="Category" v={`${incident.category} · ${incident.sub}`} /></> : intel ? <><KV k="Grade" v={intel.grade} /><KV k="Source" v={intel.source} /><KV k="Distribution" v={intel.distribution} /></> : null}
         </Group>
-        {!allowed ? <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg-secondary">Your role cannot decide this item. Open it in Opero Mobile to read it, then ask an approver.</p> : <>
+        {!allowed ? <p className="rounded-lg bg-surface-sunken p-3 text-sm text-fg-secondary">Your role cannot decide this item. Open it in Vardren Mobile to read it, then ask an approver.</p> : <>
           {incident && <textarea value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note to the reporting officer" placeholder="Note (required to send back)" className="min-h-20 rounded-lg border border-border bg-surface p-3 text-sm" />}
           <div className="grid grid-cols-2 gap-2">
             <Button size="lg" variant="secondary" disabled={Boolean(incident) && !note.trim()} onClick={sendBack}>{incident ? "Return" : "Reject"}</Button>
             <Button size="lg" onClick={approve}><CheckCircle2 /> Approve</Button>
           </div>
         </>}
-        <Button variant="ghost" onClick={() => { onDone(); s.setSurface("mobile"); if (incident) s.nav.reset("incident", { id: incident.id }); else if (intel) s.nav.reset("intel-detail", { id: intel.id }); }}>Open full record in Opero Mobile</Button>
+        <Button variant="ghost" onClick={() => { onDone(); s.setSurface("mobile"); if (incident) s.nav.reset("incident", { id: incident.id }); else if (intel) s.nav.reset("intel-detail", { id: intel.id }); }}>Open full record in Vardren Mobile</Button>
       </div>
     </DrawerContent>
   );
@@ -312,7 +312,7 @@ function DecisionSheet({ decision, onDone }: { decision: Decision; onDone: () =>
 /* ---------- Manage ---------- */
 type Sub = null | "devices" | "invites" | "audit" | "notifications" | "permissions";
 function Manage({ isAdmin }: { isAdmin: boolean }) {
-  const s = useOpero();
+  const s = useVardren();
   const [sub, setSub] = React.useState<Sub>(null);
   if (sub) return <SubPage sub={sub} onBack={() => setSub(null)} />;
   return (
@@ -330,9 +330,9 @@ function Manage({ isAdmin }: { isAdmin: boolean }) {
           <ListRow icon={Bell} title="Admin notifications" meta={`${s.notifications.filter((n) => !n.read).length} unread`} onClick={() => setSub("notifications")} />
         </Group></section>
         <section className="grid gap-2"><SectionTitle>Switch</SectionTitle><Group>
-          <ListRow icon={Smartphone} title="Opero Mobile" meta="Frontline work" onClick={() => { s.nav.reset("home"); s.setSurface("mobile"); }} />
-          <ListRow icon={Laptop} title="Opero Desktop" meta="Operations workspace" onClick={() => s.setSurface("portal")} />
-          <ListRow icon={Wifi} title="Lock now" meta="PIN required to continue" onClick={() => window.dispatchEvent(new Event("opero:lock"))} />
+          <ListRow icon={Smartphone} title="Vardren Mobile" meta="Frontline work" onClick={() => { s.nav.reset("home"); s.setSurface("mobile"); }} />
+          <ListRow icon={Laptop} title="Vardren Desktop" meta="Operations workspace" onClick={() => s.setSurface("portal")} />
+          <ListRow icon={Wifi} title="Lock now" meta="PIN required to continue" onClick={() => window.dispatchEvent(new Event("vardren:lock"))} />
           <ListRow icon={LogOut} title="Sign out" onClick={() => { void services.session.signOut().catch(() => undefined).finally(() => window.location.reload()); }} />
         </Group></section>
       </Body>
@@ -391,7 +391,7 @@ function Invites({ onBack }: { onBack: () => void }) {
       <Header title="Invitations" subtitle={`${live.length} pending`} onBack={onBack} />
       <Body>
         {resource.error && <ErrorState title="Invitations could not load" body={resource.error} onRetry={resource.reload} />}
-        {resource.loading ? <EmptyState title="Loading…" /> : live.length === 0 ? <EmptyState title="No pending invitations" body="Create new invitations from Opero Desktop." /> : <Group>{live.map((i) => (
+        {resource.loading ? <EmptyState title="Loading…" /> : live.length === 0 ? <EmptyState title="No pending invitations" body="Create new invitations from Vardren Desktop." /> : <Group>{live.map((i) => (
           <ListRow key={i.id} icon={Mail} title={i.email} meta={`${roles.find((r) => r.id === i.role_id)?.name ?? i.role_id} · ${Date.parse(i.expires_at) < now ? "Expired" : "Expires " + new Date(i.expires_at).toLocaleDateString("en-GB")}`} right={<Button size="sm" variant="ghost" onClick={() => void revoke(i.id)}>Revoke</Button>} />
         ))}</Group>}
       </Body>
@@ -416,7 +416,7 @@ function AuditLog({ onBack }: { onBack: () => void }) {
 }
 
 function Notifications({ onBack }: { onBack: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   return (
     <>
       <Header title="Admin notifications" subtitle="Alerts and approvals" onBack={onBack} />

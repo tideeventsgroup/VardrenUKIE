@@ -1,22 +1,22 @@
-# Opero
+# Vardren
 
-**Empowering the frontline.** One officer. One device. One platform.
+**Security. Connected.** One officer. One device. One platform.
 
-Opero retains the existing Mobile, Command and portal design while using an application-owned authentication server and a private Supabase database/file backend.
+Vardren retains the existing Mobile, Command and portal design while using an application-owned authentication server and a private Supabase database/file backend.
 
 ## Run
 
-Use Node.js 24 or later. Opero runs on Vercel (serverless) or locally. Set these environment variables (Vercel: Project Settings → Environment Variables; local: `.env.local`):
+Use Node.js 24 or later. Vardren runs on Vercel (serverless) or locally. Set these environment variables (Vercel: Project Settings → Environment Variables; local: `.env.local`):
 
 | Variable | Purpose |
 | --- | --- |
-| `BETTER_AUTH_URL` | The app's exact public origin, for example `https://opero.example.com` or `http://localhost:3017`. |
+| `BETTER_AUTH_URL` | The app's exact public origin, for example `https://vardren.example.com` or `http://localhost:3017`. |
 | `BETTER_AUTH_SECRET` | A persistent random secret of **at least 48 characters**, for example `openssl rand -hex 32`. Also encrypts integration credentials, so do not rotate it casually. |
 | `DATABASE_URL` | The Supabase Postgres connection string. On Vercel use the **transaction pooler** string (port 6543). Server-only. |
 | `SUPABASE_URL` | The private backend project URL. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only. Never give it a `NEXT_PUBLIC_` prefix. |
 | `SUPABASE_PUBLISHABLE_KEY` | The publishable (anon) key. Used only so the browser can upload files over 3.5 MB straight to private storage with a short-lived signed URL. |
-| `NEXT_PUBLIC_OPERO_DATA_SOURCE` | `api` for the connected app, or `mock` for fictional demonstration mode. |
+| `NEXT_PUBLIC_VARDREN_DATA_SOURCE` | `api` for the connected app, or `mock` for fictional demonstration mode. |
 
 ```bash
 npm install
@@ -28,8 +28,8 @@ The public website is at `/`. The signed-in application is at `/app` (also reach
 ## Deploying on Vercel
 
 1. Import the repository as a Vercel project (framework: Next.js) and add the variables above for the Production environment.
-2. Deploy. On first request the server creates the authentication tables and Opero's own private tables in the Supabase database, and removes access to them for the public `anon` and `authenticated` roles. Apply the SQL migrations in `supabase/migrations/` as before.
-3. Website enquiries from `/contact` are stored in the `opero_demo_requests` table (view it in the Supabase table editor). No email is sent.
+2. Deploy. On first request the server creates the authentication tables and Vardren's own private tables in the Supabase database, and removes access to them for the public `anon` and `authenticated` roles. Apply the SQL migrations in `supabase/migrations/` as before.
+3. Website enquiries from `/contact` are stored in the `vardren_demo_requests` table (view it in the Supabase table editor). No email is sent.
 
 Limits to be aware of on Vercel: request bodies are capped at about 4.5 MB, so larger evidence and document uploads go direct to storage (needs `SUPABASE_PUBLISHABLE_KEY`); and media redaction, which needs Python and FFmpeg, is switched off. `src/server/media-process.ts` is kept for a future dedicated worker.
 
@@ -47,11 +47,11 @@ The default direct-server configuration does not trust client-supplied IP header
 
 ## Database and evidence
 
-Apply every migration in `supabase/migrations/` in order. The linked project is Opero (`evvohjojhiskocopejhv`, London). Preserve historical migrations; the later migrations replace the earlier Supabase Auth identity boundary.
+Apply every migration in `supabase/migrations/` in order. The linked project is Vardren (`evvohjojhiskocopejhv`, London). Preserve historical migrations; the later migrations replace the earlier Supabase Auth identity boundary.
 
 The backend stores organization data, sites, shifts, incidents, operational collections, form drafts, clinical reports, signatures, evidence and audit history. Locked notebook and clinical content is protected against rewriting. Sensitive medical, safeguarding and statement data is checked by server-owned permissions.
 
-Evidence originals go into the private `opero-evidence` bucket and receive a SHA-256 hash. Playback uses short-lived URLs; integrity verification downloads and rehashes the original. Approved external shares use the deployed `evidence-share` function and are revocable. A file URL already issued by that function can remain usable for up to 60 seconds after revocation.
+Evidence originals go into the private `vardren-evidence` bucket and receive a SHA-256 hash. Playback uses short-lived URLs; integrity verification downloads and rehashes the original. Approved external shares use the deployed `evidence-share` function and are revocable. A file URL already issued by that function can remain usable for up to 60 seconds after revocation.
 
 A bearer share link does not independently verify the recipient’s identity or prevent a viewer from saving content.
 
@@ -83,7 +83,7 @@ npm run build
 
 `tests/security-access.sql` verifies the database’s local-auth boundary without creating user data.
 
-Other prototype features, including device management, external police/ambulance integrations and some PDF export flows, remain outside these completed integrations. Opero does not call emergency services. The lone-worker timer is a local reminder rather than an automatic control-room escalation service.
+Other prototype features, including device management, external police/ambulance integrations and some PDF export flows, remain outside these completed integrations. Vardren does not call emergency services. The lone-worker timer is a local reminder rather than an automatic control-room escalation service.
 
 ## Structure
 

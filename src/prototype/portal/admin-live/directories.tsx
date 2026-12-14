@@ -6,7 +6,7 @@ import { environments } from "@/config/environments";
 import { jurisdictions } from "@/config/jurisdictions";
 import { qualifications } from "@/domain/admin";
 import { services } from "@/services";
-import { useOpero } from "../../store";
+import { useVardren } from "../../store";
 import { Button } from "@/components/ui/button";
 import { Input,Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -20,7 +20,7 @@ import { useAdminResource,performAdmin,Card } from "./provider";
 type Site={id?:string;name:string;code:string;region:string;address:string;client:string;environment:string;zones:string[];jurisdiction:string;active:boolean};
 const blankSite:Site={name:"",code:"",region:"",address:"",client:"",environment:"retail",zones:["General"],jurisdiction:"scotland",active:true};
 export function SitesSettings(){
-  const s=useOpero(),resource=useAdminResource<Site>("admin.sites");
+  const s=useVardren(),resource=useAdminResource<Site>("admin.sites");
   const [edit,setEdit]=React.useState<Site>();
   const [zones,setZones]=React.useState("");
   const [busy,setBusy]=React.useState(false);
@@ -57,7 +57,7 @@ type Member={user_id:string;name:string;email:string;role:string;role_id:string|
 type Invite={id:string;email:string;role_id:string;expires_at:string;accepted_at:string|null;revoked_at:string|null};
 export function UsersSettings(){
   const [checkedAt]=React.useState(()=>Date.now());
-  const s=useOpero(),members=useAdminResource<Member>("admin.members"),sites=useAdminResource<Site>("admin.sites"),invites=useAdminResource<Invite>("admin.invites");
+  const s=useVardren(),members=useAdminResource<Member>("admin.members"),sites=useAdminResource<Site>("admin.sites"),invites=useAdminResource<Invite>("admin.invites");
   const [edit,setEdit]=React.useState<Member>();
   const [invite,setInvite]=React.useState(false);
   const [email,setEmail]=React.useState("");
@@ -102,7 +102,7 @@ function SiteAssignments({sites,selected,onChange}:{sites:Site[];selected:string
 
 export function ChannelsSettings(){
   type Channel={id:string;name:string;kind:string;restricted:boolean;incident?:string;participantIds?:string[];siteId?:string};
-  const s=useOpero(),resource=useAdminResource<Channel>("admin.channels"),members=useAdminResource<Member>("admin.members"),sites=useAdminResource<Site>("admin.sites");
+  const s=useVardren(),resource=useAdminResource<Channel>("admin.channels"),members=useAdminResource<Member>("admin.members"),sites=useAdminResource<Site>("admin.sites");
   const [edit,setEdit]=React.useState<Partial<Channel>>();
   const [busy,setBusy]=React.useState(false);
   if(resource.error)return <ErrorState body={resource.error} onRetry={resource.reload}/>;

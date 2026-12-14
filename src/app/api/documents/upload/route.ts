@@ -28,11 +28,11 @@ export async function POST(request:Request){
     if(!validDocumentFile(content,type))throw new HttpError(400,"Choose a valid PDF, UTF-8 text file, PNG or JPEG under 10 MB.");
     const id="DOC-"+randomUUID().slice(0,12).toUpperCase(),path=ctx.organization.id+"/documents/"+randomUUID();
     const safeName=file.name.replace(/[^\w. -]/g,"_").slice(0,160)||"document";
-    const {error:uploadError}=await ctx.db.storage.from("opero-evidence").upload(path,content,{contentType:type,upsert:false});
+    const {error:uploadError}=await ctx.db.storage.from("vardren-evidence").upload(path,content,{contentType:type,upsert:false});
     if(uploadError)throw new Error("Upload failed");
     const payload={id,ref:id,title:metadata.title,kind:"Uploaded file",content:"",status:"draft",siteId:metadata.siteId,templateId:"uploaded-file",...(metadata.sourceRef?{sourceRef:metadata.sourceRef}:{}),updatedAt:new Date().toISOString(),updatedBy:ctx.officer.name,attachment:{path,name:safeName,type,size:content.length,sha256:createHash("sha256").update(content).digest("hex")}};
     const {error}=await ctx.db.rpc("create_uploaded_document",{p_organization_id:ctx.organization.id,p_site_id:metadata.siteId,p_actor_id:ctx.user.id,p_reference:id,p_payload:payload});
-    if(error){await ctx.db.storage.from("opero-evidence").remove([path]);throw new Error("Document record failed");}
+    if(error){await ctx.db.storage.from("vardren-evidence").remove([path]);throw new Error("Document record failed");}
     return Response.json({result:{ref:id}},{headers:{"Cache-Control":"no-store"}});
   }catch(error){const status=error instanceof HttpError?error.status:error instanceof z.ZodError||error instanceof SyntaxError?400:500;return Response.json({error:error instanceof HttpError?error.message:status===400?"Invalid document details or file type.":"The document could not be uploaded."},{status,headers:{"Cache-Control":"no-store"}});}
 }

@@ -12,7 +12,7 @@ const python=resolve(".venv-redaction/bin/python");
 const hash=(bytes)=>createHash("sha256").update(bytes).digest("hex");
 
 test("a manual image mask changes the copy and preserves the original bytes",async()=>{
-  const directory=await mkdtemp(join(tmpdir(),"opero-mask-test-"));
+  const directory=await mkdtemp(join(tmpdir(),"vardren-mask-test-"));
   try{
     const source=join(directory,"source.png");
     await execute(python,["-c","import cv2,numpy as np,sys; image=np.zeros((64,64,3),np.uint8); image[::2,::2]=255; cv2.imwrite(sys.argv[1],image)",source]);
@@ -30,7 +30,7 @@ test("a manual image mask changes the copy and preserves the original bytes",asy
 });
 
 test("automatic detection does not claim success on a blank image",async()=>{
-  const directory=await mkdtemp(join(tmpdir(),"opero-detection-test-"));
+  const directory=await mkdtemp(join(tmpdir(),"vardren-detection-test-"));
   try{
     const source=join(directory,"blank.png");
     await execute(python,["-c","import cv2,numpy as np,sys; cv2.imwrite(sys.argv[1],np.zeros((64,64,3),np.uint8))",source]);
@@ -40,7 +40,7 @@ test("automatic detection does not claim success on a blank image",async()=>{
 });
 
 test("video masks produce a playable copy without the original audio track",async()=>{
-  const directory=await mkdtemp(join(tmpdir(),"opero-video-test-"));
+  const directory=await mkdtemp(join(tmpdir(),"vardren-video-test-"));
   try{
     const source=join(directory,"source.mp4");
     await execute("ffmpeg",["-y","-v","error","-f","lavfi","-i","testsrc=size=128x128:rate=25:duration=1","-f","lavfi","-i","sine=frequency=440:duration=1","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-shortest",source]);

@@ -67,14 +67,14 @@ export type Exclusion = { id: string; ref: string; subject: string; personRef: s
 export const exclusions: Exclusion[] = [];
 
 export type EvidenceShare = { id: string; to: string; force: string; policeRef?: string; at: string; by: string; expires: string; download: boolean; copyRef: string; revoked?: boolean; pending?: boolean };
-/** Opero Evidence: Opero's own digital evidence store (body-worn video, CCTV, photos, documents). */
+/** Vardren Evidence: Vardren's own digital evidence store (body-worn video, CCTV, photos, documents). */
 export type Evidence = {
   id: string; ref: string; kind: "photo" | "cctv" | "bwv" | "document" | "receipt" | "statement" | "audio" | "external"; title: string; copy: "original" | "working";
   /** Incident the item is tagged to. Empty string = not tagged yet. */
   incident: string; size: string; hash?: string; custody: { at: string; who: string; action: string }[]; disclosure: "not-disclosed" | "requested" | "disclosed"; duration?: string; restricted?: boolean;
   recordedOn?: string; owner?: string; device?: string; categories?: string[]; retention?: string;
   status?: "Stored" | "Uploading" | "On camera" | "Awaiting upload";
-  origin?: "Opero app" | "Body-worn camera" | "CCTV export" | "Public upload link" | "Upload";
+  origin?: "Vardren app" | "Body-worn camera" | "CCTV export" | "Public upload link" | "Upload";
   derivedFrom?: string; shares?: EvidenceShare[];
 };
 export const evidence: Evidence[] = [];

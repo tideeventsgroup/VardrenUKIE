@@ -2,7 +2,7 @@
 import { isMentioned, isSender } from "@/domain/sender";
 import * as React from "react";
 import { isEvent } from "@/domain/message-thread";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { useChatPrefs } from "./chat-prefs";
 import { useEscalations } from "./use-escalations";
 import { levelLabels, kindLabels } from "@/domain/escalation";
@@ -13,7 +13,7 @@ import { levelLabels, kindLabels } from "@/domain/escalation";
  * emergency alert, a critical or broadcast message, or an @mention.
  */
 export function ChatAlerts() {
-  const s = useOpero();
+  const s = useVardren();
   const prefs = useChatPrefs();
   const seen = React.useRef<Set<string> | null>(null);
   const escalations = useEscalations();

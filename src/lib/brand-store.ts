@@ -14,7 +14,7 @@ let state: State = { brand: null, slug: null };
 let signedInSlug: string | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());
-const cacheKey = (slug: string) => `opero.brand.${slug}`;
+const cacheKey = (slug: string) => `vardren.brand.${slug}`;
 const safe = <T,>(fn: () => T, fallback: T): T => { try { return fn(); } catch { return fallback; } };
 
 /** Called with the brand the server returned for the signed-in session. */
@@ -54,7 +54,7 @@ export function useLabel() {
   const brand = useBrand();
   return React.useCallback((key: LabelKey) => brand?.labels?.[key]?.trim() || defaultLabels[key], [brand]);
 }
-export const brandName = (brand: PublicBrand | null) => brand?.appName?.trim() || "Opero";
+export const brandName = (brand: PublicBrand | null) => brand?.appName?.trim() || "Vardren";
 
 /** CSS for a brand: colours and font only. Status colours, focus rings and emergency controls are never touched. */
 export function brandCss(brand: PublicBrand): string {

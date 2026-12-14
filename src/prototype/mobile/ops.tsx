@@ -22,14 +22,14 @@ import { templates } from "@/config/forms/templates";
 import { appById } from "@/config/catalogue";
 import { Messaging } from "../chat/messaging";
 import { SignaturePad } from "../forms/widgets";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
 
 const nowIso = () => new Date().toISOString();
 
 /* ---------- Tasks ---------- */
 export function Tasks() {
-  const s = useOpero();
+  const s = useVardren();
   const [f, setF] = React.useState<"open" | "done">("open");
   const list = s.tasks.filter((t) => (f === "open" ? !t.done : t.done));
   return (
@@ -61,7 +61,7 @@ export function Tasks() {
 
 /* ---------- Briefings ---------- */
 export function Briefings() {
-  const s = useOpero();
+  const s = useVardren();
   const [open, setOpen] = React.useState<string | null>(null);
   const b = s.briefings.find((x) => x.id === open);
   return (
@@ -103,7 +103,7 @@ export function Briefings() {
 
 /* ---------- Shift handover ---------- */
 export function Handover() {
-  const s = useOpero();
+  const s = useVardren();
   const openInc = s.incidents.filter((i) => i.siteId === s.site.id && i.status !== "closed");
   const openTasks = s.tasks.filter((t) => !t.done);
   const [handoverRef] = React.useState(() => nextRef("HND-" + s.site.code));
@@ -157,7 +157,7 @@ export function Handover() {
 
 /* ---------- Patrols ---------- */
 export function Patrols() {
-  const s = useOpero();
+  const s = useVardren();
   const [active, setActive] = React.useState<string | null>(null);
   const [issueFor, setIssueFor] = React.useState<string | null>(null);
   const [issue, setIssue] = React.useState("");
@@ -224,7 +224,7 @@ export function Patrols() {
 
 /* ---------- Site information ---------- */
 export function SiteInfo() {
-  const s = useOpero();
+  const s = useVardren();
   return (
     <>
       <ScreenHeader title={s.site.name} subtitle={`${s.terms.site} information · ${s.site.client}`} />
@@ -245,7 +245,7 @@ export function SiteInfo() {
 
 /* ---------- Smart forms library ---------- */
 export function FormsLibrary() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const allowed = templates.filter((t) => { const app = appById(t.id); return (!app || s.apps.some((a) => a.id === app.id)) && t.name.toLowerCase().includes(q.toLowerCase()); });
   const cats = [...new Set(allowed.map((t) => t.category))];
@@ -272,7 +272,7 @@ export function FormsLibrary() {
 
 /* ---------- Officer safety ---------- */
 export function Safety() {
-  const s = useOpero();
+  const s = useVardren();
   const [timer, setTimer] = React.useState<number | null>(null);
   const [left, setLeft] = React.useState(0);
   React.useEffect(() => {
@@ -301,7 +301,7 @@ export function Safety() {
           <ListRow icon={HeartHandshake} title="Welfare check-in" meta="Let your supervisor know how you are" onClick={() => s.nav.push("app", { appId: "welfare-check", mode: "new" })} />
           <ListRow icon={Users} title="Request a colleague" meta="Ask for a second officer to attend" onClick={() => toast({ title: "Request sent", description: `${s.terms.control} has been asked to send a colleague.` })} />
         </Group>
-        <p className="text-xs text-fg-muted">{dataSource === "api" ? "Emergency assistance records an alert in Opero. It does not call emergency services. Use your radio or call 999 if there is immediate danger." : "Prototype: Emergency Assist sends a simulated alert only."}</p>
+        <p className="text-xs text-fg-muted">{dataSource === "api" ? "Emergency assistance records an alert in Vardren. It does not call emergency services. Use your radio or call 999 if there is immediate danger." : "Prototype: Emergency Assist sends a simulated alert only."}</p>
       </Body>
     </>
   );
@@ -313,14 +313,14 @@ export function Comms() {
 }
 
 export function Chat() {
-  const s = useOpero();
+  const s = useVardren();
   return <Messaging compact initialId={s.screen.params?.id} initialIncident={s.screen.params?.incident} onExit={() => s.nav.pop()} />;
 }
 
 /* ---------- Occurrence book / event control log ---------- */
 const localDateKey=(date:Date)=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
 export function Occurrence({portal=false}:{portal?:boolean}) {
-  const s=useOpero();
+  const s=useVardren();
   const [text,setText]=React.useState(""),[type,setType]=React.useState("General"),[date,setDate]=React.useState(()=>localDateKey(new Date())),[query,setQuery]=React.useState(""),[typeFilter,setTypeFilter]=React.useState("all"),[busy,setBusy]=React.useState(false);
   const requestId=React.useRef<string | null>(null);
   const entries=s.occurrences.filter((entry)=>(typeFilter==="all"||entry.type===typeFilter)&&(!entry.siteId||entry.siteId===s.siteId)&&(!date||localDateKey(new Date(entry.at))===date)&&`${entry.text} ${entry.by} ${entry.type} ${entry.ref??entry.id}`.toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>b.at.localeCompare(a.at));
@@ -364,7 +364,7 @@ export function Occurrence({portal=false}:{portal?:boolean}) {
 
 /* ---------- Crowd, capacity and zones ---------- */
 export function Crowd() {
-  const s = useOpero();
+  const s = useVardren();
   const rva = D.sites.find((x) => x.id === "s-rva")!;
   const [zones, setZones] = React.useState(rva.zones.map((z, i) => ({ z, count: [1820, 2240, 960, 6100, 2900, 1500, 14][i] ?? 500, cap: [2500, 2500, 1500, 7000, 3000, 2500, 30][i] ?? 1000, status: (["ok", "busy", "ok", "busy", "high", "ok", "ok"] as const)[i] ?? "ok" })));
   const total = zones.reduce((a, b) => a + b.count, 0);

@@ -4,7 +4,7 @@ import { catalogue, groupNames, type AppGroup } from "@/config/catalogue";
 
 export const metadata: Metadata = {
   title: "Platform",
-  description: "Opero modules: incidents, the daily occurrence book, officer notebooks, intelligence, communications and administration.",
+  description: "Vardren modules: incidents, the daily occurrence book, officer notebooks, intelligence, communications and administration.",
 };
 
 const groupBlurbs: Partial<Record<AppGroup, string>> = {
@@ -17,23 +17,23 @@ const order: AppGroup[] = ["core", "intel"];
 export default function PlatformPage() {
   return (
     <>
-      <section className="bg-(--opero-midnight-navy) py-20 sm:py-24">
+      <section className="bg-(--vardren-midnight-navy) py-20 sm:py-24">
         <Container>
           <Eyebrow tone="dark">Platform</Eyebrow>
           <Heading as="h1" tone="dark" className="mt-4 max-w-3xl">One platform for the whole operation.</Heading>
-          <Lead tone="dark" className="mt-5 max-w-2xl">Officers use Opero Mobile, supervisors and control use the desktop portal, and administrators configure the rest. They all read and write the same record, so what an officer saves is what control and supervisors see.</Lead>
+          <Lead tone="dark" className="mt-5 max-w-2xl">Officers use Vardren Mobile, supervisors and control use the desktop portal, and administrators configure the rest. They all read and write the same record, so what an officer saves is what control and supervisors see.</Lead>
         </Container>
       </section>
 
       <Section>
         <div className="grid gap-8 md:grid-cols-3">
           {[
-            ["Opero Mobile", "The officer’s workspace on their own device: a notebook, incident reporting, the occurrence book and chat, with an emergency alert always within reach."],
+            ["Vardren Mobile", "The officer’s workspace on their own device: a notebook, incident reporting, the occurrence book and chat, with an emergency alert always within reach."],
             ["Desktop portal", "Incidents, the occurrence book, intelligence approvals and chat for supervisors and control rooms."],
-            ["Opero Admin", "Organisation set-up for your administrators: sites, members, roles, retention, integrations and approval rules."],
+            ["Vardren Admin", "Organisation set-up for your administrators: sites, members, roles, retention, integrations and approval rules."],
           ].map(([name, body]) => (
-            <div key={name} className="rounded-2xl border border-slate-200 bg-(--opero-cloud-grey) p-6">
-              <h2 className="text-xl font-semibold text-(--opero-midnight-navy)">{name}</h2>
+            <div key={name} className="rounded-2xl border border-slate-200 bg-(--vardren-cloud-grey) p-6">
+              <h2 className="text-xl font-semibold text-(--vardren-midnight-navy)">{name}</h2>
               <p className="mt-2 leading-relaxed text-slate-600">{body}</p>
             </div>
           ))}
@@ -51,12 +51,12 @@ export default function PlatformPage() {
             const apps = catalogue.filter((app) => app.group === group);
             return (
               <section key={group} aria-labelledby={`group-${group}`} className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 id={`group-${group}`} className="text-lg font-semibold text-(--opero-midnight-navy)">{groupNames[group]}</h3>
+                <h3 id={`group-${group}`} className="text-lg font-semibold text-(--vardren-midnight-navy)">{groupNames[group]}</h3>
                 <p className="mt-1 text-[15px] leading-relaxed text-slate-600">{groupBlurbs[group] ?? ""}</p>
                 <ul className="mt-5 grid gap-2 sm:grid-cols-2">
                   {apps.map(({ id, name, Icon }) => (
                     <li key={id} className="flex items-center gap-2.5 text-[15px] text-slate-700">
-                      <Icon className="size-4 shrink-0 text-(--opero-signal-blue)" aria-hidden />{name}
+                      <Icon className="size-4 shrink-0 text-(--vardren-signal-blue)" aria-hidden />{name}
                     </li>
                   ))}
                 </ul>
@@ -74,14 +74,14 @@ export default function PlatformPage() {
             ["Connect your other systems", "Store integration credentials securely for rostering and other tools, and preview a roster before you rely on it."],
           ].map(([title, body]) => (
             <div key={title}>
-              <h3 className="text-lg font-semibold text-(--opero-midnight-navy)">{title}</h3>
+              <h3 className="text-lg font-semibold text-(--vardren-midnight-navy)">{title}</h3>
               <p className="mt-2 leading-relaxed text-slate-600">{body}</p>
             </div>
           ))}
         </div>
       </Section>
 
-      <section className="bg-(--opero-midnight-navy)">
+      <section className="bg-(--vardren-midnight-navy)">
         <Container className="flex flex-col items-start justify-between gap-6 py-14 md:flex-row md:items-center">
           <h2 className="max-w-xl font-brand text-3xl font-extrabold tracking-tight text-white">Want to see it working with your sites and roles?</h2>
           <ButtonLink href="/contact" arrow>Request a demo</ButtonLink>

@@ -7,11 +7,11 @@ import {Input} from "@/components/ui/input";
 import {Field} from "@/components/ui/field";
 import {toast} from "@/components/ui/toast";
 import {services,dataSource} from "@/services";
-import {useOpero} from "../store";
+import {useVardren} from "../store";
 import type {Message} from "@/services/mock/data/ops";
 
 export function AttachmentButton({channelId,disabled=false}:{channelId:string;disabled?:boolean}){
-  const s=useOpero();
+  const s=useVardren();
   const [open,setOpen]=React.useState(false),[file,setFile]=React.useState<File | null>(null),[busy,setBusy]=React.useState(false);
   const requestId=React.useRef<string | null>(null);
   return <><Button size="icon" variant="ghost" aria-label="Attach a file" disabled={disabled||dataSource!=="api"} onClick={()=>setOpen(true)}><Paperclip/></Button>

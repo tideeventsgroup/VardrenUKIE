@@ -15,7 +15,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const theme = React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const setTheme = React.useCallback((t: Theme) => {
-    window.localStorage.setItem("opero-theme", t);
+    window.localStorage.setItem("vardren-theme", t);
     document.documentElement.dataset.theme = t;
     listeners.forEach((l) => l());
   }, []);

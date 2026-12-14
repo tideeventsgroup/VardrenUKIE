@@ -22,7 +22,7 @@ export async function createDocumentPdf(document:PdfDocumentContent,fontBytes:Ui
     const bytes=document.logoPng,isJpeg=bytes[0]===0xff&&bytes[1]===0xd8;
     try{logo=isJpeg?await pdf.embedJpg(bytes):await pdf.embedPng(bytes);}catch{logo=undefined;} // an unreadable logo never blocks the document
   }
-  const organization=document.organizationName?.trim() || "Opero";
+  const organization=document.organizationName?.trim() || "Vardren";
   const normalize=(text:string)=>text.replace(/\r\n?/g,"\n").replace(/\t/g,"    ");
   const isTemplate=document.reference.startsWith("TEMPLATE-");
   const lines=[document.title,`${document.reference} · ${isTemplate?"TEMPLATE":document.status.toUpperCase()}`,isTemplate?"Complete and approve before use":`Updated ${document.updatedAt} by ${document.updatedBy}`,"",...normalize(document.content).split("\n")];
@@ -31,7 +31,7 @@ export async function createDocumentPdf(document:PdfDocumentContent,fontBytes:Ui
   const headerText=clean(document.headerText),footerText=clean(document.footerText),confidentiality=clean(document.confidentiality);
   const unsupported=[...new Set([...lines.join("")+organization+`CONFIDENTIAL Page 0123456789 of `].filter((character)=>!supported.has(character.codePointAt(0)!)))];
   if(unsupported.length)throw new Error("The PDF font cannot display some characters. Download the text version to preserve them.");
-  const hex=/^#[0-9a-f]{6}$/i.test(document.accent??"")?document.accent!:"#2563eb";
+  const hex=/^#[0-9a-f]{6}$/i.test(document.accent??"")?document.accent!:"#635BDF";
   const color=rgb(parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255);
   const ink=rgb(0.12,0.16,0.21),muted=rgb(0.38,0.42,0.47);
   const header=(page:PDFPage)=>{
@@ -57,7 +57,7 @@ export async function createDocumentPdf(document:PdfDocumentContent,fontBytes:Ui
     const label=`Page ${index+1} of ${pages.length}`;
     item.drawText(label,{x:PAGE_WIDTH-MARGIN-font.widthOfTextAtSize(label,8),y:36,size:8,font,color:muted});
   });
-  pdf.setTitle(document.title);pdf.setSubject(document.reference);pdf.setCreator("Opero");
+  pdf.setTitle(document.title);pdf.setSubject(document.reference);pdf.setCreator("Vardren");
   return pdf.save();
 }
 

@@ -25,7 +25,7 @@ import { Timeline } from "@/components/patterns/timeline";
 import { RestrictedState, EmptyState } from "@/components/patterns/states";
 import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
-import { useOpero, D, R } from "../store";
+import { useVardren, D, R } from "../store";
 import { FlagChips } from "../records/rms";
 import { Occurrence } from "../mobile/ops";
 import { Messaging, requestIncidentChat, takeIncidentChat } from "../chat/messaging";
@@ -38,7 +38,7 @@ import { RegistersApp } from "../registers/registers-app";
 import type { Incident, Intel } from "@/services/mock/data/ops";
 
 export function PortalApp() {
-  const s = useOpero();
+  const s = useVardren();
   const visible=portalNav.filter((section)=>{
     if(dataSource!=="api"||section==="Overview")return true;
     if(section==="Incidents")return s.can("ops.core")&&!s.disabledApps.has("incidents");
@@ -94,7 +94,7 @@ const axis = { tick: { fontSize: 11, fill: "var(--text-muted)" }, stroke: "var(-
 /* ---------- Overview ---------- */
 
 function SecurityOverview(){
-  const s=useOpero();
+  const s=useVardren();
   const open=s.incidents.filter((item)=>item.status!=="closed");
   const critical=open.filter((item)=>item.priority==="critical"||item.priority==="urgent");
   const pending=s.tasks.filter((item)=>!item.done);
@@ -138,22 +138,22 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   return <button type="button" onClick={onClick} aria-pressed={active} className={cn("rounded-full border px-3 py-1 text-sm font-medium", active ? "border-primary bg-primary-subtle text-primary-subtle-foreground" : "border-border text-fg-secondary hover:bg-surface-hover")}>{children}</button>;
 }
 function Incidents() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const [view, setView] = React.useState<"all" | "open" | "review" | "closed">("open");
   const [urgentOnly, setUrgentOnly] = React.useState(false);
   const [sel, setSel] = React.useState<Incident | null>(null);
   React.useEffect(() => {
     const open = (event: Event) => { const ref = String((event as CustomEvent).detail ?? ""); const found = s.incidents.find((i) => i.ref === ref); if (found) setSel(found); };
-    window.addEventListener("opero:open-incident", open);
-    return () => window.removeEventListener("opero:open-incident", open);
+    window.addEventListener("vardren:open-incident", open);
+    return () => window.removeEventListener("vardren:open-incident", open);
   }, [s.incidents]);
   const [siteF, setSiteF] = React.useState("");
   const [catF, setCatF] = React.useState("");
   const [hidden, setHidden] = React.useState<string[]>([]);
   const [saved, setSaved] = React.useState<{ name: string; q: string; view: "all" | "open" | "review" | "closed"; urgentOnly: boolean; siteF: string; catF: string; hidden: string[] }[]>([]);
-  React.useEffect(() => { try { const raw = JSON.parse(window.localStorage.getItem("opero.incident-views") ?? "[]"); if (Array.isArray(raw)) setSaved(raw); } catch { /* views are a convenience */ } }, []);
-  const persistViews = (next: typeof saved) => { setSaved(next); try { window.localStorage.setItem("opero.incident-views", JSON.stringify(next.slice(0, 12))); } catch { /* storage unavailable */ } };
+  React.useEffect(() => { try { const raw = JSON.parse(window.localStorage.getItem("vardren.incident-views") ?? "[]"); if (Array.isArray(raw)) setSaved(raw); } catch { /* views are a convenience */ } }, []);
+  const persistViews = (next: typeof saved) => { setSaved(next); try { window.localStorage.setItem("vardren.incident-views", JSON.stringify(next.slice(0, 12))); } catch { /* storage unavailable */ } };
   const categories = [...new Set(s.incidents.map((i) => i.category))].sort();
   const counts = { all: s.incidents.length, open: s.incidents.filter((i) => i.status !== "closed").length, review: s.incidents.filter((i) => i.status === "awaiting-review" || i.state === "in-review").length, closed: s.incidents.filter((i) => i.status === "closed").length };
   const rows = s.incidents.filter((i) => {
@@ -224,7 +224,7 @@ function Incidents() {
         <Button size="sm" variant="secondary" onClick={() => { const name = window.prompt("Name this view"); if (name?.trim()) persistViews([{ name: name.trim().slice(0, 40), q, view, urgentOnly, siteF, catF, hidden }, ...saved.filter((item) => item.name !== name.trim())]); }}>Save view</Button>
         {saved.length > 0 && <Button size="sm" variant="ghost" onClick={() => { const name = window.prompt("Delete which saved view?"); if (name) persistViews(saved.filter((item) => item.name !== name.trim())); }}>Delete view</Button>}
       </div>
-      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Opero Mobile appear here as soon as they are saved."} /> : <div className={cn("grid items-start gap-4", wide && sel && "grid-cols-[minmax(0,1fr)_420px]")}><DataTable columns={shownCols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />{wide && sel && <aside aria-label="Incident detail" className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-border bg-surface"><RecordHeader kind="Incident" reference={sel.ref} title={sel.title} onClose={() => setSel(null)} actions={[{ label: "Open full record", run: () => { s.setSurface("mobile"); s.nav.reset("home"); s.nav.push("incident", { id: sel.id }); } }]} />{detail}</aside>}</div>}
+      {rows.length === 0 ? <EmptyState title={s.incidents.length ? "No incidents match" : "No incidents yet"} body={s.incidents.length ? "Try a different search or filter." : "Incidents reported from Vardren Mobile appear here as soon as they are saved."} /> : <div className={cn("grid items-start gap-4", wide && sel && "grid-cols-[minmax(0,1fr)_420px]")}><DataTable columns={shownCols} rows={rows} pageSize={10} onRowClick={setSel} activeId={sel?.id} />{wide && sel && <aside aria-label="Incident detail" className="sticky top-4 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-lg border border-border bg-surface"><RecordHeader kind="Incident" reference={sel.ref} title={sel.title} onClose={() => setSel(null)} actions={[{ label: "Open full record", run: () => { s.setSurface("mobile"); s.nav.reset("home"); s.nav.push("incident", { id: sel.id }); } }]} />{detail}</aside>}</div>}
       {!wide && <Drawer open={!!sel} onOpenChange={(o) => !o && setSel(null)}>
         <DrawerContent side="right" title={sel?.title ?? ""} description={sel?.ref}>
           {sel && detail}
@@ -236,7 +236,7 @@ function Incidents() {
 
 /* ---------- Intelligence ---------- */
 function Intelligence() {
-  const s = useOpero();
+  const s = useVardren();
   const decide = useIntelDecision();
   const [q, setQ] = React.useState("");
   const [view, setView] = React.useState<"feed" | "alerts" | "pending" | "all">("feed");
@@ -294,7 +294,7 @@ function Intelligence() {
 
 /* ---------- Connect ---------- */
 function Connect() {
-  const s = useOpero();
+  const s = useVardren();
   const [tab, setTab] = React.useState<"chat" | "response">("chat");
   const [incident] = React.useState(takeIncidentChat);
   if (dataSource === "api" || !(s.can("ops.supervise") || s.can("command"))) return <Messaging className="h-full" initialIncident={incident} />;

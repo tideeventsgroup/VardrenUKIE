@@ -12,12 +12,12 @@ import { Ref } from "@/components/ui/ref";
 import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import { flushOperationalWrites, persistOperationalWrites } from "../operational-collection";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { Body, Group, ListRow, ScreenHeader } from "../mobile/kit";
 import { documentTemplates, templateContent, type OperationalDocument } from "./templates";
 
 export function Documents() {
-  const s=useOpero();
+  const s=useVardren();
   const isAdmin=s.can("admin");
   const canManage=s.can("ops.supervise")||s.can("command")||isAdmin;
   const [query,setQuery]=React.useState("");
@@ -65,8 +65,8 @@ export function Documents() {
     if(pdfBusy)return;
     setPdfBusy(true);
     try{
-      const logoUrl=s.preferences?.branding.logo || "/brand/opero-wordmark.png";
-      const [{createDocumentPdf},response]=await Promise.all([import("./pdf"),fetch("/fonts/opero-poppins.woff")]);
+      const logoUrl=s.preferences?.branding.logo || "/brand/vardren-wordmark.png";
+      const [{createDocumentPdf},response]=await Promise.all([import("./pdf"),fetch("/fonts/vardren-poppins.woff")]);
       if(!response.ok)throw new Error("The document font could not be loaded.");
       const bytes=await createDocumentPdf({title:doc.title,reference:doc.ref,status:doc.status,updatedAt:doc.updatedAt,updatedBy:doc.updatedBy,content:doc.content,...(await brandPdfOptions({logoUrl,accent:s.preferences?.branding.accent,organizationName:D.ORG.name}))},new Uint8Array(await response.arrayBuffer()));
       const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));
@@ -83,7 +83,7 @@ export function Documents() {
     </Body>
     <Dialog open={!!current&&!editor&&!noteOpen} onOpenChange={(open)=>{if(!open)setSelected(null);}}><DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
       <DialogHeader><DialogTitle>{current?.title}</DialogTitle><DialogDescription>{current?.ref} · {current?.status} · updated {current?.updatedAt?.slice(0,10)}</DialogDescription></DialogHeader>
-      <div className="rounded-md border border-border bg-surface p-4 text-sm"><div className="mb-4 flex items-center gap-3 border-b border-border pb-3"><img src={s.preferences?.branding.logo || "/brand/opero-wordmark.png"} alt="Organisation logo" className="max-h-10 max-w-28 object-contain"/><span className="font-semibold">{D.ORG.name}</span></div><div className="whitespace-pre-wrap break-words">{current?.content||"No content recorded."}</div><p className="mt-5 border-t border-border pt-3 text-xs font-semibold tracking-wide text-fg-muted">CONFIDENTIAL</p></div>
+      <div className="rounded-md border border-border bg-surface p-4 text-sm"><div className="mb-4 flex items-center gap-3 border-b border-border pb-3"><img src={s.preferences?.branding.logo || "/brand/vardren-wordmark.png"} alt="Organisation logo" className="max-h-10 max-w-28 object-contain"/><span className="font-semibold">{D.ORG.name}</span></div><div className="whitespace-pre-wrap break-words">{current?.content||"No content recorded."}</div><p className="mt-5 border-t border-border pt-3 text-xs font-semibold tracking-wide text-fg-muted">CONFIDENTIAL</p></div>
       {canManage&&current&&(current.siteId||isAdmin)&&<section className="grid gap-2"><div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Version history</h3><Button size="sm" variant="secondary" loading={historyBusy} onClick={async()=>{setHistoryBusy(true);try{await flushOperationalWrites();setHistory(await services.documents.history(current.ref));}catch(error){toast({tone:"critical",title:"History unavailable",description:error instanceof Error?error.message:"Retry when connected."});}finally{setHistoryBusy(false);}}}>Load history</Button></div>{history?.length===0&&<p className="text-xs text-fg-muted">No earlier versions yet.</p>}{history?.map((version)=><details key={version.id} className="rounded-md border border-border p-3 text-sm"><summary className="cursor-pointer">{version.snapshot.title} · {version.snapshot.status} · {new Date(version.archivedAt).toLocaleString("en-GB")}</summary><p className="mt-2 whitespace-pre-wrap break-words text-fg-secondary">{version.snapshot.content}</p><Button size="sm" variant="secondary" className="mt-3" onClick={()=>{setWorking({...current,title:version.snapshot.title,content:version.snapshot.content,kind:version.snapshot.kind,templateId:version.snapshot.templateId});setEditor(true);}}>Use this version’s text</Button></details>)}</section>}
       {current?.sourceRef&&<p className="text-xs text-fg-muted">Source reference: <Ref>{current.sourceRef}</Ref></p>}
       {current?.attachment&&<div className="rounded-md border border-border p-3 text-sm"><p className="font-semibold">{current.attachment.name}</p><p className="text-xs text-fg-muted">{(current.attachment.size/1024/1024).toFixed(2)} MB · SHA-256 {current.attachment.sha256}</p></div>}
@@ -96,7 +96,7 @@ export function Documents() {
         try{
           await flushOperationalWrites();
           const signed=await services.documents.fileUrl(current.ref);
-          const [{appendPdfNote},source,font,logo]=await Promise.all([import("./pdf"),fetch(signed.url),fetch("/fonts/opero-poppins.woff"),fetch(s.preferences?.branding.logo||"/brand/opero-wordmark.png")]);
+          const [{appendPdfNote},source,font,logo]=await Promise.all([import("./pdf"),fetch(signed.url),fetch("/fonts/vardren-poppins.woff"),fetch(s.preferences?.branding.logo||"/brand/vardren-wordmark.png")]);
           if(!source.ok||!font.ok||!logo.ok)throw new Error("The original file, logo or font could not be loaded.");
           const bytes=await appendPdfNote(new Uint8Array(await source.arrayBuffer()),{title:`Note for ${current.title}`,reference:current.ref,status:"draft",updatedAt:new Date().toISOString(),updatedBy:D.me.name,content:pdfNote,organizationName:D.ORG.name,logoPng:new Uint8Array(await logo.arrayBuffer()),accent:s.preferences?.branding.accent},new Uint8Array(await font.arrayBuffer()));
           if(bytes.byteLength>10*1024*1024)throw new Error("The annotated copy is larger than the 10 MB upload limit.");
@@ -114,7 +114,7 @@ export function Documents() {
     <Dialog open={editor} onOpenChange={(open)=>{if(!open&&!busy&&(!working||window.confirm("Discard changes to this document?"))){setEditor(false);setWorking(null);}}}><DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
       <DialogHeader><DialogTitle>{working?"Edit document":"Choose a template"}</DialogTitle><DialogDescription>{working?working.status === "published" ? "Publishing updates the live document. Saving as a draft removes it from the published library until republished." : "Save a draft or publish it for the selected audience.":canManage ? "Choose a template to edit, or download its PDF using the download button." : "Download a template as a PDF using the download button."}</DialogDescription></DialogHeader>
       {!working?<div className="grid gap-2">{documentTemplates.map((item)=>{
-        const templateDoc:OperationalDocument={id:`TEMPLATE-${item.id}`,ref:`TEMPLATE-${item.id}`,title:`${item.name} template`,kind:item.name,content:templateContent(item),status:"draft",templateId:item.id,updatedAt:"Not set",updatedBy:"Opero"};
+        const templateDoc:OperationalDocument={id:`TEMPLATE-${item.id}`,ref:`TEMPLATE-${item.id}`,title:`${item.name} template`,kind:item.name,content:templateContent(item),status:"draft",templateId:item.id,updatedAt:"Not set",updatedBy:"Vardren"};
         return <div key={item.id} className="flex items-center gap-2 rounded-md border border-border p-2"><button className="min-w-0 flex-1 rounded-md p-1 text-left hover:bg-surface-hover" disabled={!canManage} onClick={()=>newDocument(item.id)}><span className="block text-sm font-semibold">{item.name}</span><span className="text-xs text-fg-muted">{item.description}</span></button><Button size="icon-sm" variant="ghost" aria-label={`Download ${item.name} template as PDF`} disabled={pdfBusy} onClick={()=>downloadPdf(templateDoc)}><Download/></Button></div>;
       })}</div>:<>
         <Field label="Title" required><Input value={working.title} maxLength={200} onChange={(event)=>setWorking({...working,title:event.target.value})}/></Field>

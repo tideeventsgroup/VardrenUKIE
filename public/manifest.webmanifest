@@ -1,7 +1,7 @@
 {
   "id": "/app",
-  "name": "Opero",
-  "short_name": "Opero",
+  "name": "Vardren",
+  "short_name": "Vardren",
   "description": "Operational software for UK security companies: incidents, occurrence book, notebooks, intelligence and tracked communications.",
   "start_url": "/app",
   "scope": "/",

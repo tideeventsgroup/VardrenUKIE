@@ -5,11 +5,11 @@ import { SearchField } from "@/components/ui/search-field";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import { services } from "@/services";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import type { Channel } from "@/services/mock/data/ops";
 
 export function DirectDialog({open,onOpenChange,onCreated}:{open:boolean;onOpenChange:(open:boolean)=>void;onCreated:(channel:Channel)=>void}){
-  const s=useOpero();
+  const s=useVardren();
   const alive=React.useRef(true);
   React.useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   const [people,setPeople]=React.useState<{id:string;name:string}[]>([]),[query,setQuery]=React.useState(""),[loading,setLoading]=React.useState(false),[error,setError]=React.useState(""),[busy,setBusy]=React.useState<string | null>(null);

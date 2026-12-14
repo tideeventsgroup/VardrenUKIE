@@ -7,16 +7,16 @@ import { SearchField } from "@/components/ui/search-field";
 import { toast } from "@/components/ui/toast";
 import { codeLibraries, referencePrefixes, formatReference, organisationCode, parseReference } from "@/domain/codes";
 import { services } from "@/services";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 
 /** Reference numbers, operational codes and record links: the shared language every module uses. */
 export function CodesApp() {
-  const s = useOpero();
+  const s = useVardren();
   const [query, setQuery] = React.useState("");
   const [type, setType] = React.useState("INC");
   const [lookup, setLookup] = React.useState("");
   const [links, setLinks] = React.useState<{ from_reference: string; to_reference: string; relation: string }[] | null>(null);
-  const org = organisationCode(D.ORG.name.split(" ")[0] || "OPERO");
+  const org = organisationCode(D.ORG.name.split(" ")[0] || "VARDREN");
   const year = new Date().getFullYear();
   const example = formatReference(type, org, year, 142);
   const needle = query.trim().toLowerCase();
@@ -27,7 +27,7 @@ export function CodesApp() {
   };
   return (
     <div className="mx-auto grid max-w-[1400px] gap-5 p-3 sm:p-5 lg:p-6">
-      <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">References and codes</h1><p className="text-sm text-fg-secondary">The shared language used across every Opero record, {s.role.name.toLowerCase()} view.</p></div>
+      <div><h1 className="text-xl font-semibold tracking-tight sm:text-2xl">References and codes</h1><p className="text-sm text-fg-secondary">The shared language used across every Vardren record, {s.role.name.toLowerCase()} view.</p></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="grid content-start gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
           <h2 className="text-base font-semibold">Reference format</h2>
@@ -46,7 +46,7 @@ export function CodesApp() {
         <section className="grid content-start gap-3 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
           <h2 className="flex items-center gap-2 text-base font-semibold"><Link2 className="size-4" />Linked records</h2>
           <p className="text-sm text-fg-secondary">Look up a reference to see every record connected to it, such as the occurrence entry, evidence and dispatch task for one incident.</p>
-          <div className="flex gap-2"><Input value={lookup} onChange={(event) => setLookup(event.target.value.toUpperCase())} placeholder="INC-OCS-2026-000142" aria-label="Opero reference" onKeyDown={(event) => { if (event.key === "Enter") void find(); }} /><Button variant="secondary" onClick={() => void find()}>Find</Button></div>
+          <div className="flex gap-2"><Input value={lookup} onChange={(event) => setLookup(event.target.value.toUpperCase())} placeholder="INC-OCS-2026-000142" aria-label="Vardren reference" onKeyDown={(event) => { if (event.key === "Enter") void find(); }} /><Button variant="secondary" onClick={() => void find()}>Find</Button></div>
           {links && (links.length === 0 ? <p className="text-sm text-fg-muted">No linked records yet.</p> : <ul className="grid gap-1.5">{links.map((link) => <li key={`${link.from_reference}${link.to_reference}${link.relation}`} className="rounded-md bg-surface-sunken px-3 py-2 font-mono text-xs">{link.from_reference} <span className="text-fg-muted">→ {link.relation} →</span> {link.to_reference}</li>)}</ul>)}
         </section>
       </div>

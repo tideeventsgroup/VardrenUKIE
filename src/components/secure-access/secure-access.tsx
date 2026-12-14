@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Lock } from "lucide-react";
 import { useBrand } from "@/lib/brand-store";
-import { Wordmark, PoweredByOpero } from "@/components/brand/wordmark";
+import { Wordmark, PoweredByVardren } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
@@ -16,7 +16,7 @@ const IDLE_LOCK_MS = 5 * 60_000;
 /**
  * Lock screen, PIN setup and idle auto-lock. The server refuses every data
  * request while a session is locked; this component only offers the way back in.
- * Events: opero:lock (lock now), opero:set-pin (open PIN setup), opero:locked (server says locked).
+ * Events: vardren:lock (lock now), vardren:set-pin (open PIN setup), vardren:locked (server says locked).
  */
 export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, onSwitchAccount }: { identity: string; organisation: string; onUnlocked: () => void; onSignOut: () => void; onSwitchAccount: () => void }) {
   const pinMessage = useBrand()?.login.pinMessage ?? "";
@@ -45,9 +45,9 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
     const onSet = () => { setFirst(""); setError(""); setSetup("enter"); };
     const onServerLocked = () => setLocked(true);
     const onStep = (event: Event) => { const request = (event as CustomEvent<StepUpRequest & { handled: () => void }>).detail; request.handled(); setError(""); setStepUp(request); };
-    window.addEventListener("opero:step-up", onStep);
-    window.addEventListener("opero:lock", onLock); window.addEventListener("opero:set-pin", onSet); window.addEventListener("opero:locked", onServerLocked);
-    return () => { window.removeEventListener("opero:lock", onLock); window.removeEventListener("opero:set-pin", onSet); window.removeEventListener("opero:locked", onServerLocked); window.removeEventListener("opero:step-up", onStep); };
+    window.addEventListener("vardren:step-up", onStep);
+    window.addEventListener("vardren:lock", onLock); window.addEventListener("vardren:set-pin", onSet); window.addEventListener("vardren:locked", onServerLocked);
+    return () => { window.removeEventListener("vardren:lock", onLock); window.removeEventListener("vardren:set-pin", onSet); window.removeEventListener("vardren:locked", onServerLocked); window.removeEventListener("vardren:step-up", onStep); };
   }, [lockNow]);
 
   // Idle auto-lock, only for people who have a PIN (otherwise the normal session idle limit applies).
@@ -120,7 +120,7 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
               {pinMessage ? <p className="mt-2 text-sm text-fg-secondary">{pinMessage}</p> : null}
             </div>
             <PinKeypad onComplete={unlock} busy={busy} error={error} />
-            <PoweredByOpero />
+            <PoweredByVardren />
             <div className="flex w-full flex-col gap-2 text-sm">
               <button type="button" className="text-primary hover:underline" onClick={() => setForgot((value) => !value)}>Forgot PIN?</button>
               {forgot && <p className="text-fg-muted">Sign out and sign in again with your password and authenticator, then set a new PIN from the account menu.</p>}

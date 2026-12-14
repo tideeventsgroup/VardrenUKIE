@@ -3,7 +3,7 @@ import * as React from "react";
 
 /** Per-device chat preferences: pinned and muted conversations, unsent drafts and desktop alerts. Nothing here is shared or sensitive. */
 type Prefs = { pinned: string[]; muted: string[]; alerts: boolean };
-const KEY = "opero.chat-prefs", DRAFTS = "opero.chat-drafts";
+const KEY = "vardren.chat-prefs", DRAFTS = "vardren.chat-drafts";
 const empty: Prefs = { pinned: [], muted: [], alerts: false };
 const listeners = new Set<() => void>();
 let cache: Prefs | null = null;
@@ -24,8 +24,8 @@ export function useChatPrefs() {
 
 export function readDraft(channel: string): string { try { return (JSON.parse(window.sessionStorage.getItem(DRAFTS) ?? "{}") as Record<string, string>)[channel] ?? ""; } catch { return ""; } }
 export function writeDraft(channel: string, text: string) {
-  try { const all = JSON.parse(window.sessionStorage.getItem(DRAFTS) ?? "{}") as Record<string, string>; if (text.trim()) all[channel] = text; else delete all[channel]; window.sessionStorage.setItem(DRAFTS, JSON.stringify(all)); window.dispatchEvent(new Event("opero-drafts")); } catch { /* storage unavailable */ }
+  try { const all = JSON.parse(window.sessionStorage.getItem(DRAFTS) ?? "{}") as Record<string, string>; if (text.trim()) all[channel] = text; else delete all[channel]; window.sessionStorage.setItem(DRAFTS, JSON.stringify(all)); window.dispatchEvent(new Event("vardren-drafts")); } catch { /* storage unavailable */ }
 }
 export function useDrafts() {
-  return React.useSyncExternalStore((cb) => { window.addEventListener("opero-drafts", cb); return () => window.removeEventListener("opero-drafts", cb); }, () => { try { return window.sessionStorage.getItem(DRAFTS) ?? "{}"; } catch { return "{}"; } }, () => "{}");
+  return React.useSyncExternalStore((cb) => { window.addEventListener("vardren-drafts", cb); return () => window.removeEventListener("vardren-drafts", cb); }, () => { try { return window.sessionStorage.getItem(DRAFTS) ?? "{}"; } catch { return "{}"; } }, () => "{}");
 }

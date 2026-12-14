@@ -294,7 +294,7 @@ export const templates: FormTemplate[] = [
     { id: "source", label: "Source record", type: "record-link", required: true },
     { id: "category", label: "Possible category", type: "select", options: ["Specified injury", "Over-7-day incapacitation", "Non-worker taken to hospital", "Dangerous occurrence", "Occupational disease", "Not reportable"] },
     { id: "decision", label: "Reviewer decision", type: "radio", options: ["Report to HSE", "Not reportable", "Further information required"], required: true },
-    { id: "rationale", label: "Rationale", type: "textarea", required: true, hint: "Opero records the decision only; it does not submit to the HSE." },
+    { id: "rationale", label: "Rationale", type: "textarea", required: true, hint: "Vardren records the decision only; it does not submit to the HSE." },
   ], { approval: "supervisor" }),
   simple("compliance", "Compliance check", "Compliance", [
     { id: "area", label: "Area", type: "select", options: ["SIA licence checks", "Assignment instructions read", "Uniform and equipment", "Training records", "Shift patterns"] },

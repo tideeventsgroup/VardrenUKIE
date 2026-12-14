@@ -9,7 +9,7 @@ import type { Context } from "./context";
  * uploaded by the browser straight to private storage using a short-lived
  * signed URL, then finalised here by reference.
  */
-export const bucket = "opero-evidence";
+export const bucket = "vardren-evidence";
 export const directUploadThreshold = 3.5 * 1024 * 1024;
 
 const staged = z.object({ path: z.string().min(1).max(300), name: z.string().max(260), type: z.string().max(120) });

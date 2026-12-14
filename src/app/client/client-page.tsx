@@ -97,7 +97,7 @@ export function ClientPage() {
         </div>
         <p className="text-xs text-fg-muted">In an emergency, call 999. This page is not monitored as an alarm.{view.expires ? ` This link expires ${when(view.expires)}.` : ""} Keep it private: anyone with it can read this conversation.</p>
       </footer>
-      {branding?.poweredBy ? <p className="pt-2 text-center text-2xs text-fg-muted">Powered by Opero</p> : null}
+      {branding?.poweredBy ? <p className="pt-2 text-center text-2xs text-fg-muted">Powered by Vardren</p> : null}
     </main>
   );
 }

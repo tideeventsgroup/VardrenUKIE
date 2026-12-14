@@ -27,16 +27,16 @@ export async function POST(request: Request) {
     const path = ctx.organization.id + "/messages/" + randomUUID();
     const name = file.name.replace(/[^\w. -]/g, "_").slice(0, 160) || "attachment";
     const stored = { path, name, type, size: content.length, sha256: createHash("sha256").update(content).digest("hex") };
-    const { error: uploadError } = await ctx.db.storage.from("opero-evidence").upload(path, content, { contentType: type, upsert: false });
+    const { error: uploadError } = await ctx.db.storage.from("vardren-evidence").upload(path, content, { contentType: type, upsert: false });
     if (uploadError) throw new Error("Attachment upload failed");
     const { data, error } = await dbOf(ctx).rpc("chat_post", {
       p_organization_id: ctx.organization.id, p_channel_id: channel.id, p_sender_kind: "staff", p_user_id: ctx.user.id, p_client_id: null, p_body: "Shared a file",
       p_kind: "message", p_priority: "normal", p_reply_to: null, p_mentions: [], p_file: stored, p_visibility: metadata.visibility, p_client_msg_id: metadata.requestId, p_may_post_restricted: lead,
     });
-    if (error) { await ctx.db.storage.from("opero-evidence").remove([path]); throw new HttpError(409, "The file could not be sent. Retry."); }
+    if (error) { await ctx.db.storage.from("vardren-evidence").remove([path]); throw new HttpError(409, "The file could not be sent. Retry."); }
     const result = data as { id: string; seq: number; duplicate: boolean };
     // A retry of the same request returns the original message; the copy just uploaded is not referenced and is removed.
-    if (result.duplicate) await ctx.db.storage.from("opero-evidence").remove([path]);
+    if (result.duplicate) await ctx.db.storage.from("vardren-evidence").remove([path]);
     else await notifyChannel(dbOf(ctx), ctx.organization.id, channel, { c: channel.id, s: result.seq }, metadata.visibility === "shared");
     return Response.json({ result: { id: result.id, seq: result.seq, duplicate: result.duplicate } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

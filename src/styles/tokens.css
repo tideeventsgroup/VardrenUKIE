@@ -1,25 +1,25 @@
 /*
- * Opero design tokens
+ * Vardren design tokens
  * ---------------------------------------------------------------
- * Layer 1: primitives (raw palette from the Opero brand spec).
+ * Layer 1: primitives (raw palette from the Vardren brand spec).
  * Layer 2: semantic tokens (what components use), light + dark.
  * Components must only reference semantic tokens.
  */
 
 :root {
   /* ---- Primitives: brand ---- */
-  --opero-midnight-navy: #101d32;
-  --opero-deep-navy: #080f1f;
-  --opero-signal-blue: #2563eb;
-  --opero-electric-blue: #0052ff;
-  --opero-light-blue: #60a5fa;
-  --opero-cloud-grey: #f1f5f9;
-  --opero-border-grey: #e2e8f0;
-  --opero-slate: #64748b;
-  --opero-white: #ffffff;
-  --opero-success: #16a34a;
-  --opero-warning: #d97706;
-  --opero-critical: #dc2626;
+  --vardren-midnight-navy: #19191D;
+  --vardren-deep-navy: #0F0F12;
+  --vardren-signal-blue: #635BDF;
+  --vardren-electric-blue: #7F78E8;
+  --vardren-light-blue: #A5A0F0;
+  --vardren-cloud-grey: #f1f5f9;
+  --vardren-border-grey: #e2e8f0;
+  --vardren-slate: #64748b;
+  --vardren-white: #ffffff;
+  --vardren-success: #16a34a;
+  --vardren-warning: #d97706;
+  --vardren-critical: #dc2626;
 
   /* ---- Primitives: supporting ramps (derived, used sparingly) ---- */
   --navy-950: #080f1f;
@@ -83,25 +83,25 @@
   --surface-hover: #f0f0f2;
   --overlay: rgb(8 9 10 / 0.5);
 
-  --text-primary: #1b1c1f;
+  --text-primary: #19191D;
   --text-secondary: #3f4147;
   --text-muted: #6b6f76;
   --text-disabled: #a0a3a9;
   --text-inverse: #ffffff;
-  --text-link: #4953b8;
+  --text-link: #5249C9;
 
   --border: #e6e6e9;
   --border-strong: #d4d5d9;
-  --border-focus: #5e6ad2;
+  --border-focus: #635BDF;
 
-  --brand: #1b1c1f;
-  --brand-accent: #5e6ad2;
+  --brand: #19191D;
+  --brand-accent: #635BDF;
 
-  --primary: #5e6ad2;
-  --primary-hover: #4f5bc4;
+  --primary: #635BDF;
+  --primary-hover: #5249C9;
   --primary-foreground: #ffffff;
-  --primary-subtle: #eef0fc;
-  --primary-subtle-foreground: #3a44a6;
+  --primary-subtle: #F0EFFC;
+  --primary-subtle-foreground: #3F38A8;
 
   --info: #0369a1;
   --info-subtle: #e0f2fe;
@@ -128,18 +128,18 @@
 
   /* Navigation chrome: a light sidebar in light mode */
   --nav: #fafafb;
-  --nav-foreground: #1b1c1f;
+  --nav-foreground: #19191D;
   --nav-muted: #6b6f76;
   --nav-hover: #eeeef1;
-  --nav-active: #4953b8;
+  --nav-active: #5249C9;
   --nav-border: #e6e6e9;
 
   --shadow-xs: 0 1px 2px rgb(8 9 10 / 0.06);
   --shadow-overlay: 0 0 0 1px rgb(8 9 10 / 0.06), 0 12px 32px -8px rgb(8 9 10 / 0.18);
   --glow: radial-gradient(60% 50% at 50% 0%, rgb(94 106 210 / 0.12), transparent 70%);
 
-  --chart-1: #5e6ad2;
-  --chart-2: #1b1c1f;
+  --chart-1: #635BDF;
+  --chart-2: #19191D;
   --chart-3: #9ba3ec;
   --chart-4: #6b6f76;
   --chart-5: #b45309;
@@ -153,7 +153,7 @@
   --surface: #0f1011;
   --surface-sunken: #0b0c0d;
   --surface-raised: #151618;
-  --surface-hover: #1b1c1f;
+  --surface-hover: #19191D;
   --overlay: rgb(0 0 0 / 0.7);
 
   --text-primary: #f7f8f8;
@@ -170,21 +170,21 @@
   --brand: #ffffff;
   --brand-accent: #7b85f0;
 
-  --primary: #5e6ad2;
+  --primary: #635BDF;
   --primary-hover: #7078e0;
   --primary-foreground: #ffffff;
   --primary-subtle: rgb(94 106 210 / 0.18);
   --primary-subtle-foreground: #b4baf7;
 
-  --neutral-subtle: #1b1c1f;
+  --neutral-subtle: #19191D;
   --neutral-subtle-foreground: #d0d6e0;
 
-  --success: var(--opero-success);
+  --success: var(--vardren-success);
   --success-text: var(--green-400);
   --success-subtle: rgb(22 163 74 / 0.16);
   --success-subtle-foreground: var(--green-400);
 
-  --warning: var(--opero-warning);
+  --warning: var(--vardren-warning);
   --warning-text: var(--amber-400);
   --warning-subtle: rgb(217 119 6 / 0.16);
   --warning-subtle-foreground: var(--amber-400);
@@ -208,7 +208,7 @@
 
   --chart-1: #7b85f0;
   --chart-2: #d0d6e0;
-  --chart-3: #5e6ad2;
+  --chart-3: #635BDF;
   --chart-4: #6b6f76;
   --chart-5: #fbbf24;
 }

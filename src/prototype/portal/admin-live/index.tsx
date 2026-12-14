@@ -3,7 +3,7 @@ import * as React from "react";
 import { Building2,Languages,MapPin,Users,ShieldCheck,Smartphone,ClipboardList,Tags,BellRing,GitBranch,Archive,ScrollText,Plug,Palette,Lock,MessagesSquare } from "lucide-react";
 import { RestrictedState } from "@/components/patterns/states";
 import { cn } from "@/lib/utils";
-import { useOpero } from "../../store";
+import { useVardren } from "../../store";
 import { AdminProvider } from "./provider";
 import { OrganizationSettings,TerminologySettings,PermissionsSettings,CategoriesSettings,NotificationsSettings,ApprovalsSettings,RetentionSettings,FormsSettings } from "./configuration";
 import { SitesSettings,UsersSettings,ChannelsSettings,DevicesSettings } from "./directories";
@@ -20,7 +20,7 @@ const sections=[
   ["integrations","Integrations",Plug,IntegrationsSettings],["brand","Brand and experience",Palette,BrandExperience],["branding","Logo and accent (legacy)",Palette,BrandingSettings],["security","Security",Lock,SecuritySettings],
 ] as const;
 export function LiveAdministration(){
-  const s=useOpero();
+  const s=useVardren();
   const [section,setSection]=React.useState<string>("org");
   const current=sections.find((item)=>item[0]===section)??sections[0];
   const Content=current[3];

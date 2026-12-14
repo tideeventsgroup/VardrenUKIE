@@ -2,11 +2,11 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 /** Screen header for pushed screens: back, title, optional subtitle and actions. */
 export function ScreenHeader({ title, subtitle, actions, back = true }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; back?: boolean }) {
-  const { nav, stack } = useOpero();
+  const { nav, stack } = useVardren();
   return (
     <div className="sticky top-0 z-20 flex min-h-14 items-center gap-1 border-b border-border bg-surface/95 px-2 backdrop-blur">
       {back && stack.length > 1 && (

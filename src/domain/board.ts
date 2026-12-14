@@ -1,6 +1,6 @@
 import type { RegisterRecord } from "./registers.ts";
 
-/** Response targets in minutes, from creation to officer on scene, by priority. Opero's own defaults, not a statutory standard. */
+/** Response targets in minutes, from creation to officer on scene, by priority. Vardren's own defaults, not a statutory standard. */
 export const responseTargets: Record<string, number> = { P1: 5, P2: 15, P3: 60, P4: 240, P5: 1440 };
 const closedDispatch = new Set(["CAD-09", "CAD-10", "CAD-11"]);
 const onSceneOrLater = new Set(["CAD-05", "CAD-06", "CAD-07", "CAD-08", "CAD-09", "CAD-10"]);

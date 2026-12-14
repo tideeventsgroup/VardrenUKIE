@@ -1,4 +1,4 @@
-/** Opero's own operational coding framework. These are product design decisions, not official police or legal standards. */
+/** Vardren's own operational coding framework. These are product design decisions, not official police or legal standards. */
 export type Code = { code: string; label: string; note?: string };
 const list = (rows: [string, string][]): Code[] => rows.map(([code, label]) => ({ code, label }));
 
@@ -30,7 +30,7 @@ export const priorities: (Code & { name: string })[] = [
   { code: "P4", name: "Low", label: "Routine incident requiring action." },
   { code: "P5", name: "Information", label: "Recorded for information or awareness only." },
 ];
-export const priorityNote = "Opero never delays contacting emergency services while waiting for an internal acknowledgement.";
+export const priorityNote = "Vardren never delays contacting emergency services while waiting for an internal acknowledgement.";
 
 export const officerStatuses: Code[] = list([
   ["ST00", "Off duty"], ["ST01", "On duty – available"], ["ST02", "On duty – unavailable"], ["ST03", "Assigned to incident"], ["ST04", "En route"], ["ST05", "On scene"],
@@ -49,7 +49,7 @@ export const intelligenceTypes: Code[] = list([
 export const sourceReliability: Code[] = list([["A", "Assessed as reliable"], ["B", "Reliability uncertain"], ["C", "Reliability concerns"], ["U", "Not yet assessed"]]);
 export const informationAssessment: Code[] = list([["1", "Directly observed by the source"], ["2", "Independently corroborated"], ["3", "Indirect or uncorroborated information"], ["4", "Information disputed or contradicted"], ["U", "Not yet assessed"]]);
 export const handlingRestrictions: Code[] = list([["H1", "Authorised operational staff"], ["H2", "Restricted to designated sites or teams"], ["H3", "Intelligence supervisors only"], ["H4", "External disclosure requires approval"], ["H5", "Named recipients only"]]);
-export const intelligenceNote = "Opero's own grading framework, inspired by established intelligence principles. It is not an official police standard.";
+export const intelligenceNote = "Vardren's own grading framework, inspired by established intelligence principles. It is not an official police standard.";
 export const channelTypes: Code[] = list([["CH-DM", "Direct message"], ["CH-GRP", "Group conversation"], ["CH-SITE", "Site operations"], ["CH-CTRL", "Control room"], ["CH-INC", "Incident-specific"], ["CH-CAS", "Investigation-specific"], ["CH-BRF", "Briefings"], ["CH-CLI", "Client communications"]]);
 export const messageTypes: Code[] = list([["MSG", "Standard message"], ["INF", "Information"], ["INS", "Operational instruction"], ["ACK", "Acknowledgement required"], ["BRD", "Organisation broadcast"], ["URG", "Urgent message"], ["WEL", "Welfare request"], ["EMG", "Emergency alert"]]);
 export const dispatchStatuses: Code[] = list([["CAD-00", "Call received"], ["CAD-01", "Awaiting assignment"], ["CAD-02", "Officer assigned"], ["CAD-03", "Assignment acknowledged"], ["CAD-04", "Officer en route"], ["CAD-05", "Officer on scene"], ["CAD-06", "Incident being dealt with"], ["CAD-07", "Additional resources requested"], ["CAD-08", "External agency requested"], ["CAD-09", "Operationally resolved"], ["CAD-10", "Closed"], ["CAD-11", "Cancelled"]]);
@@ -59,7 +59,7 @@ export const custodySteps: Code[] = list([["Acquired", "Evidence obtained and so
 export const patrolOutcomes: Code[] = list([["PAT-C", "Completed"], ["PAT-P", "Partially completed"], ["PAT-M", "Missed"], ["PAT-I", "Interrupted by incident"], ["PAT-A", "Aborted"], ["PAT-E", "Exception authorised"]]);
 export const alertTypes: Code[] = list([["EMG-01", "Officer assistance required"], ["EMG-02", "Immediate danger"], ["EMG-03", "Medical emergency"], ["EMG-04", "Threat to life"], ["EMG-05", "Lone worker emergency"], ["WEL-01", "Routine welfare check"], ["WEL-02", "Overdue welfare check"], ["WEL-03", "Failed contact"], ["WEL-04", "Welfare concern"]]);
 export const exclusionStatuses: Code[] = list([["EXC-01", "Proposed"], ["EXC-02", "Awaiting approval"], ["EXC-03", "Approved"], ["EXC-04", "Notice served"], ["EXC-05", "Active"], ["EXC-06", "Suspended"], ["EXC-07", "Expired"], ["EXC-08", "Revoked"]]);
-export const userRoles: Code[] = list([["PLT", "Opero platform administrator"], ["ORG", "Organisation administrator"], ["DIR", "Operations director"], ["ROM", "Regional operations manager"], ["STM", "Site manager"], ["SUP", "Supervisor"], ["CTL", "Control room operator"], ["INT", "Intelligence reviewer"], ["INV", "Investigator"], ["MED", "Medical responder"], ["OFC", "Frontline officer"], ["CLI", "Client user"], ["AUD", "Authorised auditor"]]);
+export const userRoles: Code[] = list([["PLT", "Vardren platform administrator"], ["ORG", "Organisation administrator"], ["DIR", "Operations director"], ["ROM", "Regional operations manager"], ["STM", "Site manager"], ["SUP", "Supervisor"], ["CTL", "Control room operator"], ["INT", "Intelligence reviewer"], ["INV", "Investigator"], ["MED", "Medical responder"], ["OFC", "Frontline officer"], ["CLI", "Client user"], ["AUD", "Authorised auditor"]]);
 export const auditEvents: Code[] = list([["AUD-001", "Record created"], ["AUD-002", "Record viewed"], ["AUD-003", "Record updated"], ["AUD-004", "Record finalised"], ["AUD-005", "Amendment added"], ["AUD-006", "Record approved"], ["AUD-007", "Record rejected"], ["AUD-008", "Record exported"], ["AUD-009", "Record disclosed"], ["AUD-010", "Permission changed"], ["AUD-011", "Login successful"], ["AUD-012", "Login failed"], ["AUD-013", "Record reopened"], ["AUD-014", "Record voided"], ["AUD-015", "Authorised deletion"], ["AUD-016", "Legal hold applied"]]);
 
 export const codeLibraries: { id: string; title: string; note?: string; rows: Code[] }[] = [
@@ -99,6 +99,6 @@ export function parseReference(reference: string) {
   if (!match || !referencePrefixes.some((prefix) => prefix.code === match[1])) return null;
   return { type: match[1], org: match[2], year: Number(match[3]), sequence: Number(match[4]) };
 }
-/** Opero intelligence assessment, for example B3-H2. */
+/** Vardren intelligence assessment, for example B3-H2. */
 export const intelligenceGrade = (reliability: string, assessment: string, handling: string) => `${reliability}${assessment}-${handling}`;
 export const isIntelligenceGrade = (value: string) => /^[ABCU][1-4U]-H[1-5]$/.test(value);
