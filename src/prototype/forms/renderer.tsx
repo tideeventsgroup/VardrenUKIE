@@ -12,7 +12,7 @@ import { FileUpload } from "@/components/patterns/file-upload";
 import type { FormField, FormSection, FormTemplate, Condition } from "@/config/forms/schema";
 import { SignaturePad, BodyDiagram, SiteDiagram, Checklist } from "./widgets";
 import { RecordLinkField } from "./record-picker";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { toast } from "@/components/ui/toast";
 import { dataSource } from "@/services";
 
@@ -61,7 +61,7 @@ export function sectionErrors(s: FormSection, v: Values, can: (c?: never) => boo
 export function FormRenderer({
   template, incidentRef, onDone, compact, draftReference,
 }: { template: FormTemplate; incidentRef?: string; draftReference?: string; onDone?: (ref: string, state: "submitted" | "queued") => void; compact?: boolean }) {
-  const s = useOpero();
+  const s = useVardren();
   const ctx = { site: s.site.name, officer: `${D.me.name} · ${D.me.collar}`, location: s.site.zones[0], incident: incidentRef };
   const draft = s.submissions.find((item) => item.ref === draftReference && item.templateId === template.id && item.state === "draft");
   const submitted = React.useRef(false);
@@ -162,7 +162,7 @@ export function FormRenderer({
 }
 
 function FieldRenderer({ f, values, set, showError, prefix = "" }: { f: FormField; values: Values; set: (id: string, v: unknown) => void; showError: boolean; prefix?: string }) {
-  const s = useOpero();
+  const s = useVardren();
   if (!visible(f.showIf, values)) return null;
   if (f.requires && !s.can(f.requires)) {
     return (

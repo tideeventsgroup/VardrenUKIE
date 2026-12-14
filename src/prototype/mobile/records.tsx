@@ -16,12 +16,12 @@ import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { IntelDialog, useIntelDecision } from "../intel/intel-form";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "./kit";
 
-function Gate({ cap, reason, children }: { cap: Parameters<ReturnType<typeof useOpero>["can"]>[0]; reason: string; children: React.ReactNode }) {
-  const s = useOpero();
+function Gate({ cap, reason, children }: { cap: Parameters<ReturnType<typeof useVardren>["can"]>[0]; reason: string; children: React.ReactNode }) {
+  const s = useVardren();
   if (s.can(cap)) return <>{children}</>;
   return <Body><RestrictedState reason={reason} onRequest={() => toast({ title: "Access request sent", description: "Your supervisor has been asked to review." })} /></Body>;
 }
@@ -36,7 +36,7 @@ function Photo({ label }: { label: string }) {
 
 /* ---------- Intelligence ---------- */
 export function IntelFeed() {
-  const s = useOpero();
+  const s = useVardren();
   const [f, setF] = React.useState<"all" | "alerts" | "pending">("all");
   const [newOpen, setNewOpen] = React.useState(false);
   const list = s.intel.filter((x) => (f === "all" ? x.status === "approved" || s.can("intel.approve") : f === "alerts" ? x.kind === "Operational alert" : x.status === "pending"));
@@ -59,7 +59,7 @@ export function IntelFeed() {
   );
 }
 export function IntelDetail() {
-  const s = useOpero();
+  const s = useVardren();
   const decide = useIntelDecision();
   const x = s.intel.find((i) => i.id === s.screen.params?.id);
   if (!x) return <><ScreenHeader title="Intelligence" /><Body><p className="text-sm text-fg-muted">This item is no longer available.</p></Body></>;
@@ -88,7 +88,7 @@ export function IntelDetail() {
 
 /* ---------- Exclusions ---------- */
 export function Exclusions() {
-  const s = useOpero();
+  const s = useVardren();
   const [f, setF] = React.useState<"active" | "pending" | "expired">("active");
   return (
     <Gate cap="security.ops" reason="Exclusion records are limited to security roles.">
@@ -109,7 +109,7 @@ export function Exclusions() {
   );
 }
 export function ExclusionDetail() {
-  const s = useOpero();
+  const s = useVardren();
   const e = D.exclusions.find((x) => x.id === s.screen.params?.id)!;
   const [cancel, setCancel] = React.useState(false);
   const [status, setStatus] = React.useState(e.status);

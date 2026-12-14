@@ -11,7 +11,7 @@ import { escalationSteps, formatElapsed, kindLabels, type EscalationKind } from 
 import { isEvent } from "@/domain/message-thread";
 import { pdfSafe } from "@/domain/transcript";
 import { responseRows, summarise, type ResponseRow } from "@/domain/response-stats";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { saveBlob } from "./export-record";
 
 const ranges = [{ days: 7, label: "Last 7 days" }, { days: 30, label: "Last 30 days" }, { days: 90, label: "Last 90 days" }];
@@ -21,7 +21,7 @@ const stamp = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle
 
 /** Evidence for tenders and client reviews: how fast alerts, check-ins and client requests were answered. */
 export function ResponseReport() {
-  const s = useOpero();
+  const s = useVardren();
   const [days, setDays] = React.useState(30);
   const [busy, setBusy] = React.useState(false);
   const [to] = React.useState(() => Date.now() + 60_000);
@@ -50,9 +50,9 @@ export function ResponseReport() {
       const lines = [`Period: ${label}, to ${stamp(new Date(to).toISOString())}`, "", `Requests that needed a response: ${total.total}`, `Answered: ${total.answered} (${pct(total.answered, total.total)})`, `Unanswered: ${total.unanswered}`, `Answered within target: ${total.withinTarget} of ${total.timed} timed (${pct(total.withinTarget, total.timed)})`, `Median first response: ${time(total.medianSec)}`, `90th percentile: ${time(total.p90Sec)}`, `Fastest: ${time(total.fastestSec)}`, "",
         "Targets for first response: " + (Object.keys(kindLabels) as EscalationKind[]).map((kind) => `${kindLabels[kind]} ${formatElapsed(escalationSteps[kind][0])}`).join(", "), "", "By type", ...kinds.map((item) => `  ${kindLabels[item.kind]}: ${item.total} sent, ${pct(item.answered, item.total)} answered, median ${time(item.medianSec)}, within target ${pct(item.withinTarget, item.timed)}`), "", "By channel", ...byChannel.map((item) => `  ${item.name}: ${item.total} sent, ${pct(item.answered, item.total)} answered, median ${time(item.medianSec)}, within target ${pct(item.withinTarget, item.timed)}`), "",
         untimed ? `${untimed} older acknowledgement${untimed === 1 ? " has" : "s have"} no recorded time and are left out of the timings.` : "", "Times are measured from when a message was sent to the first acknowledgement by someone other than the sender. Every figure is calculated from the stored message record."].filter((line, index, all) => line !== "" || all[index - 1] !== "");
-      const [{ createDocumentPdf }, font] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff")]);
+      const [{ createDocumentPdf }, font] = await Promise.all([import("../documents/pdf"), fetch("/fonts/vardren-poppins.woff")]);
       if (!font.ok) throw new Error("The document font could not be loaded.");
-      const bytes = await createDocumentPdf({ title: "Communications response report", reference: "RESP-" + new Date().toISOString().slice(0, 10), status: "report", updatedAt: new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(D.me.name), content: pdfSafe(lines.join("\n")), ...(await brandPdfOptions({ logoUrl: s.preferences?.branding.logo || "/brand/opero-wordmark.png", accent: s.preferences?.branding.accent, organizationName: pdfSafe(D.ORG.name) })) }, new Uint8Array(await font.arrayBuffer()));
+      const bytes = await createDocumentPdf({ title: "Communications response report", reference: "RESP-" + new Date().toISOString().slice(0, 10), status: "report", updatedAt: new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(D.me.name), content: pdfSafe(lines.join("\n")), ...(await brandPdfOptions({ logoUrl: s.preferences?.branding.logo || "/brand/vardren-wordmark.png", accent: s.preferences?.branding.accent, organizationName: pdfSafe(D.ORG.name) })) }, new Uint8Array(await font.arrayBuffer()));
       saveBlob(bytes, `response-report-${days}d.pdf`, "application/pdf");
       s.log("Response report exported", label, `${rows.length} messages`);
     } catch (error) { toast({ tone: "critical", title: "Report not created", description: error instanceof Error ? error.message : "Try again." }); }

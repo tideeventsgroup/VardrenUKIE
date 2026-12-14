@@ -2,7 +2,7 @@
 import * as React from "react";
 import { Building2, KeyRound, ShieldCheck, Smartphone, MapPin, ArrowLeft, Check, Mail, Fingerprint, Lock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Wordmark, PoweredByOpero } from "@/components/brand/wordmark";
+import { Wordmark, PoweredByVardren } from "@/components/brand/wordmark";
 import { useBrand } from "@/lib/brand-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,13 +14,13 @@ import { services, dataSource } from "@/services";
 import { OrganizationSelectionRequired, MfaEnrollmentRequired, type WorkspaceSession } from "@/services/contracts";
 import { AccountSecurity } from "./account-security";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { useOpero, D } from "./store";
+import { useVardren, D } from "./store";
 
 type Step = "org" | "credentials" | "mfa" | "device" | "site" | "recover" | "recover-sent" | "recover-update" | "signup" | "signup-sent" | "locked";
 
 export function AuthFlow() {
   const loginBrand = useBrand();
-  const s = useOpero();
+  const s = useVardren();
   type LoginResult = WorkspaceSession;
   const [step, setStep] = React.useState<Step>(dataSource === "api" ? "credentials" : "org");
   const [org, setOrg] = React.useState("meridian");
@@ -157,7 +157,7 @@ export function AuthFlow() {
     setBusy(true); setErr(null);
     try {
       const setup = { email: id.trim().toLowerCase(), name: organizationName.trim(), slug: organizationCode.trim().toLowerCase(), siteName: firstSite.trim(), siteCode: firstSiteCode.trim().toUpperCase() };
-      localStorage.setItem("opero.pending-organization-setup", JSON.stringify(setup));
+      localStorage.setItem("vardren.pending-organization-setup", JSON.stringify(setup));
       const result = await services.session.signUp({ email: id, password: pw, fullName });
       setRecoveryCodes(result.recoveryCodes ?? []);
       if (result.recoveryWarning) setErr(result.recoveryWarning);
@@ -187,7 +187,7 @@ export function AuthFlow() {
         <div className="relative z-10 grid gap-4">
           {loginBrand?.login.headline ? <p className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em] text-fg">{loginBrand.login.headline}</p> : <p className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em] text-fg">Empowering<br />the frontline.</p>}
           <p className="max-w-sm text-fg-muted">{loginBrand?.login.message || "One platform for officers, stewards, responders and control rooms. Built for the shift, not the desk."}</p>
-          <PoweredByOpero className="text-nav-muted" />
+          <PoweredByVardren className="text-nav-muted" />
         </div>
         <div className="relative z-10 grid gap-2 text-sm text-nav-muted">
           <p className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Access is restricted to authorised personnel of your organisation.</p>
@@ -202,9 +202,9 @@ export function AuthFlow() {
           {progress >= 0 && <div className="flex gap-1.5" aria-label={`Step ${progress + 1} of 5`}>{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-1 flex-1 rounded-full", i <= progress ? "bg-primary" : "bg-border")} />)}</div>}
 
           {step === "org" && <>
-            <Head Icon={Building2} title="Sign in to Opero" body="Choose your organisation. Your administrator may have set this up for you." />
+            <Head Icon={Building2} title="Sign in to Vardren" body="Choose your organisation. Your administrator may have set this up for you." />
             <div className="grid gap-2">
-              {(dataSource === "api" ? availableOrganizations.map((item) => ({ id: item.id, name: item.name, meta: item.slug })) : [{ id: "meridian", name: D.ORG.name, meta: "meridian.opero.app" }, { id: "harbour", name: "Harbour Point Facilities", meta: "harbourpoint.opero.app" }]).map((o) => (
+              {(dataSource === "api" ? availableOrganizations.map((item) => ({ id: item.id, name: item.name, meta: item.slug })) : [{ id: "meridian", name: D.ORG.name, meta: "meridian.vardren.app" }, { id: "harbour", name: "Harbour Point Facilities", meta: "harbourpoint.vardren.app" }]).map((o) => (
                 <button key={o.id} onClick={() => setOrg(o.id)} className={cn("flex items-center gap-3 rounded-lg border p-3 text-left", org === o.id ? "border-primary bg-primary-subtle/50" : "border-border bg-surface")}>
                   <span className="grid size-10 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{o.name[0]}</span>
                   <span className="flex-1"><span className="block text-sm font-semibold">{o.name}</span><span className="font-mono text-xs text-fg-muted">{o.meta}</span></span>
@@ -268,11 +268,11 @@ export function AuthFlow() {
             {err&&<p role="alert" className="text-sm text-critical-text">{err}</p>}
             <Button loading={busy} onClick={async()=>{setBusy(true);try{applyLogin(await services.session.currentWorkspace());setStep("site");}catch(error){setErr(error instanceof Error?error.message:"Complete authenticator setup first.");}finally{setBusy(false);}}}>Continue to workspace</Button>
           </> : <>
-            <Head Icon={Smartphone} title="Register this device" body="Opero stores records on approved devices only, encrypted, so you can keep working without signal." />
+            <Head Icon={Smartphone} title="Register this device" body="Vardren stores records on approved devices only, encrypted, so you can keep working without signal." />
             <div className="grid gap-2 rounded-lg border border-border bg-surface p-4 text-sm">
               <Row k="Device" v="Zebra TC58" /><Row k="Device ID" v="OPR-DEV-0193" mono /><Row k="Encryption" v={<Badge tone="success"><Check /> Enabled</Badge>} /><Row k="Screen lock" v={<Badge tone="success"><Check /> PIN set</Badge>} />
             </div>
-            <p className="text-xs text-fg-muted">Your administrator can remotely wipe Opero data from this device if it is lost. Personal data on the device is not accessed.</p>
+            <p className="text-xs text-fg-muted">Your administrator can remotely wipe Vardren data from this device if it is lost. Personal data on the device is not accessed.</p>
             <Button size="lg" block loading={busy} onClick={() => wait("site")}>Register device</Button>
           </>)}
 
@@ -318,7 +318,7 @@ export function AuthFlow() {
             <Button variant="secondary" size="lg" block onClick={() => setStep("credentials")}>Back to sign in</Button>
           </>}
           {step === "recover-update" && <>
-            <Head Icon={Lock} title="Choose a new password" body="Use at least 12 characters. This updates your Opero sign-in." />
+            <Head Icon={Lock} title="Choose a new password" body="Use at least 12 characters. This updates your Vardren sign-in." />
             <Field label="New password" error={err ?? undefined}><Input type="password" value={newPassword} onChange={(e) => { setNewPassword(e.target.value); setErr(null); }} autoComplete="new-password" /></Field>
             <Field label="Confirm password"><Input type="password" value={newPasswordAgain} onChange={(e) => setNewPasswordAgain(e.target.value)} autoComplete="new-password" /></Field>
             <Button size="lg" block loading={busy} disabled={!newPassword || newPassword !== newPasswordAgain} onClick={async () => {
@@ -342,7 +342,7 @@ export function AuthFlow() {
             <DialogFooter><Button onClick={() => setRecoveryCodes([])}>I have saved my codes</Button></DialogFooter>
           </DialogContent>
         </Dialog>
-        <p className="px-6 pb-6 text-center text-xs text-fg-muted">Opero · secure access for authorised personnel</p>
+        <p className="px-6 pb-6 text-center text-xs text-fg-muted">Vardren · secure access for authorised personnel</p>
       </main>
     </div>
   );

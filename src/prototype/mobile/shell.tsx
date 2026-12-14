@@ -8,7 +8,7 @@ import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Timestamp } from "@/components/ui/ref";
 import { Wordmark } from "@/components/brand/wordmark";
 import { cn } from "@/lib/utils";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { screens } from "./screens";
 
 /** Which of the four primary tabs a root screen belongs to. Anything not a record or chat lives under More. */
@@ -16,7 +16,7 @@ const recordRoots = new Set(["records-hub", "incidents", "notebook", "records", 
 const tabFor = (root: string): BottomTab => root === "home" ? "home" : root === "comms" || root === "chat" ? "comms" : recordRoots.has(root) ? "records-hub" : "more";
 
 export function MobileApp() {
-  const s = useOpero();
+  const s = useVardren();
   const [createOpen, setCreateOpen] = React.useState(false);
   const [notifOpen, setNotifOpen] = React.useState(false);
   const root = s.stack[0].name as BottomTab;
@@ -82,7 +82,7 @@ export function MobileApp() {
 }
 
 function LockScreen() {
-  const s = useOpero();
+  const s = useVardren();
   const [pin, setPin] = React.useState("");
   const press = (d: string) => {
     const p = (pin + d).slice(0, 4);
@@ -111,7 +111,7 @@ function LockScreen() {
 
 /** Terminal-style status line: shift, callsign, time and what is waiting to sync. */
 function ShiftStrip() {
-  const s = useOpero();
+  const s = useVardren();
   const [now, setNow] = React.useState<string>("");
   React.useEffect(() => {
     const tick = () => setNow(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));

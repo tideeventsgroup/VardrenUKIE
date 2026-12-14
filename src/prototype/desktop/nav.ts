@@ -1,7 +1,7 @@
 import type { PortalSection } from "@/components/shell/top-nav";
 import { launcherEntries } from "../portal/app-launcher";
 
-/** One navigable destination in Opero Desktop. Derived from the shared catalogue so Desktop, command menu and Mobile agree. */
+/** One navigable destination in Vardren Desktop. Derived from the shared catalogue so Desktop, command menu and Mobile agree. */
 export type DeskEntry = (typeof launcherEntries)[number];
 export type DeskGroup = { id: string; label: string; ids: string[] };
 

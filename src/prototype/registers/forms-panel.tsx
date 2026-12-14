@@ -4,12 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { templates } from "@/config/forms/templates";
 import { FormRenderer } from "../forms/renderer";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
 export function FormsPanel() {
-  const s = useOpero();
+  const s = useVardren();
   const [open, setOpen] = React.useState<{ id: string; draft?: string } | null>(null);
   const template = templates.find((item) => item.id === open?.id);
   const mine = [...s.submissions].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30);

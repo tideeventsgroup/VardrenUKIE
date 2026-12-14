@@ -71,7 +71,7 @@ export function EmergencyAssist({
       sending: { Icon: Loader2, spin: true, title: "Sending alert…", body: "Not yet confirmed. Stay on the radio if you can.", cls: "border-critical bg-critical-subtle" },
       delivered: { Icon: Radio, spin: false, title: "Alert delivered to control", body: "Received by the server. Waiting for a controller to acknowledge.", cls: "border-critical bg-critical-subtle" },
       acknowledged: { Icon: Check, spin: false, title: "Acknowledged", body: `${ackBy}. Help is being arranged. Your location is being shared with control.`, cls: "border-success bg-success-subtle" },
-      failed: { Icon: AlertTriangle, spin: false, title: "Alert NOT delivered", body: "No connection to Opero. Use your radio or call 999 now.", cls: "border-critical bg-critical text-white" },
+      failed: { Icon: AlertTriangle, spin: false, title: "Alert NOT delivered", body: "No connection to Vardren. Use your radio or call 999 now.", cls: "border-critical bg-critical text-white" },
     }[phase];
     return (
       <div role="alert" className={cn("rounded-lg border-2 p-4", cfg.cls)}>

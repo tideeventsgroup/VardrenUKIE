@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     const brand = org ? await publishedBrand(db, found.organization_id, org.slug).catch(() => null) : null;
     // Only the client-facing slice of the brand. Nothing about staff, and nothing that changes which messages are shown.
     const branding = brand && (brand.client.name || brand.client.logo || brand.client.primary || brand.client.message || brand.appName)
-      ? { name: brand.client.name || brand.appName, logo: brand.client.logo || brand.logos.light, primary: brand.client.primary || brand.colours.primary, message: brand.client.message, poweredBy: brand.showPoweredByOpero } : null;
+      ? { name: brand.client.name || brand.appName, logo: brand.client.logo || brand.logos.light, primary: brand.client.primary || brand.colours.primary, message: brand.client.message, poweredBy: brand.showPoweredByVardren } : null;
     return Response.json({
       branding, organisation: brand?.client.name || (organisation as { name: string } | null)?.name || "Your security provider", client: found.name, expires: found.expires_at,
       messages: await presentRows(db, viewer, ordered),

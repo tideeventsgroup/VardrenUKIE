@@ -187,7 +187,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const visible = new Set(ctx.sites.map((site) => site.id));
       const legacy: Record<string, string> = { admin: "org-admin", supervisor: "supervisor", controller: "control-operator", officer: "security-officer" };
       const info = new Map(rows.map((row) => [row.user_id, { role: roles.find((item) => item.id === ((row.role_id ?? legacy[row.role]) as RoleId))?.name ?? "Team member", siteIds: (row.site_ids ?? []).filter((siteId) => visible.has(siteId)) }]));
-      return ((profiles ?? []) as { id: string; full_name: string | null }[]).map((profile) => ({ id: profile.id, name: profile.full_name || "Opero user", role: info.get(profile.id)?.role ?? "Team member", siteIds: info.get(profile.id)?.siteIds ?? [] }));
+      return ((profiles ?? []) as { id: string; full_name: string | null }[]).map((profile) => ({ id: profile.id, name: profile.full_name || "Vardren user", role: info.get(profile.id)?.role ?? "Team member", siteIds: info.get(profile.id)?.siteIds ?? [] }));
     }
 
     case "chat.startDirect": {
@@ -236,7 +236,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const { message } = await requireMessage(ctx, body.messageId);
       const file = z.object({ path: z.string().max(500), name: z.string().min(1).max(160) }).safeParse(message.file);
       if (message.withdrawn_at || !file.success || !file.data.path.startsWith(ctx.organization.id + "/messages/")) throw new HttpError(404, "Attachment not found.");
-      const signed = await ctx.db.storage.from("opero-evidence").createSignedUrl(file.data.path, body.purpose === "download" ? 60 : 300, body.purpose === "download" ? { download: file.data.name } : undefined);
+      const signed = await ctx.db.storage.from("vardren-evidence").createSignedUrl(file.data.path, body.purpose === "download" ? 60 : 300, body.purpose === "download" ? { download: file.data.name } : undefined);
       if (signed.error || !signed.data) throw new HttpError(500, "Could not prepare the attachment.");
       if (body.purpose !== "thumbnail") await audit(ctx, body.purpose === "preview" ? "Message attachment previewed" : "Message attachment downloaded", "message", message.id);
       return { url: signed.data.signedUrl };
@@ -350,8 +350,8 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
         const userIds = [...new Set(((peers ?? []) as { user_id: string }[]).map((row) => row.user_id))];
         const { data: profiles, error: profileError } = userIds.length ? await db.from("profiles").select("id,full_name").in("id", userIds) : { data: [], error: null };
         fail(profileError);
-        const names = new Map(((profiles ?? []) as { id: string; full_name: string | null }[]).map((row) => [row.id, row.full_name || "Opero user"]));
-        for (const row of (peers ?? []) as { channel_id: string; user_id: string }[]) peerName.set(row.channel_id, names.get(row.user_id) ?? "Opero user");
+        const names = new Map(((profiles ?? []) as { id: string; full_name: string | null }[]).map((row) => [row.id, row.full_name || "Vardren user"]));
+        for (const row of (peers ?? []) as { channel_id: string; user_id: string }[]) peerName.set(row.channel_id, names.get(row.user_id) ?? "Vardren user");
       }
       return ((channels ?? []) as (ChatChannelRow & { incident_ref: string | null })[])
         .filter((channel) => staffMayRead(channel, { ...base, isMember: memberOf.has(channel.id), memberRole: memberOf.get(channel.id) }))

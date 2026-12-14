@@ -12,16 +12,16 @@ export function BrandRuntime() {
     if (slug) void loadPublicBrand(slug);
   }, []);
   React.useEffect(() => {
-    let element = document.getElementById("opero-brand-css") as HTMLStyleElement | null;
+    let element = document.getElementById("vardren-brand-css") as HTMLStyleElement | null;
     if (!brand) { element?.remove(); return; }
-    if (!element) { element = document.createElement("style"); element.id = "opero-brand-css"; document.head.appendChild(element); }
+    if (!element) { element = document.createElement("style"); element.id = "vardren-brand-css"; document.head.appendChild(element); }
     element.textContent = brandCss(brand);
     const original = document.title;
     const name = brandName(brand);
-    if (brand.appName) document.title = original.replace(/Opero/g, name);
+    if (brand.appName) document.title = original.replace(/Vardren/g, name);
     const icon = brand.logos.favicon || brand.logos.icon;
-    let link = document.querySelector<HTMLLinkElement>("link[data-opero-brand-icon]");
-    if (icon) { if (!link) { link = document.createElement("link"); link.rel = "icon"; link.setAttribute("data-opero-brand-icon", "1"); document.head.appendChild(link); } link.href = icon; } else link?.remove();
+    let link = document.querySelector<HTMLLinkElement>("link[data-vardren-brand-icon]");
+    if (icon) { if (!link) { link = document.createElement("link"); link.rel = "icon"; link.setAttribute("data-vardren-brand-icon", "1"); document.head.appendChild(link); } link.href = icon; } else link?.remove();
     return () => { document.title = original; };
   }, [brand]);
   return null;

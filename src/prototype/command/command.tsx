@@ -18,7 +18,7 @@ import { EmptyState } from "@/components/patterns/states";
 import { Messaging } from "../chat/messaging";
 import { services, dataSource } from "@/services";
 import { isEvent } from "@/domain/message-thread";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import type { Incident, Person, ResourceStatus } from "@/services/mock/data/ops";
 
 const nowIso = () => new Date().toISOString();
@@ -33,7 +33,7 @@ const statusText: Record<ResourceStatus, string> = { available: "Available", ass
 const pRank = { critical: 0, urgent: 1, routine: 2 } as const;
 
 export function CommandApp() {
-  const s = useOpero();
+  const s = useVardren();
   const [disc, setDisc] = React.useState<Discipline>("All");
   const [siteF, setSiteF] = React.useState<string>("all");
   const [prio, setPrio] = React.useState<"all" | "critical" | "urgent">("all");
@@ -81,7 +81,7 @@ export function CommandApp() {
     <div className="flex h-full flex-col bg-background">
       {/* Command bar */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-3 py-2">
-        <span className="flex items-center gap-2 pr-2"><Radio className="size-5 text-primary" /><span className="font-semibold">Opero Command</span></span>
+        <span className="flex items-center gap-2 pr-2"><Radio className="size-5 text-primary" /><span className="font-semibold">Vardren Command</span></span>
         <select value={siteF} onChange={(e) => setSiteF(e.target.value)} className="h-8 rounded-md border border-border bg-surface px-2 text-sm" aria-label="Site filter">
           <option value="all">All sites ({D.sites.length})</option>
           {D.sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -193,7 +193,7 @@ export function CommandApp() {
       }} />
       <Dialog open={escOpen} onOpenChange={setEscOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Escalate {inc?.ref}</DialogTitle><DialogDescription>Escalations notify the selected people and are recorded on the incident. Opero does not contact emergency services; call 999 directly when needed.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Escalate {inc?.ref}</DialogTitle><DialogDescription>Escalations notify the selected people and are recorded on the incident. Vardren does not contact emergency services; call 999 directly when needed.</DialogDescription></DialogHeader>
           <div className="grid gap-2">
             {["Duty manager (S. Whitlock)", "Clinical lead (on call)", "Client contact", "Record that police have been called", "Record that ambulance has been requested"].map((x) => (
               <Button key={x} variant="secondary" className="justify-start" onClick={() => { addLog(`Escalated: ${x}`); toast({ tone: "success", title: "Escalation recorded", description: x }); setEscOpen(false); }}><Megaphone /> {x}</Button>
@@ -270,7 +270,7 @@ function Timeline({ inc, onAdd }: { inc: Incident; onAdd: (t: string) => void })
 }
 
 function ResourceBoard({ siteId, onAssign, canAssign }: { siteId: string; onAssign: (p: Person) => void; canAssign: boolean }) {
-  const s = useOpero();
+  const s = useVardren();
   const list = s.staff.filter((x) => siteId === "all" || x.siteId === siteId);
   const types = [...new Set(list.map((x) => x.kind))];
   const counts = (Object.keys(statusText) as ResourceStatus[]).map((k) => [k, list.filter((x) => x.status === k).length] as const).filter(([, n]) => n > 0);
@@ -303,7 +303,7 @@ function Comms({ incRef }: { incRef?: string }) {
 }
 
 function AssignDialog({ open, onOpenChange, onAssign, siteId, exclude }: { open: boolean; onOpenChange: (o: boolean) => void; onAssign: (p: Person) => void; siteId?: string; exclude: string[] }) {
-  const s = useOpero();
+  const s = useVardren();
   const [kind, setKind] = React.useState<string>("All");
   const list = s.staff.filter((x) => !exclude.includes(x.name) && (kind === "All" || x.kind === kind)).sort((a, b) => Number(b.siteId === siteId) - Number(a.siteId === siteId) || Number(b.status === "available") - Number(a.status === "available"));
   return (
@@ -326,7 +326,7 @@ function AssignDialog({ open, onOpenChange, onAssign, siteId, exclude }: { open:
 }
 
 function NewIncidentDialog({ open, onOpenChange, onCreate }: { open: boolean; onOpenChange: (o: boolean) => void; onCreate: (i: Incident) => Promise<void> }) {
-  const s=useOpero();
+  const s=useVardren();
   const [title, setTitle] = React.useState("");
   const [cat, setCat] = React.useState<Incident["category"]>("Security");
   const [prio, setPrio] = React.useState<Incident["priority"]>("urgent");
@@ -365,7 +365,7 @@ function NewIncidentDialog({ open, onOpenChange, onCreate }: { open: boolean; on
 }
 
 function HandoverDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const openInc = s.incidents.filter((i) => i.status !== "closed");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

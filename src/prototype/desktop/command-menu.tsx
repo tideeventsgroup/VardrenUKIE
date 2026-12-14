@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useTheme } from "@/components/providers/theme-provider";
 import type { PortalSection } from "@/components/shell/top-nav";
 import { launcherEntries } from "../portal/app-launcher";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { entryAllowed } from "./nav";
 import { useDeskNavigate } from "./sidebar";
 
@@ -14,7 +14,7 @@ type Item = { id: string; group: string; label: string; hint?: string; Icon: Rea
 
 /** Global command menu (⌘K / Ctrl+K): jump to any workspace, open a record by reference, run an action. */
 export function CommandMenu({ open, onOpenChange, visible }: { open: boolean; onOpenChange: (open: boolean) => void; visible: readonly PortalSection[] }) {
-  const s = useOpero();
+  const s = useVardren();
   const go = useDeskNavigate();
   const { toggle } = useTheme();
   const [query, setQuery] = React.useState("");
@@ -30,12 +30,12 @@ export function CommandMenu({ open, onOpenChange, visible }: { open: boolean; on
   const items = React.useMemo<Item[]>(() => {
     const out: Item[] = launcherEntries.filter((entry) => entryAllowed(entry, visible, can)).map((entry) => ({ id: `go-${entry.id}`, group: "Go to", label: entry.name, hint: entry.description, Icon: entry.icon, keywords: String(entry.section ?? ""), run: () => { go(entry); close(); } }));
     if (can("ops.core") || !s.backendUser) {
-      for (const incident of s.incidents.slice(0, 200)) out.push({ id: `inc-${incident.id}`, group: "Incidents", label: `${incident.ref} · ${incident.title}`, hint: incident.category, Icon: launcherEntries[1].icon, keywords: `${incident.summary ?? ""}`, run: () => { s.setPortalSection("Incidents"); window.dispatchEvent(new CustomEvent("opero:open-incident", { detail: incident.ref })); close(); } });
+      for (const incident of s.incidents.slice(0, 200)) out.push({ id: `inc-${incident.id}`, group: "Incidents", label: `${incident.ref} · ${incident.title}`, hint: incident.category, Icon: launcherEntries[1].icon, keywords: `${incident.summary ?? ""}`, run: () => { s.setPortalSection("Incidents"); window.dispatchEvent(new CustomEvent("vardren:open-incident", { detail: incident.ref })); close(); } });
     }
     out.push(
-      { id: "act-mobile", group: "Actions", label: "Open Opero Mobile", Icon: Smartphone, run: () => { s.setSurface("mobile"); s.nav.reset("home"); close(); } },
+      { id: "act-mobile", group: "Actions", label: "Open Vardren Mobile", Icon: Smartphone, run: () => { s.setSurface("mobile"); s.nav.reset("home"); close(); } },
       { id: "act-theme", group: "Actions", label: "Switch light or dark theme", Icon: Moon, run: () => { toggle(); close(); } },
-      { id: "act-lock", group: "Actions", label: "Lock this device", Icon: Lock, run: () => { window.dispatchEvent(new Event("opero:lock")); close(); } },
+      { id: "act-lock", group: "Actions", label: "Lock this device", Icon: Lock, run: () => { window.dispatchEvent(new Event("vardren:lock")); close(); } },
     );
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps

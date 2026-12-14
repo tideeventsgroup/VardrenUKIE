@@ -40,7 +40,7 @@ export async function context(headers: Headers, organizationId?: string) {
   if (!organizationId && available.length > 1) throw new HttpError(409, "Choose your organization.", { code: "ORGANIZATION_REQUIRED", organizations: available });
   const organization = available.find((item) => item.id === organizationId) ?? (!organizationId ? available[0] : undefined);
   if (!organization) throw new HttpError(403, "You do not belong to this organization.");
-  if (organization.suspended_at) throw new HttpError(403, "This company's workspace is suspended. Contact Opero support.", { code: "ORG_SUSPENDED" });
+  if (organization.suspended_at) throw new HttpError(403, "This company's workspace is suspended. Contact Vardren support.", { code: "ORG_SUSPENDED" });
   const db = database();
   const [{ data: member, error: memberError }, { data: profile, error: profileError }, { data: sites, error: siteError }] = await Promise.all([
     db.from("organization_members").select("*").eq("organization_id", organization.id).eq("user_id", user.id).single(),
@@ -61,14 +61,14 @@ export async function context(headers: Headers, organizationId?: string) {
   capabilities=capabilities.filter((cap)=>!cap.startsWith("medical.")||(cap==="medical.firstaid"?firstAid:cap==="medical.clinical"?clinical:registered));
   if(settings.security.requireMfa&&!user.twoFactorEnabled)throw new HttpError(403,"Set up an authenticator before accessing this organization.",{code:"MFA_ENROLLMENT_REQUIRED"});
   const {database:local}=await getLocalAuth();
-  const deviceRow=await local.get<{seen_at:string|number;revoked_at:string|number|null}>("SELECT seen_at,revoked_at FROM opero_devices WHERE id=? AND organization_id=?",[session.session.id,organization.id]);
+  const deviceRow=await local.get<{seen_at:string|number;revoked_at:string|number|null}>("SELECT seen_at,revoked_at FROM vardren_devices WHERE id=? AND organization_id=?",[session.session.id,organization.id]);
   const device=deviceRow?{seen_at:Number(deviceRow.seen_at),revoked_at:deviceRow.revoked_at==null?null:Number(deviceRow.revoked_at)}:undefined;
   const now=Date.now();
   if((user.twoFactorEnabled&&new Date(user.updatedAt).getTime()>new Date(session.session.createdAt).getTime())||device?.revoked_at||now-new Date(session.session.createdAt).getTime()>settings.security.sessionHours*3600000||(device&&now-device.seen_at>settings.security.idleMinutes*60000)){
     await local.run('DELETE FROM "session" WHERE id::text=?',[session.session.id]);
     throw new HttpError(401,"Your session has expired or was revoked. Sign in again.");
   }
-  if(!device||headers.get("x-opero-background")!=="1")await local.run("INSERT INTO opero_devices(id,organization_id,user_id,label,seen_at) VALUES(?,?,?,?,?) ON CONFLICT(id,organization_id) DO UPDATE SET seen_at=EXCLUDED.seen_at",[session.session.id,organization.id,user.id,headers.get("user-agent")?.slice(0,300)??"Browser",now]);
+  if(!device||headers.get("x-vardren-background")!=="1")await local.run("INSERT INTO vardren_devices(id,organization_id,user_id,label,seen_at) VALUES(?,?,?,?,?) ON CONFLICT(id,organization_id) DO UPDATE SET seen_at=EXCLUDED.seen_at",[session.session.id,organization.id,user.id,headers.get("user-agent")?.slice(0,300)??"Browser",now]);
   const officer: Officer = {
     id: user.id, name: profile.full_name || user.name, collarNumber: profile.collar_number ?? "",
     siaLicence: profile.sia_licence ?? "", organisationId: organization.id,
@@ -128,7 +128,7 @@ export function assertWrite(ctx: Context, type: string, payload: Record<string, 
 
 export async function audit(ctx: Context, action: string, type: string, reference: string, reason?: string) {
   // Anything done in a remote support session is labelled, so the company can always tell it apart from its own staff.
-  const labelled = ctx.support ? "[Opero support] " + action : action;
+  const labelled = ctx.support ? "[Vardren support] " + action : action;
   const { error } = await ctx.db.from("audit_events").insert({
     organization_id: ctx.organization.id, actor_id: ctx.user.id, action: labelled, record_type: type, record_id: reference, reason,
   });

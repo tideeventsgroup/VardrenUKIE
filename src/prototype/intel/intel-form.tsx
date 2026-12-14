@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { useOpero, nextRef } from "../store";
+import { useVardren, nextRef } from "../store";
 import type { Intel, RecordInfo } from "@/services/mock/data/ops";
 
 export const intelKinds: Intel["kind"][] = ["Intelligence report", "Operational alert", "Regional briefing", "Site information", "Sighting"];
@@ -21,7 +21,7 @@ const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOS
 
 /** Create an intelligence report, alert or briefing. Reports from people who cannot approve wait for approval. */
 export function IntelDialog({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (open: boolean) => void; onCreated?: (item: Intel) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [title, setTitle] = React.useState("");
   const [kind, setKind] = React.useState<Intel["kind"]>("Intelligence report");
   const [info, setInfo] = React.useState<RecordInfo>("reported");
@@ -85,7 +85,7 @@ export function IntelDialog({ open, onOpenChange, onCreated }: { open: boolean; 
 
 /** Approve or reject pending intelligence. Changes are saved with the record and added to the audit trail. */
 export function useIntelDecision() {
-  const s = useOpero();
+  const s = useVardren();
   return (item: Intel, status: "approved" | "rejected") => {
     s.setIntel((all) => all.map((entry) => (entry.id === item.id ? { ...entry, status } : entry)));
     s.log(status === "approved" ? "Intelligence approved" : "Intelligence rejected", item.ref);

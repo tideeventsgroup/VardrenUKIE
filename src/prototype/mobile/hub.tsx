@@ -6,12 +6,12 @@ import {
 } from "lucide-react";
 import { Ref, Timestamp } from "@/components/ui/ref";
 import { PriorityBadge, SyncBadge } from "@/components/ui/status";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { Body, Group, ListRow, ScreenHeader, SectionTitle } from "./kit";
 
 /** Records tab: one place to find, open or start any record. Search first, recent work second, registers third. */
 export function RecordsHub() {
-  const s = useOpero();
+  const s = useVardren();
   const mine = s.incidents.filter((i) => i.siteId === s.siteId && i.status !== "closed").slice(0, 3);
   const drafts = s.notebook.filter((n) => n.state === "draft").slice(0, 3);
   const registers: { label: string; meta: string; Icon: React.ElementType; go: () => void; show: boolean }[] = [
@@ -52,7 +52,7 @@ export function RecordsHub() {
 
 /** More tab: everything that is not a daily record or a message. Account, device, work outside Today. */
 export function More() {
-  const s = useOpero();
+  const s = useVardren();
   const queued = s.sync.length;
   const open = s.tasks.filter((t) => !t.done).length;
   const canDesk = s.can("reports") || s.can("admin") || s.can("ops.supervise") || s.can("command");
@@ -75,16 +75,16 @@ export function More() {
           <Group>
             <ListRow icon={ActivityIcon} title="Activity and sync" meta={queued ? `${queued} waiting to sync` : "All synced"} onClick={() => s.nav.push("activity")} right={queued ? <SyncBadge state="queued" /> : <Cloud className="size-4 text-fg-muted" />} />
             <ListRow icon={LayoutGrid} title="All applications" onClick={() => s.nav.push("launcher")} />
-            <ListRow icon={Lock} title="Lock now" meta="PIN required to continue" onClick={() => window.dispatchEvent(new Event("opero:lock"))} />
+            <ListRow icon={Lock} title="Lock now" meta="PIN required to continue" onClick={() => window.dispatchEvent(new Event("vardren:lock"))} />
           </Group>
         </section>
         <section className="grid gap-2">
           <SectionTitle>Account</SectionTitle>
           <Group>
             <ListRow icon={CircleUser} title="Profile and security" onClick={() => s.nav.push("profile")} />
-            <ListRow icon={ShieldCheck} title="Set or change PIN" onClick={() => window.dispatchEvent(new Event("opero:set-pin"))} />
-            {canDesk && <ListRow icon={Briefcase} title="Opero Desktop" meta="Operations workspace" onClick={() => s.setSurface("portal")} />}
-            {(s.can("admin") || s.can("ops.supervise") || s.can("command")) && <ListRow icon={ShieldCheck} title="Opero Admin" meta="Approvals, people and devices" onClick={() => s.setSurface("manage")} />}
+            <ListRow icon={ShieldCheck} title="Set or change PIN" onClick={() => window.dispatchEvent(new Event("vardren:set-pin"))} />
+            {canDesk && <ListRow icon={Briefcase} title="Vardren Desktop" meta="Operations workspace" onClick={() => s.setSurface("portal")} />}
+            {(s.can("admin") || s.can("ops.supervise") || s.can("command")) && <ListRow icon={ShieldCheck} title="Vardren Admin" meta="Approvals, people and devices" onClick={() => s.setSurface("manage")} />}
           </Group>
         </section>
       </Body>

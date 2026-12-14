@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { SearchField } from "@/components/ui/search-field";
 import { incidentInsights, registerInsights, searchAll, type Count } from "@/domain/insights";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 function Bars({ title, rows }: { title: string; rows: Count[] }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
@@ -17,7 +17,7 @@ function Bars({ title, rows }: { title: string; rows: Count[] }) {
 }
 
 export function InsightsApp() {
-  const s = useOpero();
+  const s = useVardren();
   const [tab, setTab] = React.useState<"analytics" | "search">("analytics");
   const [query, setQuery] = React.useState("");
   const [now] = React.useState(() => Date.now());

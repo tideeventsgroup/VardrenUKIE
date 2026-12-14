@@ -34,7 +34,7 @@ function Locked({ allowed, children, what }: { allowed: boolean; children: React
 function Preview({ config, mode, view, logos }: { config: BrandConfig; mode: "light" | "dark"; view: "desktop" | "mobile" | "admin"; logos: Record<string, string> }) {
   const vars = themeVariables(config, mode);
   const surface = mode === "dark" ? "#19191D" : "#FFFFFF", fg = mode === "dark" ? "#F2F2F5" : "#19191D";
-  const name = config.appName || "Opero";
+  const name = config.appName || "Vardren";
   const logo = mode === "dark" ? logos.dark || logos.light : logos.light;
   const style = { ...vars, background: surface, color: fg, fontFamily: fontStacks[config.font].css } as React.CSSProperties;
   const brandMark = logo ? <img src={logo} alt="" style={{ height: 20, width: "auto" }} /> : <span className="text-sm font-semibold">{name}</span>;
@@ -52,7 +52,7 @@ function Preview({ config, mode, view, logos }: { config: BrandConfig; mode: "li
           <span className="rounded-md px-2 py-1 text-xs font-medium" style={{ background: "#B42318", color: "#fff" }}>Critical (fixed colour)</span>
           <span className="rounded-md px-2 py-1 text-xs font-medium" style={{ background: "#067647", color: "#fff" }}>Resolved (fixed colour)</span>
         </div>
-        <p className="text-2xs opacity-70">Status and emergency colours are set by Opero and cannot be changed by a brand.</p>
+        <p className="text-2xs opacity-70">Status and emergency colours are set by Vardren and cannot be changed by a brand.</p>
       </div>
     </div>
   );
@@ -124,7 +124,7 @@ export function BrandExperience() {
         <Badge tone={data.published ? "success" : "neutral"}>{data.published ? `Live: version ${data.published.version}` : "Nothing published yet"}</Badge>
         {data.draft && <Badge tone="warning">{dirty ? "Unsaved changes" : "Draft saved"}</Badge>}
         <Badge tone="neutral">Plan: {data.plan}</Badge>
-        <p className="text-xs text-fg-muted">Branding changes how Opero looks and reads. It never changes who can see records, and it never changes evidence, audit trails or status colours.</p>
+        <p className="text-xs text-fg-muted">Branding changes how Vardren looks and reads. It never changes who can see records, and it never changes evidence, audit trails or status colours.</p>
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -136,21 +136,21 @@ export function BrandExperience() {
           <TabsContent value="identity" className="grid gap-4">
             <Card title="Application identity" sub="The name and logos people see across the app, the PIN screen and the browser tab.">
               <Locked allowed={e.appName} what="A custom application name">
-                <Field label="Application name" hint="Leave empty to show Opero."><Input value={config.appName} maxLength={40} onChange={(event) => set((value) => { value.appName = event.target.value; return value; })} /></Field>
+                <Field label="Application name" hint="Leave empty to show Vardren."><Input value={config.appName} maxLength={40} onChange={(event) => set((value) => { value.appName = event.target.value; return value; })} /></Field>
                 <Field label="Tagline"><Input value={config.tagline} maxLength={120} onChange={(event) => set((value) => { value.tagline = event.target.value; return value; })} /></Field>
               </Locked>
               {logoField("Logo for light backgrounds", "logo-light", "light")}
               {logoField("Logo for dark backgrounds", "logo-dark", "dark")}
               {logoField("App icon", "icon", "icon")}
               {logoField("Browser tab icon", "favicon", "favicon")}
-              <Locked allowed={e.removeOperoBranding} what="Removing “Powered by Opero”">
-                <label className="flex items-center justify-between gap-3 text-sm">Show “Powered by Opero”<Switch checked={config.showPoweredByOpero} onCheckedChange={(enabled) => set((value) => { value.showPoweredByOpero = enabled; return value; })} /></label>
+              <Locked allowed={e.removeVardrenBranding} what="Removing “Powered by Vardren”">
+                <label className="flex items-center justify-between gap-3 text-sm">Show “Powered by Vardren”<Switch checked={config.showPoweredByVardren} onCheckedChange={(enabled) => set((value) => { value.showPoweredByVardren = enabled; return value; })} /></label>
               </Locked>
             </Card>
           </TabsContent>
 
           <TabsContent value="appearance" className="grid gap-4">
-            <Card title="Colours and typography" sub="Hover, tint and text colours are worked out for you so text always stays readable. Warning, critical and success colours are fixed by Opero.">
+            <Card title="Colours and typography" sub="Hover, tint and text colours are worked out for you so text always stays readable. Warning, critical and success colours are fixed by Vardren.">
               {colourField("Primary colour", "primary", false, "Buttons, links and highlights.")}
               <Locked allowed={e.colours === "full"} what="Dark-mode, secondary and accent colours">
                 {colourField("Primary colour in dark mode", "primaryDark", e.colours !== "full", "Optional. A lighter shade that stays visible on dark backgrounds.")}

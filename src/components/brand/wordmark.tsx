@@ -3,13 +3,14 @@ import { useBrand } from "@/lib/brand-store";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-/**
- * Official Opero wordmark. Supplied artwork, never redrawn.
- * `tone="reverse"` uses the white variant for navy/dark surfaces
- * (navy letterforms shown in white, signal-blue dot unchanged).
- */
-const RATIO = 1780 / 422;
+/** Width over height of the supplied Vardren artwork. */
+const RATIO = 2141 / 753;
 
+/**
+ * Official Vardren wordmark. Supplied artwork, never redrawn.
+ * `tone="reverse"` uses the white variant for navy/dark surfaces
+ * (white lettering; the gradient V and full stop are unchanged).
+ */
 export function Wordmark({
   height = 24,
   tone = "default",
@@ -25,7 +26,6 @@ export function Wordmark({
   tenant?: boolean;
 }) {
   const brand = useBrand();
-  const width = Math.round(height * RATIO);
   if (tenant && brand && (brand.logos.light || brand.logos.dark || brand.appName)) {
     const dark = tone === "reverse";
     const src = dark ? brand.logos.dark || brand.logos.light : brand.logos.light || brand.logos.dark;
@@ -38,29 +38,20 @@ export function Wordmark({
     }
     return <span className={cn("font-semibold tracking-tight", tone === "reverse" ? "text-white" : "text-fg", className)} style={{ fontSize: Math.max(14, Math.round(height * 0.9)), lineHeight: 1 }}>{brand.appName}</span>;
   }
+  const width = Math.round(height * RATIO);
   if (tone === "auto") {
     return (
       <span className={cn("inline-flex", className)} style={{ height }}>
-        <Image src="/brand/opero-wordmark.png" alt="Opero" width={width} height={height} priority={priority} className="dark:hidden" />
-        <Image src="/brand/opero-wordmark-reverse.png" alt="Opero" width={width} height={height} priority={priority} className="hidden dark:block" />
+        <Image src="/brand/vardren-wordmark.png" alt="Vardren" width={width} height={height} priority={priority} className="dark:hidden" />
+        <Image src="/brand/vardren-wordmark-reverse.png" alt="Vardren" width={width} height={height} priority={priority} className="hidden dark:block" />
       </span>
     );
   }
-  return (
-    <Image
-      src={tone === "reverse" ? "/brand/opero-wordmark-reverse.png" : "/brand/opero-wordmark.png"}
-      alt="Opero"
-      width={width}
-      height={height}
-      priority={priority}
-      className={className}
-    />
-  );
+  return <Image src={tone === "reverse" ? "/brand/vardren-wordmark-reverse.png" : "/brand/vardren-wordmark.png"} alt="Vardren" width={width} height={height} priority={priority} className={className} />;
 }
 
-/** "Powered by Opero" credit. Shown for a tenant brand unless their plan allows removing it and they have. */
-export function PoweredByOpero({ className }: { className?: string }) {
+export function PoweredByVardren({ className }: { className?: string }) {
   const brand = useBrand();
-  if (!brand || (!brand.appName && !brand.logos.light && !brand.logos.dark) || !brand.showPoweredByOpero) return null;
-  return <p className={cn("text-2xs text-fg-muted", className)}>Powered by Opero</p>;
+  if (!brand || (!brand.appName && !brand.logos.light && !brand.logos.dark) || !brand.showPoweredByVardren) return null;
+  return <p className={cn("text-2xs text-fg-muted", className)}>Powered by Vardren</p>;
 }

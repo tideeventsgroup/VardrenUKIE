@@ -9,7 +9,7 @@ export class HttpError extends Error {
 export async function requireLocalUser(headers: Headers) {
   const { auth } = await getLocalAuth();
   const session = await auth.api.getSession({ headers });
-  if (!session) throw new HttpError(401, "Sign in to Opero.");
+  if (!session) throw new HttpError(401, "Sign in to Vardren.");
   return session;
 }
 
@@ -29,6 +29,6 @@ export function verifySameOrigin(request: Request) {
   const expected = new URL(process.env.BETTER_AUTH_URL ?? request.url).origin;
   const origin = request.headers.get("origin");
   if (origin !== expected || request.headers.get("sec-fetch-site") === "cross-site") {
-    throw new HttpError(403, "This request must come from the Opero application.");
+    throw new HttpError(403, "This request must come from the Vardren application.");
   }
 }

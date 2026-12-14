@@ -44,9 +44,9 @@ function wrap(runner: Queryable, pool: Pool, inTransaction = false): AuthDatabas
   return db;
 }
 
-/** Tables created by Better Auth plus Opero's own server-only tables. */
+/** Tables created by Better Auth plus Vardren's own server-only tables. */
 const privateTables = ["user", "session", "account", "verification", "twoFactor", "rateLimit",
-  "opero_recovery", "opero_limits", "opero_devices", "opero_pins", "opero_session_locks", "opero_stepups", "opero_integration_secrets", "opero_demo_requests"];
+  "vardren_recovery", "vardren_limits", "vardren_devices", "vardren_pins", "vardren_session_locks", "vardren_stepups", "vardren_integration_secrets", "vardren_demo_requests"];
 
 export async function createLocalAuth(connectionString: string, secret: string, baseURL: string) {
   if (secret.length < 48) throw new Error("Local authentication requires a strong, persistent server secret.");
@@ -63,7 +63,7 @@ export async function createLocalAuth(connectionString: string, secret: string, 
   });
   const secure = new URL(baseURL).protocol === "https:";
   const auth = betterAuth({
-    appName: "Opero",
+    appName: "Vardren",
     baseURL,
     secret,
     database: pool,
@@ -80,43 +80,43 @@ export async function createLocalAuth(connectionString: string, secret: string, 
     },
     advanced: {
       database: { generateId: "uuid" },
-      cookiePrefix: "opero",
+      cookiePrefix: "vardren",
       useSecureCookies: secure,
       defaultCookieAttributes: { httpOnly: true, sameSite: "lax", path: "/" },
       // Vercel overwrites this header at the edge, so clients cannot forge it.
       ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for"] },
     },
-    plugins: [twoFactor({ issuer: "Opero" })],
+    plugins: [twoFactor({ issuer: "Vardren" })],
   });
   // Every cold start used to re-run all migrations and DDL, which made the first sign-in slow.
-  // One cheap query tells us the schema is already in place. Set OPERO_RUN_MIGRATIONS=1 to force a full run after an upgrade.
+  // One cheap query tells us the schema is already in place. Set VARDREN_RUN_MIGRATIONS=1 to force a full run after an upgrade.
   const found = await pool.query<{ count: string }>(
     "SELECT count(*)::text AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ANY($1)", [privateTables]);
-  const ready = Number(found.rows[0]?.count) >= privateTables.length && process.env.OPERO_RUN_MIGRATIONS !== "1";
+  const ready = Number(found.rows[0]?.count) >= privateTables.length && process.env.VARDREN_RUN_MIGRATIONS !== "1";
   const database = wrap(pool, pool);
   if (!ready) {
     const migrations = await getMigrations(auth.options);
     if (migrations.toBeCreated.length || migrations.toBeAdded.length) await migrations.runMigrations();
 
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_recovery (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_recovery (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, used_at BIGINT)`);
-    await database.run(`CREATE INDEX IF NOT EXISTS opero_recovery_user_idx ON opero_recovery(user_id)`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_limits (
+    await database.run(`CREATE INDEX IF NOT EXISTS vardren_recovery_user_idx ON vardren_recovery(user_id)`);
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_limits (
       id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at BIGINT NOT NULL)`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_devices (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_devices (
       id TEXT NOT NULL, organization_id TEXT NOT NULL, user_id TEXT NOT NULL, label TEXT NOT NULL,
       seen_at BIGINT NOT NULL, revoked_at BIGINT, PRIMARY KEY (id, organization_id))`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_pins (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_pins (
       user_id TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL, failed INTEGER NOT NULL DEFAULT 0,
       locked_until BIGINT, updated_at BIGINT NOT NULL)`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_session_locks (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_session_locks (
       session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, locked_at BIGINT NOT NULL)`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_stepups (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_stepups (
       session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires_at BIGINT NOT NULL)`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_integration_secrets (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_integration_secrets (
       organization_id TEXT NOT NULL, integration TEXT NOT NULL, sealed BYTEA NOT NULL,
       PRIMARY KEY (organization_id, integration))`);
-    await database.run(`CREATE TABLE IF NOT EXISTS opero_demo_requests (
+    await database.run(`CREATE TABLE IF NOT EXISTS vardren_demo_requests (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       name TEXT NOT NULL, email TEXT NOT NULL, company TEXT NOT NULL, role TEXT, company_size TEXT,
       message TEXT, status TEXT NOT NULL DEFAULT 'new')`);

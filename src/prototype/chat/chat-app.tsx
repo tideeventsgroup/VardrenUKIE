@@ -5,7 +5,7 @@ import { EmptyState, ErrorState } from "@/components/patterns/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { chatCall } from "@/services/api";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { ChannelList } from "./channel-list";
 import { Thread } from "./thread";
 import { Composer } from "./composer";
@@ -21,7 +21,7 @@ type Dialogs = null | "direct" | "group" | "alert" | "broadcast" | "clients" | "
  * Clients never use this screen; they have their own page and only ever see messages marked as shared.
  */
 export function ChatApp({ compact = false, className, initialChannelId, initialIncident, onExit }: { compact?: boolean; className?: string; initialChannelId?: string; initialIncident?: string; onExit?: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const identity = s.backendIdentity ?? undefined;
   const [selected, setSelected] = React.useState<string | undefined>(initialChannelId);
   const [showThread, setShowThread] = React.useState(Boolean(initialChannelId || initialIncident));

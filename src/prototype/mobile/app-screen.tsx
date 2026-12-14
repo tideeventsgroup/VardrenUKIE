@@ -9,12 +9,12 @@ import { appById } from "@/config/catalogue";
 import { templateById } from "@/config/forms/templates";
 import { FormRenderer } from "../forms/renderer";
 import { StatementFlow } from "../statements/statement";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { Body, ScreenHeader, Group, ListRow } from "./kit";
 
 /** Universal app screen: every form-driven app in the catalogue renders through here. */
 export function AppScreen() {
-  const s = useOpero();
+  const s = useVardren();
   const p = s.screen.params ?? {};
   const appId = p.appId ?? "";
   const app = s.apps.find((item) => item.id === appId) ?? appById(appId);

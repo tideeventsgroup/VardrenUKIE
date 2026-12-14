@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import { shownText, type ThreadMessage } from "@/domain/message-thread";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { emojiPalette, makeEvent, makeMessage, priorityLabel, quickReplies } from "./compose";
 import { formatBytes } from "./file-preview";
 import { usePeople, type Person } from "./people";
@@ -42,7 +42,7 @@ export type ComposerHandle = { pick: (file: File | undefined | null) => void; fo
 export function Composer({ channel, blocked, canShare, replyTo, editing, onClearTarget, onSent, onEditLast, handle }: {
   channel: Channel; blocked: boolean; canShare: boolean; replyTo: ThreadMessage | null; editing: ThreadMessage | null; onClearTarget: () => void; onSent: () => void; onEditLast: () => void; senders: string[]; handle?: React.Ref<ComposerHandle>;
 }) {
-  const s = useOpero();
+  const s = useVardren();
   const [text, setText] = React.useState(() => readDraft(channel.id));
   const [pending, setPending] = React.useState<File | null>(null);
   const [sending, setSending] = React.useState(false);

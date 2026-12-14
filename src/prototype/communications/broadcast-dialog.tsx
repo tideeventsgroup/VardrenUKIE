@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { makeMessage, priorityLabel } from "./compose";
 import type { Channel, MessageKind, MessagePriority } from "@/services/mock/data/ops";
 
@@ -17,7 +17,7 @@ const kinds: { id: Extract<MessageKind, "broadcast" | "checkin">; label: string;
 
 /** Supervisors and control send one tracked message to several channels at once. */
 export function BroadcastDialog({ open, onOpenChange, channels, onSent }: { open: boolean; onOpenChange: (open: boolean) => void; channels: Channel[]; onSent?: (channelId: string) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [kind, setKind] = React.useState<"broadcast" | "checkin">("broadcast");
   const [priority, setPriority] = React.useState<MessagePriority>("urgent");
   const [text, setText] = React.useState("");
@@ -77,7 +77,7 @@ export function BroadcastDialog({ open, onOpenChange, channels, onSent }: { open
 
 /** One-tap request for urgent help to the people who can respond. It never replaces calling 999. */
 export function EmergencyDialog({ open, onOpenChange, channels, defaultChannel, onSent }: { open: boolean; onOpenChange: (open: boolean) => void; channels: Channel[]; defaultChannel?: string; onSent?: (channelId: string) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const writable = channels.filter((channel) => channel.kind !== "announcement" || s.can("ops.supervise") || s.can("command"));
   const preferred = writable.find((channel) => channel.id === defaultChannel) ?? writable.find((channel) => channel.kind === "site" && channel.siteId === s.siteId) ?? writable.find((channel) => channel.kind === "site") ?? writable[0];
   const [channelId, setChannelId] = React.useState<string>("");
@@ -99,7 +99,7 @@ export function EmergencyDialog({ open, onOpenChange, channels, defaultChannel, 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader><DialogTitle className="flex items-center gap-2 text-critical"><ShieldAlert className="size-5" /> Send emergency alert</DialogTitle><DialogDescription>Posts a critical alert that must be acknowledged by the people in the channel.</DialogDescription></DialogHeader>
-        <p className="rounded-lg border border-critical bg-critical-subtle p-3 text-sm text-critical-subtle-foreground"><strong>Call 999 first if anyone is in immediate danger.</strong> This alert is a message in Opero. It does not contact the emergency services and it is not a monitored alarm.</p>
+        <p className="rounded-lg border border-critical bg-critical-subtle p-3 text-sm text-critical-subtle-foreground"><strong>Call 999 first if anyone is in immediate danger.</strong> This alert is a message in Vardren. It does not contact the emergency services and it is not a monitored alarm.</p>
         {writable.length === 0 ? <p className="text-sm text-fg-muted">There is no channel you can post to.</p> : (
           <>
             <div className="grid gap-1.5"><label htmlFor="alert-channel" className="text-sm font-medium">Send to</label>

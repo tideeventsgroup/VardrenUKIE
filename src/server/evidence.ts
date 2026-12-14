@@ -16,7 +16,7 @@ export function evidenceFrom(row: Row, custody: Evidence["custody"] = [], shares
   return { id: row.id, ref: row.reference, title: row.title, kind: row.kind as Evidence["kind"], copy: row.copy_type as Evidence["copy"],
     incident: metadata.incident_ref ?? "", owner: metadata.owner_name, recordedOn: row.created_at, duration: metadata.duration,
     size: (row.size_bytes / 1e6).toFixed(1) + " MB", hash: row.sha256 ?? undefined, categories: row.categories,
-    retention: row.retention ?? undefined, derivedFrom: metadata.derived_from, origin: "Opero app", status: "Stored", custody, shares,
+    retention: row.retention ?? undefined, derivedFrom: metadata.derived_from, origin: "Vardren app", status: "Stored", custody, shares,
     disclosure: shares.some((share) => !share.pending && !share.revoked) ? "disclosed" : shares.length ? "requested" : "not-disclosed" };
 }
 
@@ -68,7 +68,7 @@ export async function createEvidence(ctx: Context, input: { file: File; title: s
   const path = ctx.organization.id + "/" + ctx.user.id + "/" + crypto.randomUUID() + "-" + file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
   const bytes = Buffer.from(await file.arrayBuffer());
   const hash = createHash("sha256").update(bytes).digest("hex");
-  const { error: uploadError } = await ctx.db.storage.from("opero-evidence").upload(path, bytes,{ contentType:file.type,upsert:false });
+  const { error: uploadError } = await ctx.db.storage.from("vardren-evidence").upload(path, bytes,{ contentType:file.type,upsert:false });
   if (uploadError) throw new Error("The original file could not be uploaded.");
   const ref = "EVD-" + randomBytes(6).toString("hex").toUpperCase();
   const { data: row, error } = await ctx.db.from("evidence_items").insert({
@@ -79,7 +79,7 @@ export async function createEvidence(ctx: Context, input: { file: File; title: s
       ...(input.derivedFrom ? { derived_from:input.derivedFrom,processing:input.processing,review_required:true } : {}) } as NonNullable<Json>,
   }).select("*").single();
   if (error || !row) {
-    await ctx.db.storage.from("opero-evidence").remove([path]);
+    await ctx.db.storage.from("vardren-evidence").remove([path]);
     throw new Error("The evidence record could not be saved.");
   }
   const action=input.derivedFrom ? "Processed working copy created from " + input.derivedFrom + "; review required before disclosure" : input.source === "external-link" ? "Officer imported a file using an external download link; SHA-256 " + hash : "Original uploaded; SHA-256 " + hash;
@@ -100,21 +100,21 @@ export async function evidenceAction(ctx: Context, action: string, input: unknow
         ctx.db.from("evidence_shares").select("*").eq("organization_id",ctx.organization.id).eq("evidence_id",item.id).order("created_at",{ascending:false}),
       ]);
       if (eventsError || shareError) throw new Error("Could not load evidence history.");
-      return evidenceFrom(item,(events ?? []).map((event) => ({at:event.occurred_at,who:event.actor_id===ctx.user.id ? ctx.officer.name : "Opero user",action:event.action})),
-        (shares ?? []).map((share) => ({id:share.id,to:share.recipient,force:share.police_force,policeRef:share.police_reference ?? undefined,at:share.created_at,by:"Opero officer",expires:share.expires_at,download:share.allow_download,copyRef:item.reference,revoked:Boolean(share.revoked_at),pending:!share.approved_by})));
+      return evidenceFrom(item,(events ?? []).map((event) => ({at:event.occurred_at,who:event.actor_id===ctx.user.id ? ctx.officer.name : "Vardren user",action:event.action})),
+        (shares ?? []).map((share) => ({id:share.id,to:share.recipient,force:share.police_force,policeRef:share.police_reference ?? undefined,at:share.created_at,by:"Vardren officer",expires:share.expires_at,download:share.allow_download,copyRef:item.reference,revoked:Boolean(share.revoked_at),pending:!share.approved_by})));
     }
     case "evidence.recordAction": await custody(ctx,item,"Officer note: " + z.string().min(2).max(2000).parse(body.action)); return null;
     case "evidence.previewUrl": {
       if (!item.storage_path) throw new HttpError(404,"This item has no uploaded file.");
       if (!item.storage_path.startsWith(ctx.organization.id + "/") || item.storage_path.includes("..")) throw new HttpError(404,"This item has no uploaded file.");
-      const {data,error}=await ctx.db.storage.from("opero-evidence").createSignedUrl(item.storage_path,300);
+      const {data,error}=await ctx.db.storage.from("vardren-evidence").createSignedUrl(item.storage_path,300);
       if (error || !data) throw new Error("Could not open the evidence file.");
       await custody(ctx,item,"Original file opened"); return data.signedUrl;
     }
     case "evidence.verifyIntegrity": {
       if (!item.storage_path || !item.sha256) throw new HttpError(404,"No original file and hash are available.");
       if (!item.storage_path.startsWith(ctx.organization.id + "/") || item.storage_path.includes("..")) throw new HttpError(404,"No original file and hash are available.");
-      const {data,error}=await ctx.db.storage.from("opero-evidence").download(item.storage_path);
+      const {data,error}=await ctx.db.storage.from("vardren-evidence").download(item.storage_path);
       if (error || !data) throw new Error("Could not download the original file for verification.");
       const hash=createHash("sha256").update(Buffer.from(await data.arrayBuffer())).digest("hex");
       await custody(ctx,item,hash===item.sha256 ? "Integrity verified: downloaded SHA-256 matches" : "INTEGRITY FAILURE: SHA-256 mismatch");

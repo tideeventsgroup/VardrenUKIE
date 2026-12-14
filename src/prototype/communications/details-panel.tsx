@@ -6,7 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { shownText, type Thread, type ThreadMessage } from "@/domain/message-thread";
 import { toast } from "@/components/ui/toast";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { ClientLinks } from "./client-links";
 import { conversationRecordPdf, saveBlob } from "./export-record";
 import { formatBytes } from "./file-preview";
@@ -19,7 +19,7 @@ type Tab = "info" | "members" | "files" | "pins";
 export function DetailsPanel({ channel, thread, canSupervise, isPrivate, files, onClose, onPreview, onJump }: {
   channel: Channel; thread: Thread; canSupervise: boolean; isPrivate: boolean; files: (ThreadMessage & { file: NonNullable<ThreadMessage["file"]> })[]; onClose: () => void; onPreview: (id: string) => void; onJump: (id: string) => void;
 }) {
-  const s = useOpero();
+  const s = useVardren();
   const [tab, setTab] = React.useState<Tab>("info");
   const [exporting, setExporting] = React.useState(false);
   const prefs = useChatPrefs();
@@ -47,7 +47,7 @@ export function DetailsPanel({ channel, thread, canSupervise, isPrivate, files, 
   const exportRecord = async () => {
     setExporting(true);
     try {
-      const { bytes, hash, count } = await conversationRecordPdf({ channelId: channel.id, channelName: channel.name, scope: access, organisation: D.ORG.name, exportedBy: D.me.name, thread, messages: s.messages, logoUrl: s.preferences?.branding.logo || "/brand/opero-wordmark.png", accent: s.preferences?.branding.accent });
+      const { bytes, hash, count } = await conversationRecordPdf({ channelId: channel.id, channelName: channel.name, scope: access, organisation: D.ORG.name, exportedBy: D.me.name, thread, messages: s.messages, logoUrl: s.preferences?.branding.logo || "/brand/vardren-wordmark.png", accent: s.preferences?.branding.accent });
       saveBlob(bytes, `conversation-record-${channel.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) || "chat"}-${hash.slice(0, 8)}.pdf`, "application/pdf");
       s.log("Conversation record exported", channel.name, `${count} records, hash ${hash.slice(0, 16)}`);
       toast({ tone: "success", title: "Record exported", description: `${count} records. The export is in the audit log.` });

@@ -15,7 +15,7 @@ import { Ref, Timestamp } from "@/components/ui/ref";
 import { SyncBadge } from "@/components/ui/status";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Chips, Group, KV } from "./kit";
 import { DictateButton } from "../forms/renderer";
 import { SignaturePad } from "../forms/widgets";
@@ -45,7 +45,7 @@ function composeEntry(t: EntryType, f: Record<string, string>) {
 const categories = ["Observation", "Patrol", "Incident", "Briefing", "Shift", "Handover", "Conversation", "Other"];
 
 export function Notebook() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const [cat, setCat] = React.useState("All");
   const list = s.notebook.filter((n) => (cat === "All" || n.category === cat) && `${n.text} ${n.ref}`.toLowerCase().includes(q.toLowerCase()));
@@ -88,7 +88,7 @@ export function Notebook() {
 }
 
 export function NotebookNew() {
-  const s = useOpero();
+  const s = useVardren();
   const [draftRef] = React.useState(() => nextRef(`NB-${D.me.collar || s.site.code}`));
   const [category, setCategory] = React.useState("Observation");
   const [etype, setEtype] = React.useState<EntryType>((s.screen.params?.type as EntryType) || "Text entry");
@@ -181,7 +181,7 @@ function SignDialog({ open, onOpenChange, onSign }: { open: boolean; onOpenChang
 }
 
 export function NotebookEntry() {
-  const s = useOpero();
+  const s = useVardren();
   const n = s.notebook.find((x) => x.id === s.screen.params?.id)!;
   const [amendOpen, setAmendOpen] = React.useState(false);
   const [amText, setAmText] = React.useState("");

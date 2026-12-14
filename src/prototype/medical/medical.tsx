@@ -19,7 +19,7 @@ import { ConfirmDialog } from "@/components/patterns/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
 import { BodyDiagram, SignaturePad, type BodyMark } from "../forms/widgets";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, ListRow, Chips } from "../mobile/kit";
 import type { MedicalIncident } from "@/services/mock/data/ops";
 
@@ -37,7 +37,7 @@ function PriorityChip({ p }: { p?: "P1" | "P2" | "P3" }) {
 
 /* ================= Medical dashboard ================= */
 export function MedicalDashboard() {
-  const s = useOpero();
+  const s = useVardren();
   const clinical = s.can("medical.clinical");
   const md = s.medical;
   const active = md.filter((m) => m.status !== "complete" && m.status !== "awaiting");
@@ -53,7 +53,7 @@ export function MedicalDashboard() {
   };
   return (
     <>
-      <ScreenHeader title="Opero Medical" subtitle={`${s.site.name} · medical operations`} actions={clinical ? <Button size="sm" onClick={() => s.nav.push("eprf", { id: "new" })}><Plus /> ePRF</Button> : <Button size="sm" onClick={() => s.nav.push("app", { appId: "first-aid", mode: "new" })}><Plus /> First aid</Button>} />
+      <ScreenHeader title="Vardren Medical" subtitle={`${s.site.name} · medical operations`} actions={clinical ? <Button size="sm" onClick={() => s.nav.push("eprf", { id: "new" })}><Plus /> ePRF</Button> : <Button size="sm" onClick={() => s.nav.push("app", { appId: "first-aid", mode: "new" })}><Plus /> First aid</Button>} />
       <Body>
         <div className="grid grid-cols-2 gap-2">
           {[
@@ -126,7 +126,7 @@ export function MedicalDashboard() {
 
 /** Redacted summary shown to users without clinical access. */
 export function MedicalSummary() {
-  const s = useOpero();
+  const s = useVardren();
   const m = s.medical.find((x) => x.id === s.screen.params?.id) ?? s.medical[0];
   return (
     <>
@@ -147,7 +147,7 @@ export function MedicalSummary() {
 
 /* ================= ePRF list ================= */
 export function EprfList() {
-  const s = useOpero();
+  const s = useVardren();
   const [f, setF] = React.useState<"all" | "open" | "review" | "final">("open");
   if (!s.can("medical.clinical")) return <><ScreenHeader title="Patient report forms" /><Body><RestrictedState reason="ePRFs are restricted clinical records. Your role does not include clinical access." /></Body></>;
   const list = s.medical.filter((m) => f === "all" || (f === "open" ? ["not-started", "in-progress"].includes(m.documentation) : f === "review" ? m.documentation === "awaiting-review" : m.documentation === "finalised"));
@@ -269,7 +269,7 @@ const done = (r: Eprf, id: SecId): boolean => {
 };
 
 export function Eprf() {
-  const s = useOpero();
+  const s = useVardren();
   const writeStatus = useOperationalWriteStatus();
   const id = s.screen.params?.id ?? "new";
   const mi = s.medical.find((x) => x.id === id);
@@ -319,7 +319,7 @@ export function Eprf() {
         </Group>
         {locked && <Button variant="secondary" onClick={() => setAmendOpen(true)}><PenLine /> Add amendment</Button>}
         {r.amendments.length > 0 && <><SectionTitle>Amendments</SectionTitle><Group>{r.amendments.map((a, i) => <ListRow key={i} icon={PenLine} title={a.text} meta={<>{a.by} · <Timestamp iso={a.at} /> · {a.reason}</>} />)}</Group></>}
-        <p className="text-xs text-fg-muted">Opero records what you assess and do. It does not suggest diagnoses or treatment.</p>
+        <p className="text-xs text-fg-muted">Vardren records what you assess and do. It does not suggest diagnoses or treatment.</p>
       </Body>
       <AmendDialog open={amendOpen} onOpenChange={setAmendOpen} onSave={(text, reason) => { setR((x) => ({ ...x, amendments: [...x.amendments, { at: nowIso(), by: D.me.name, text, reason }] })); s.log("Clinical amendment", ref, reason); toast({ tone: "success", title: "Amendment recorded", description: "The original entry is preserved." }); }} />
       <Dialog open={auditOpen} onOpenChange={setAuditOpen}>
@@ -406,7 +406,7 @@ export function Eprf() {
           </>}
           {sec === "consent" && <>
             <Field label="Consent to assessment and treatment" required><Opts value={r.consent.type} onChange={(v) => up("consent", { ...r.consent, type: v })} options={["Verbal", "Implied", "Written", "Unable to consent (acted in best interests)"]} /></Field>
-            <Field label="Capacity" hint="Record your assessment in your own words. Opero does not make or record a capacity determination for you."><Textarea rows={3} value={r.consent.capacityNotes} onChange={(e) => up("consent", { ...r.consent, capacityNotes: e.target.value })} placeholder="e.g. Able to understand, retain, weigh and communicate information about…" /></Field>
+            <Field label="Capacity" hint="Record your assessment in your own words. Vardren does not make or record a capacity determination for you."><Textarea rows={3} value={r.consent.capacityNotes} onChange={(e) => up("consent", { ...r.consent, capacityNotes: e.target.value })} placeholder="e.g. Able to understand, retain, weigh and communicate information about…" /></Field>
             <label className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 text-sm">Information about risks and options given to patient<Switch checked={r.consent.infoGiven} onCheckedChange={(v) => up("consent", { ...r.consent, infoGiven: v })} /></label>
             <label className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface p-3 text-sm">Patient declined some or all care<Switch checked={r.consent.refused} onCheckedChange={(v) => up("consent", { ...r.consent, refused: v })} /></label>
             {r.consent.refused && <Button variant="secondary" onClick={() => s.nav.push("app", { appId: "patient-refusal", mode: "new", incident: mi?.incidentRef ?? "" })}><FileSignature /> Complete refusal of care record</Button>}
@@ -419,7 +419,7 @@ export function Eprf() {
             <TimeField label="Ambulance arrived" value={r.ambulance.arrived} onChange={(v) => up("ambulance", { ...r.ambulance, arrived: v })} />
             <TimeField label="Ambulance departed" value={r.ambulance.departed} onChange={(v) => up("ambulance", { ...r.ambulance, departed: v })} />
             <Field label="Destination"><Input value={r.ambulance.destination} onChange={(e) => up("ambulance", { ...r.ambulance, destination: e.target.value })} /></Field>
-            <p className="text-xs text-fg-muted">Prototype: Opero does not contact the ambulance service. Request ambulances through your normal route.</p>
+            <p className="text-xs text-fg-muted">Prototype: Vardren does not contact the ambulance service. Request ambulances through your normal route.</p>
           </>}
           {sec === "handover" && <Handover r={r} up={up} refId={ref} />}
           {sec === "outcome" && <>
@@ -500,7 +500,7 @@ function Observations({ obs, onChange, locked }: { obs: Obs[]; onChange: (o: Obs
               <Line type="monotone" dataKey="SpO2" stroke="var(--chart-4)" strokeWidth={2} dot={{ r: 3 }} />
             </LineChart>
           </ResponsiveContainer></div>
-          <p className="mt-1 text-2xs text-fg-muted">Displayed as recorded. Opero does not interpret observations or calculate early-warning scores.</p>
+          <p className="mt-1 text-2xs text-fg-muted">Displayed as recorded. Vardren does not interpret observations or calculate early-warning scores.</p>
         </div>
       )}
       <div className="overflow-x-auto rounded-lg border border-border bg-surface">
@@ -530,7 +530,7 @@ function Observations({ obs, onChange, locked }: { obs: Obs[]; onChange: (o: Obs
 }
 
 function Medications({ meds, onChange }: { meds: Med[]; onChange: (m: Med[]) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const allowed = s.can("medical.medication");
   const [d, setD] = React.useState<Med | null>(null);
   return (
@@ -544,7 +544,7 @@ function Medications({ meds, onChange }: { meds: Med[]; onChange: (m: Med[]) => 
           <div className="grid gap-3 rounded-lg border border-primary bg-surface p-3">
             <Field label="Medicine (from organisation formulary)"><Opts value={d.drug} onChange={(v) => setD({ ...d, drug: v })} options={["Paracetamol", "Salbutamol", "Glucose gel", "Aspirin", "Oxygen", "Entonox"]} /></Field>
             <div className="grid grid-cols-2 gap-3"><Field label="Dose"><Input value={d.dose} onChange={(e) => setD({ ...d, dose: e.target.value })} /></Field><Field label="Route"><Input value={d.route} onChange={(e) => setD({ ...d, route: e.target.value })} /></Field></div>
-            <p className="text-2xs text-fg-muted">Record what you administered under your own scope of practice. Opero does not suggest medicines or doses.</p>
+            <p className="text-2xs text-fg-muted">Record what you administered under your own scope of practice. Vardren does not suggest medicines or doses.</p>
             <div className="grid grid-cols-2 gap-2"><Button variant="secondary" onClick={() => setD(null)}>Cancel</Button><Button disabled={!d.drug || !d.dose} onClick={() => { onChange([...meds, d]); setD(null); }}>Record</Button></div>
           </div>
         ) : <Button variant="secondary" onClick={() => setD({ id: String(Date.now()), drug: "", dose: "", route: "", at: nowIso(), by: `${D.me.name} (${s.role.qualifications[0]})` })}><Plus /> Record medication</Button>}

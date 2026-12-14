@@ -20,7 +20,7 @@ const out = process.argv[3];
 
   // Search with sounds-like, as retail crime officer
   await click('Mobile', 'nav button');
-  await click('Opero Records: search and flags'); await shot('records-search');
+  await click('Vardren Records: search and flags'); await shot('records-search');
   await type('input[aria-label="Search records"]', 'Carmichel'); await shot('sounds-like');
   if (!(await has('PER-0388')) || !(await has('PER-0431'))) errs.push('sounds-like missing');
   await click('Jamie CARMICHAEL'); await shot('record-flags');
@@ -57,7 +57,7 @@ const out = process.argv[3];
   await pg.goto(process.argv[2], { waitUntil: 'networkidle0' }); await click('Mobile', 'nav button');
   await click('Supervisor review queue'); await pg.click('button[aria-label="Back"]').catch(() => {}); await wait(300);
   await pg.evaluate(() => { });
-  await click('Opero Records: search and flags');
+  await click('Vardren Records: search and flags');
   // role switched to retail crime officer by journey; go to records then merge via portal as supervisor later
   // New record duplicate check
   await click('New'); await type('input', 'Jamie Carmikel'); await shot('new-dup-check');

@@ -5,12 +5,12 @@ import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { SearchField } from "@/components/ui/search-field";
 import { Ref } from "@/components/ui/ref";
 import { Button } from "@/components/ui/button";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 export type RecordRef = { ref: string; type: string; title: string };
 
 export function useAllRecords(): RecordRef[] {
-  const s = useOpero();
+  const s = useVardren();
   return [
     ...s.incidents.map((i) => ({ ref: i.ref, type: "Incident", title: i.title })),
     ...s.notebook.map((n) => ({ ref: n.ref, type: "Notebook", title: n.text.slice(0, 60) })),

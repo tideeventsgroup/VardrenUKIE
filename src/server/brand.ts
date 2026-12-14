@@ -33,7 +33,7 @@ export function presentBrand(config: BrandConfig, version: number, plan: Plan, s
   return {
     version, plan, appName: safe.appName, tagline: safe.tagline, colours: safe.colours, font: safe.font,
     logos: { light: assetUrl(safe.logos.light, slug), dark: assetUrl(safe.logos.dark, slug), icon: assetUrl(safe.logos.icon, slug), favicon: assetUrl(safe.logos.favicon, slug) },
-    login: safe.login, showPoweredByOpero: safe.showPoweredByOpero, support: safe.support, legal: safe.legal, labels: safe.labels, documents: safe.documents, emails: safe.emails,
+    login: safe.login, showPoweredByVardren: safe.showPoweredByVardren, support: safe.support, legal: safe.legal, labels: safe.labels, documents: safe.documents, emails: safe.emails,
     client: { ...safe.client, logo: assetUrl(safe.client.logo, slug) },
   };
 }

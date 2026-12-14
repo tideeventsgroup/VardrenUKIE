@@ -26,7 +26,7 @@ Deno.serve(async (request: Request) => {
   if (!evidence?.storage_path) return respond(404);
   const remainingSeconds = Math.floor((Date.parse(share.expires_at) - Date.now()) / 1000);
   const expirySeconds = Math.min(60, remainingSeconds);
-  const { data: signed, error: signError } = await supabase.storage.from("opero-evidence").createSignedUrl(
+  const { data: signed, error: signError } = await supabase.storage.from("vardren-evidence").createSignedUrl(
     evidence.storage_path,
     expirySeconds,
     { download: share.allow_download },

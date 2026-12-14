@@ -62,9 +62,9 @@ export function PlatformConsole() {
   }, [load]);
 
   if (state === "loading") return <Shell theme={theme} toggle={toggle}><p className="m-auto text-sm text-fg-muted">Loading…</p></Shell>;
-  if (state === "signin") return <Shell theme={theme} toggle={toggle}><Gate title="Sign in first" body="Sign in to Opero with your platform administrator account, then open this page again." href="/prototype" action="Go to sign-in" /></Shell>;
-  if (state === "mfa") return <Shell theme={theme} toggle={toggle}><Gate title="Two-step sign-in required" body="Turn on two-step sign-in for your account before using the Platform Console." href="/prototype" action="Open Opero" /></Shell>;
-  if (state === "denied") return <Shell theme={theme} toggle={toggle}><Gate title="Not found" body="This page does not exist." href="/prototype" action="Go to Opero" /></Shell>;
+  if (state === "signin") return <Shell theme={theme} toggle={toggle}><Gate title="Sign in first" body="Sign in to Vardren with your platform administrator account, then open this page again." href="/prototype" action="Go to sign-in" /></Shell>;
+  if (state === "mfa") return <Shell theme={theme} toggle={toggle}><Gate title="Two-step sign-in required" body="Turn on two-step sign-in for your account before using the Platform Console." href="/prototype" action="Open Vardren" /></Shell>;
+  if (state === "denied") return <Shell theme={theme} toggle={toggle}><Gate title="Not found" body="This page does not exist." href="/prototype" action="Go to Vardren" /></Shell>;
   if (state === "error" || !data) return <Shell theme={theme} toggle={toggle}><Gate title="Could not load" body="The console could not load. Retry in a moment." onAction={() => { setState("loading"); void load(); }} action="Retry" /></Shell>;
 
   const list = data.companies.filter((item) => !query || `${item.name} ${item.slug}`.toLowerCase().includes(query.toLowerCase()));
@@ -82,7 +82,7 @@ export function PlatformConsole() {
       <div className="mx-auto grid w-full max-w-6xl content-start gap-6 p-6 lg:px-10 lg:py-8">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div><h1 className="text-2xl font-semibold tracking-[-0.02em]">{view === "companies" ? "Companies" : view === "support" ? "Support access" : view === "health" ? "Platform health" : "Audit trail"}</h1>
-            <p className="mt-1 text-sm text-fg-muted">{view === "companies" ? "Create, plan and suspend companies. Usage shows counts only; you cannot see a company's records, messages or people from here." : view === "support" ? "One-time codes that let one person into one company for a limited time, with full admin rights. Every action is labelled as Opero support in that company's audit log." : view === "health" ? "Facts about the platform itself. No company data." : "Every change made in this console. It cannot be edited or deleted."}</p></div>
+            <p className="mt-1 text-sm text-fg-muted">{view === "companies" ? "Create, plan and suspend companies. Usage shows counts only; you cannot see a company's records, messages or people from here." : view === "support" ? "One-time codes that let one person into one company for a limited time, with full admin rights. Every action is labelled as Vardren support in that company's audit log." : view === "health" ? "Facts about the platform itself. No company data." : "Every change made in this console. It cannot be edited or deleted."}</p></div>
           {view === "companies" && <Button onClick={() => setCreating(true)}><Plus /> New company</Button>}
         </header>
         {notice && <div role="status" className={cn("flex items-center gap-2 rounded-lg border px-3 py-2 text-sm", notice.tone === "ok" ? "border-success/30 bg-success-subtle text-success-subtle-foreground" : "border-critical/30 bg-critical-subtle text-critical-subtle-foreground")}>{notice.tone === "ok" ? <CheckCircle2 className="size-4" /> : <ShieldAlert className="size-4" />}{notice.text}<button className="ml-auto text-xs underline" onClick={() => setNotice(null)}>Dismiss</button></div>}

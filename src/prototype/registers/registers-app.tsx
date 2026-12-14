@@ -11,13 +11,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { toast } from "@/components/ui/toast";
 import { services } from "@/services";
 import { kindById, registerKinds, registerReadable, registerProblem, type RegisterField, type RegisterKind, type RegisterRecord } from "@/domain/registers";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { LiveBoard } from "./live-board";
 import { FormsPanel } from "./forms-panel";
 
 let pendingTab = "";
 /** Lets the app launcher open a specific register tab. Read when the Control or Records section mounts. */
-export function requestRegisterTab(tab: string) { pendingTab = tab; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("opero:register-tab", { detail: tab })); }
+export function requestRegisterTab(tab: string) { pendingTab = tab; if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("vardren:register-tab", { detail: tab })); }
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,7 +40,7 @@ async function sha256(file: File) {
 }
 
 function RecordDialog({ kind, record, onClose, canWrite, initial }: { kind: RegisterKind; record: RegisterRecord | null; onClose: () => void; canWrite: boolean; initial?: Record<string, string> }) {
-  const s = useOpero();
+  const s = useVardren();
   const creating = !record;
   const locked = Boolean(record && kind.lockedFrom?.includes(record.status));
   const [fields, setFields] = React.useState<Record<string, string>>(record?.fields ?? initial ?? {});
@@ -89,7 +89,7 @@ function RecordDialog({ kind, record, onClose, canWrite, initial }: { kind: Regi
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(found)));
       lines.push(`${ref},${"kind" in found ? found.kind : "incident"},${found.status},${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`);
     }
-    const body = [`# Opero disclosure manifest ${record?.ref ?? ""}`, `# Recipient: ${(fields.recipient ?? "").replace(/\n/g, " ")}`, `# Generated: ${new Date().toISOString()}`, ...lines].join("\n");
+    const body = [`# Vardren disclosure manifest ${record?.ref ?? ""}`, `# Recipient: ${(fields.recipient ?? "").replace(/\n/g, " ")}`, `# Generated: ${new Date().toISOString()}`, ...lines].join("\n");
     const url = URL.createObjectURL(new Blob([body], { type: "text/csv" }));
     const link = document.createElement("a"); link.href = url; link.download = `${record?.ref ?? "manifest"}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -124,12 +124,12 @@ function RecordDialog({ kind, record, onClose, canWrite, initial }: { kind: Regi
 }
 
 export function RegistersApp({ group }: { group: "control" | "records" }) {
-  const s = useOpero();
+  const s = useVardren();
   const staff = s.can("ops.supervise") || s.can("command");
   const heldCaps = ["ops.core", "ops.supervise", "command", "medical.firstaid", "medical.clinical", "evidence", "security.ops", "records.persons"].filter((cap) => s.can(cap as never));
   const kinds = registerKinds.filter((kind) => kind.group === group && registerReadable(kind, heldCaps, true));
   const [kindId, setKindId] = React.useState(() => { const wanted = pendingTab; pendingTab = ""; if (wanted && (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted))) return wanted; return group === "control" ? "board" : (kinds[0]?.id ?? ""); });
-  React.useEffect(() => { const listen = (event: Event) => { const wanted = (event as CustomEvent<string>).detail; if (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted)) { pendingTab = ""; setKindId(wanted); } }; window.addEventListener("opero:register-tab", listen); return () => window.removeEventListener("opero:register-tab", listen); });
+  React.useEffect(() => { const listen = (event: Event) => { const wanted = (event as CustomEvent<string>).detail; if (wanted === "forms" || wanted === "board" || kinds.some((item) => item.id === wanted)) { pendingTab = ""; setKindId(wanted); } }; window.addEventListener("vardren:register-tab", listen); return () => window.removeEventListener("vardren:register-tab", listen); });
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState("");
   const [open, setOpen] = React.useState<{ record: RegisterRecord | null; initial?: Record<string, string> } | null>(null);
@@ -160,7 +160,7 @@ export function RegistersApp({ group }: { group: "control" | "records" }) {
         <SearchField value={query} onValueChange={setQuery} placeholder={`Search ${kind.plural.toLowerCase()}`} aria-label="Search" className="min-w-0 flex-1 sm:max-w-sm" />
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filter by status" className={cn(select, "w-auto")}><option value="">All statuses</option>{kind.statuses.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}</select>
       </div>
-      <SavedViews storageKey={`opero.register-views.${kind.id}`} current={{ query, filter }} onApply={(view) => { setQuery(view.query); setFilter(view.filter); }} isDefault={(view) => !view.query && !view.filter} />
+      <SavedViews storageKey={`vardren.register-views.${kind.id}`} current={{ query, filter }} onApply={(view) => { setQuery(view.query); setFilter(view.filter); }} isDefault={(view) => !view.query && !view.filter} />
       {rows.length === 0 ? <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">No {kind.plural.toLowerCase()} yet.{canWrite ? ` Choose “New ${kind.label.toLowerCase()}” to add the first.` : ""}</p> : (
         <div className="overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-sm">

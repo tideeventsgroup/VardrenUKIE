@@ -2,7 +2,7 @@
 import * as React from "react";
 import { CheckCircle2 } from "lucide-react";
 
-const field = "mt-1.5 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus-visible:border-(--opero-signal-blue) focus-visible:outline-2 focus-visible:outline-(--opero-light-blue)";
+const field = "mt-1.5 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus-visible:border-(--vardren-signal-blue) focus-visible:outline-2 focus-visible:outline-(--vardren-light-blue)";
 
 export function ContactForm() {
   const [state, setState] = React.useState<"idle" | "sending" | "sent">("idle");
@@ -27,8 +27,8 @@ export function ContactForm() {
   if (state === "sent") {
     return (
       <div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-        <CheckCircle2 className="mx-auto size-10 text-(--opero-signal-blue)" aria-hidden />
-        <h2 className="mt-4 font-brand text-2xl font-extrabold text-(--opero-midnight-navy)">Thank you</h2>
+        <CheckCircle2 className="mx-auto size-10 text-(--vardren-signal-blue)" aria-hidden />
+        <h2 className="mt-4 font-brand text-2xl font-extrabold text-(--vardren-midnight-navy)">Thank you</h2>
         <p className="mt-2 text-slate-600">We have your request and will be in touch to arrange your demo.</p>
       </div>
     );
@@ -56,7 +56,7 @@ export function ContactForm() {
       </label>
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
       {error && <p role="alert" className="text-sm font-medium text-(--red-700)">{error}</p>}
-      <button type="submit" disabled={state === "sending"} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-(--opero-signal-blue) px-5 text-[15px] font-semibold text-white hover:bg-(--blue-700) disabled:opacity-60">{state === "sending" ? "Sending…" : "Request a demo"}</button>
+      <button type="submit" disabled={state === "sending"} className="inline-flex min-h-12 items-center justify-center rounded-lg bg-(--vardren-signal-blue) px-5 text-[15px] font-semibold text-white hover:bg-(--blue-700) disabled:opacity-60">{state === "sending" ? "Sending…" : "Request a demo"}</button>
       <p className="text-xs leading-relaxed text-slate-500">We only use these details to respond to your request.</p>
     </form>
   );

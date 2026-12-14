@@ -3,7 +3,7 @@ import * as React from "react";
 import { EyeOff } from "lucide-react";
 import { services } from "@/services";
 import type { Evidence } from "@/services/mock/data/ops";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { toast } from "@/components/ui/toast";
 
 type Region={x:number;y:number;width:number;height:number};
 export function RedactionDialog({e,open,onOpenChange}:{e:Evidence;open:boolean;onOpenChange:(value:boolean)=>void}){
-  const s=useOpero();
+  const s=useVardren();
   const audio=e.kind==="audio";
   const photo=e.kind==="photo"||e.kind==="receipt";
   const options=audio?["Mute audio","Trim to the relevant part"]:photo?["Blur faces (automatic)","Blur number plates (automatic)","Blur an area by hand"]:["Blur faces (automatic)","Blur number plates (automatic)","Blur screens and documents","Mute audio","Trim to the relevant part"];

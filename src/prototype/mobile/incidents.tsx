@@ -23,11 +23,11 @@ import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import { incidentCategories, type IncidentCategory, type Incident, type LinkedRecord } from "@/services/mock/data/ops";
-import { useOpero, D, R } from "../store";
+import { useVardren, D, R } from "../store";
 import { Body, ScreenHeader, SectionTitle, Chips, Group, KV, ListRow } from "./kit";
 
 export function IncidentList() {
-  const s = useOpero();
+  const s = useVardren();
   const [f, setF] = React.useState<"open" | "mine" | "review" | "all">("open");
   const list = s.incidents.filter((i) => (f === "all" ? true : f === "open" ? i.status !== "closed" : f === "mine" ? i.reportedBy === D.me.name || i.assigned.includes(D.me.id) : i.state === "in-review"));
   return (
@@ -44,7 +44,7 @@ export function IncidentList() {
 }
 
 export function IncidentCard({ i }: { i: Incident }) {
-  const s = useOpero();
+  const s = useVardren();
   return (
     <button onClick={() => s.nav.push("incident", { id: i.id })} className="relative grid gap-1 rounded-lg border border-border bg-surface p-3.5 text-left hover:border-border-strong">
       <span aria-hidden className={cn("absolute inset-y-3 left-0 w-[3px] rounded-r-full", i.priority === "critical" ? "bg-critical" : i.priority === "urgent" ? "bg-warning" : "bg-transparent")} />
@@ -58,7 +58,7 @@ export function IncidentCard({ i }: { i: Incident }) {
 
 /* ---------- Linked record row with confidentiality controls ---------- */
 function LinkedRow({ r, onOpen }: { r: LinkedRecord; onOpen: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [justify, setJustify] = React.useState(false);
   const [reason, setReason] = React.useState("");
   const allowed = s.can(r.requires);
@@ -69,7 +69,7 @@ function LinkedRow({ r, onOpen }: { r: LinkedRecord; onOpen: () => void }) {
         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-neutral-subtle"><Stethoscope className="size-[18px] text-fg-muted" /></span>
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-medium">Medical assistance provided</p>
-          <p className="text-xs text-fg-muted"><Ref>{r.ref}</Ref> · Patient information is held in Opero Medical and is not visible to your role.</p>
+          <p className="text-xs text-fg-muted"><Ref>{r.ref}</Ref> · Patient information is held in Vardren Medical and is not visible to your role.</p>
         </div>
         <Badge tone="outline"><FileLock2 /> Clinical</Badge>
       </div>
@@ -106,7 +106,7 @@ const addable = [
 ];
 
 export function IncidentDetail() {
-  const s = useOpero();
+  const s = useVardren();
   const i = s.incidents.find((x) => x.id === s.screen.params?.id)!;
   const [addOpen, setAddOpen] = React.useState(false);
   const [preview, setPreview] = React.useState<LinkedRecord | null>(null);
@@ -185,7 +185,7 @@ export function IncidentDetail() {
             <div className="grid gap-3 p-5 text-sm">
               {preview.access === "medical" && <div className="flex items-center gap-2 rounded-md bg-primary-subtle p-2 text-primary-subtle-foreground"><FileLock2 className="size-4" /> Clinical record. Viewing is audited.</div>}
               <Group><KV k="Author" v={preview.by} /><KV k="Status" v={<RecordStateBadge state={preview.state} />} /><KV k="Access" v={preview.access} /></Group>
-              {preview.access === "medical" ? <Button disabled={!s.clinicalReports.some((report) => report.ref === preview.ref)} onClick={() => { setPreview(null); s.nav.push("eprf", { id: preview.ref }); }}><Stethoscope /> Open in Opero Medical</Button> :
+              {preview.access === "medical" ? <Button disabled={!s.clinicalReports.some((report) => report.ref === preview.ref)} onClick={() => { setPreview(null); s.nav.push("eprf", { id: preview.ref }); }}><Stethoscope /> Open in Vardren Medical</Button> :
                 <p className="text-fg-secondary">Open linked forms from their application to view their saved contents.</p>}
             </div>
           )}
@@ -230,7 +230,7 @@ const steps = ["Classification", "When and where", "Persons", "Property", "Accou
 const stepFields: Record<number, (keyof V)[]> = { 0: ["category", "sub", "priority"], 1: ["occurred", "zone", "exact"], 4: ["narrative"], 9: ["outcome"] };
 
 export function IncidentNew() {
-  const s = useOpero();
+  const s = useVardren();
   const fromNote = s.notebook.find((n) => n.id === s.screen.params?.fromNote);
   const [step, setStep] = React.useState(0);
   const [done, setDone] = React.useState<{ ref: string; state: "queued" | "delivered" } | null>(null);
@@ -239,7 +239,7 @@ export function IncidentNew() {
     resolver: zodResolver(schema), mode: "onTouched",
     defaultValues: { category: fromNote ? "Crime" : "", sub: "", priority: "routine", occurred: fromNote ? fromNote.at.slice(0, 16) : localNow, zone: s.site.zones[0], exact: fromNote?.location.split(", ").slice(1).join(", ") ?? "", persons: [], property: "", value: "", narrative: fromNote?.text ?? "", actions: [], witnesses: [], police: false, policeRef: "", outcome: "" },
   });
-  const DRAFT = "opero.incident-draft";
+  const DRAFT = "vardren.incident-draft";
   const [savedAt, setSavedAt] = React.useState<string | null>(null);
   const restored = React.useRef(false);
   React.useEffect(() => {
@@ -285,14 +285,14 @@ export function IncidentNew() {
       toast({ tone: "critical", title: "Incident not submitted", description: error instanceof Error ? error.message : "Check your connection and try again." });
       return;
     }
-    // Link people to Opero Records where they match an existing record; flag the rest for the reviewer.
+    // Link people to Vardren Records where they match an existing record; flag the rest for the reviewer.
     const roleMap: Record<string, string> = { Subject: "Subject", Victim: "Complainer", Witness: "Witness", Staff: "Staff member", Other: "Reporting person" };
     const linkedRefs: string[] = [];
     vals.persons.forEach((pp) => { const m = s.records.find((r) => r.kind === "person" && !r.mergedInto && pp.description.trim().length > 2 && R.matchScore(pp.description.split(/[,.]/)[0], r) > 0); if (m) linkedRefs.push(m.ref); if (m) s.setRecords((xs) => xs.map((x) => (x.ref === m.ref ? { ...x, involvements: [...x.involvements, { recordRef: ref, recordType: "Incident", role: roleMap[pp.role] as never, at: new Date().toISOString(), summary: inc.title }] } : x))); });
     const unlinked = vals.persons.length - linkedRefs.length;
     s.setReviews((xs) => [{ id: `rv-${ref}`, recordRef: ref, recordType: "Incident", title: inc.title, by: D.me.name.replace(/^(\w)\w+ /, "$1. "), submitted: new Date().toISOString(), siteId: s.siteId, state: "awaiting", checks: [
-      ...(linkedRefs.length ? [`Linked to ${linkedRefs.join(", ")} in Opero Records`] : []),
-      ...(unlinked > 0 ? [`${unlinked} person${unlinked > 1 ? "s" : ""} not linked to Opero Records`] : vals.persons.length ? [] : ["No people linked"]),
+      ...(linkedRefs.length ? [`Linked to ${linkedRefs.join(", ")} in Vardren Records`] : []),
+      ...(unlinked > 0 ? [`${unlinked} person${unlinked > 1 ? "s" : ""} not linked to Vardren Records`] : vals.persons.length ? [] : ["No people linked"]),
       vals.police ? `Police informed (${vals.policeRef || "ref to follow"})` : "Police not informed",
     ] }, ...xs]);
     if (fromNote) s.setNotebook((xs) => xs.map((n) => (n.id === fromNote.id ? { ...n, incidentRef: ref } : n)));
@@ -327,7 +327,7 @@ export function IncidentNew() {
                 <div className="flex flex-wrap gap-1.5">{incidentCategories[cat].map((x) => <button type="button" key={x} onClick={() => setValue("sub", x, { shouldValidate: true })} aria-pressed={v.sub === x} className={cn("min-h-10 rounded-md border px-3 text-sm", v.sub === x ? "border-primary bg-primary-subtle text-primary-subtle-foreground" : "border-border bg-surface")}>{x}</button>)}</div>
               </Field>
             )}
-            {cat === "Medical" && <div className="flex gap-2 rounded-md border border-primary/30 bg-primary-subtle p-3 text-sm text-primary-subtle-foreground"><Info className="mt-0.5 size-4 shrink-0" />Record only that medical assistance was provided. Patient details belong in Opero Medical and are kept separately.</div>}
+            {cat === "Medical" && <div className="flex gap-2 rounded-md border border-primary/30 bg-primary-subtle p-3 text-sm text-primary-subtle-foreground"><Info className="mt-0.5 size-4 shrink-0" />Record only that medical assistance was provided. Patient details belong in Vardren Medical and are kept separately.</div>}
             {cat === "Safeguarding" && <div className="flex gap-2 rounded-md border border-warning/40 bg-warning-subtle p-3 text-sm text-warning-subtle-foreground"><ShieldAlert className="mt-0.5 size-4 shrink-0" />This incident will be restricted to safeguarding leads. If anyone is at immediate risk, call 999.</div>}
             <Field label="Priority" required>
               <div className="grid grid-cols-3 gap-1.5">{(["routine", "urgent", "critical"] as const).map((p) => <button type="button" key={p} onClick={() => setValue("priority", p)} aria-pressed={v.priority === p} className={cn("min-h-11 rounded-md border text-sm capitalize", v.priority === p ? (p === "critical" ? "border-critical bg-critical-subtle text-critical-subtle-foreground" : p === "urgent" ? "border-warning bg-warning-subtle text-warning-subtle-foreground" : "border-primary bg-primary-subtle text-primary-subtle-foreground") : "border-border bg-surface")}>{p}</button>)}</div>
@@ -393,7 +393,7 @@ export function IncidentNew() {
           <div className="grid gap-3">
             <Controller control={control} name="police" render={({ field }) => <label className="flex items-center justify-between rounded-md border border-border bg-surface p-3 text-sm">Police involved<Switch checked={field.value} onCheckedChange={field.onChange} /></label>} />
             {v.police && <Field label="Police reference"><Input className="font-mono" {...register("policeRef")} placeholder="If provided" /></Field>}
-            <p className="text-xs text-fg-muted">Opero does not connect to police systems. Record only what police have told you.</p>
+            <p className="text-xs text-fg-muted">Vardren does not connect to police systems. Record only what police have told you.</p>
           </div>
         )}
         {step === 9 && (
@@ -424,12 +424,12 @@ export function IncidentNew() {
 }
 export { AlertTriangle, Eye };
 
-/** Shows a possible Opero Records match while the officer types a person's name, so the same person is not recorded twice. */
+/** Shows a possible Vardren Records match while the officer types a person's name, so the same person is not recorded twice. */
 function PersonMatch({ text }: { text?: string }) {
-  const s = useOpero();
+  const s = useVardren();
   const q = (text ?? "").split(/[,.]/)[0];
   if (q.trim().length < 4) return null;
   const m = s.records.filter((r) => r.kind === "person" && !r.mergedInto && R.matchScore(q, r) > 0).slice(0, 2);
   if (!m.length) return null;
-  return <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs text-warning-subtle-foreground">Possible match in Opero Records: {m.map((r) => <b key={r.ref} className="font-mono">{r.ref} </b>)}It will be linked when you submit.</p>;
+  return <p className="rounded-md bg-warning-subtle px-3 py-2 text-xs text-warning-subtle-foreground">Possible match in Vardren Records: {m.map((r) => <b key={r.ref} className="font-mono">{r.ref} </b>)}It will be linked when you submit.</p>;
 }

@@ -8,7 +8,7 @@ export function requestStepUp(): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let handled = false;
     const request: StepUpRequest & { handled: () => void } = { resolve, reject, handled: () => { handled = true; } };
-    window.dispatchEvent(new CustomEvent("opero:step-up", { detail: request }));
+    window.dispatchEvent(new CustomEvent("vardren:step-up", { detail: request }));
     if (!handled) reject(new Error("Confirmation is not available on this screen."));
   });
 }

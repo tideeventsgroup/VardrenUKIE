@@ -7,7 +7,7 @@ import type { ChatChannel, ChatMessage, Pending } from "./types";
 type Topic = { topic: string | null; live: boolean; url: string | null; key: string | null };
 type Page = { lastSeq: number; hasMore: boolean; messages: ChatMessage[] };
 
-const outboxKey = (identity: string) => "opero.chat.outbox." + identity;
+const outboxKey = (identity: string) => "vardren.chat.outbox." + identity;
 const load = (identity: string): Pending[] => { try { return JSON.parse(localStorage.getItem(outboxKey(identity)) ?? "[]") as Pending[]; } catch { return []; } };
 const save = (identity: string, list: Pending[]) => { try { localStorage.setItem(outboxKey(identity), JSON.stringify(list.slice(-50))); } catch { /* storage unavailable */ } };
 const merge = (current: ChatMessage[], incoming: ChatMessage[]) => {

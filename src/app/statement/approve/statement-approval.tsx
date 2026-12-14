@@ -41,7 +41,7 @@ export function StatementApproval() {
     <Wordmark tone="auto" height={32}/>
     <h1 className="text-2xl font-semibold tracking-tight">Review your witness statement</h1>
     {!approval ? error ? <ErrorState title="Statement unavailable" body={error}/> : <EmptyState title="Loading statement…"/> : approval.status!=="pending" ?
-      <EmptyState title={approval.status==="approved"?"Your signed response has been recorded":"Your request for correction has been recorded"} body="You can close this page. The officer can see your response in Opero."/> :
+      <EmptyState title={approval.status==="approved"?"Your signed response has been recorded":"Your request for correction has been recorded"} body="You can close this page. The officer can see your response in Vardren."/> :
       <>
         <p className="text-sm text-fg-secondary">Read the full statement before responding. Only approve it if it accurately records what you said.</p>
         <article className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-5 text-base leading-relaxed">{approval.text}</article>

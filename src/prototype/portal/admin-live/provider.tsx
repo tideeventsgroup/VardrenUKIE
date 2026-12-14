@@ -2,7 +2,7 @@
 import * as React from "react";
 import { services } from "@/services";
 import type { AdminSnapshot,AdminSettings } from "@/domain/admin";
-import { useOpero } from "../../store";
+import { useVardren } from "../../store";
 import { Button } from "@/components/ui/button";
 import { ErrorState,EmptyState } from "@/components/patterns/states";
 import { toast } from "@/components/ui/toast";
@@ -11,7 +11,7 @@ type State={snapshot:AdminSnapshot;update:(change:(settings:AdminSettings)=>Admi
 const Context=React.createContext<State|null>(null);
 export function useAdministration(){const value=React.useContext(Context);if(!value)throw new Error("Administration provider missing");return value;}
 export function AdminProvider({children}:{children:React.ReactNode}){
-  const s=useOpero();
+  const s=useVardren();
   const [snapshot,setSnapshot]=React.useState<AdminSnapshot>();
   const [error,setError]=React.useState("");
   const [attempt,reload]=React.useReducer((n:number)=>n+1,0);

@@ -27,12 +27,12 @@ export async function POST(request: Request) {
     if (!info || bytes.length > MAX_BYTES) throw new HttpError(400, "Use a PNG, JPEG or WebP image up to 300 KB. SVG files are not accepted.");
     if (info.width < 16 || info.height < 16 || info.width > 4096 || info.height > 4096) throw new HttpError(400, "The image must be between 16 and 4096 pixels on each side.");
     const path = `${ctx.organization.id}/brand/${randomUUID()}`;
-    const { error: uploadError } = await ctx.db.storage.from("opero-evidence").upload(path, bytes, { contentType: info.type, upsert: false });
+    const { error: uploadError } = await ctx.db.storage.from("vardren-evidence").upload(path, bytes, { contentType: info.type, upsert: false });
     if (uploadError) throw new HttpError(409, "The logo could not be stored. Retry.");
     const { data, error } = await dbOf(ctx).from("tenant_brand_assets").insert({
       organization_id: ctx.organization.id, kind: metadata.kind, path, sha256: createHash("sha256").update(bytes).digest("hex"), content_type: info.type, size: bytes.length, width: info.width, height: info.height, created_by: ctx.user.id,
     }).select("id").single();
-    if (error) { await ctx.db.storage.from("opero-evidence").remove([path]); throw new HttpError(409, "The logo could not be saved. Retry."); }
+    if (error) { await ctx.db.storage.from("vardren-evidence").remove([path]); throw new HttpError(409, "The logo could not be saved. Retry."); }
     await audit(ctx, "Branding: logo uploaded", "branding", (data as { id: string }).id);
     return Response.json({ result: { id: (data as { id: string }).id, url: `/api/brand/asset?id=${(data as { id: string }).id}&org=${encodeURIComponent(ctx.organization.slug)}`, width: info.width, height: info.height } }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
       // Draft preview: the signed-in member must belong to the owning organisation.
       try { const ctx = await context(request.headers, asset.organization_id); if (ctx.organization.id !== asset.organization_id) return notFound(); } catch { return notFound(); }
     }
-    const { data: file, error } = await (database() as unknown as { storage: { from(bucket: string): { download(path: string): Promise<{ data: Blob | null; error: unknown }> } } }).storage.from("opero-evidence").download(asset.path);
+    const { data: file, error } = await (database() as unknown as { storage: { from(bucket: string): { download(path: string): Promise<{ data: Blob | null; error: unknown }> } } }).storage.from("vardren-evidence").download(asset.path);
     if (error || !file) return notFound();
     return new Response(file, { headers: { "Content-Type": asset.content_type, "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": published ? "public, max-age=300, stale-while-revalidate=3600" : "private, no-store", ETag: `"${asset.sha256.slice(0, 32)}"` } });
   } catch { return notFound(); }

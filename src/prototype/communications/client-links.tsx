@@ -7,13 +7,13 @@ import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import type { ClientLinkSummary } from "@/services/contracts";
 import type { Channel } from "@/services/mock/data/ops";
-import { useOpero } from "../store";
+import { useVardren } from "../store";
 
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
 
 /** Supervisors give a client a private page for this channel. Only updates they choose to share appear on it. */
 export function ClientLinks({ channel }: { channel: Channel }) {
-  const s = useOpero();
+  const s = useVardren();
   const [links, setLinks] = React.useState<ClientLinkSummary[]>([]);
   const [label, setLabel] = React.useState("");
   const [days, setDays] = React.useState(30);

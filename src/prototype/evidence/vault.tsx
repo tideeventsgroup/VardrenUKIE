@@ -1,7 +1,7 @@
 "use client";
 /**
- * Opero Evidence: Opero's own digital evidence management.
- * Body-worn video, CCTV, photos and documents are stored in Opero, hashed on upload and never
+ * Vardren Evidence: Vardren's own digital evidence management.
+ * Body-worn video, CCTV, photos and documents are stored in Vardren, hashed on upload and never
  * altered. Items are tagged to incidents with categories that set retention. Redaction makes
  * working copies. Sharing with police is a time-limited secure link. Every view, change and
  * share is added to the item's chain of custody.
@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "@/components/ui/toast";
 import { services, dataSource } from "@/services";
 import type { Evidence } from "@/services/mock/data/ops";
-import { useOpero, D, type EvidenceLink } from "../store";
+import { useVardren, D, type EvidenceLink } from "../store";
 import { Body, ScreenHeader, SectionTitle, Group, KV, Chips } from "../mobile/kit";
 
 const typeIcon = { bwv: Video, cctv: Film, photo: ImageIcon, audio: Mic, document: FileText, receipt: Receipt, statement: FileText, external: Link2 } as const;
@@ -37,7 +37,7 @@ const retentionFor = (cats: string[]) => (cats.includes("Evidential") ? "Until c
 
 /** Compact evidence row used wherever evidence is linked. */
 export function EvidenceCard({ e, onUnlink, onPick, pickLabel, linkedAt }: { e: Evidence; onUnlink?: () => void; onPick?: () => void; pickLabel?: string; linkedAt?: EvidenceLink }) {
-  const s = useOpero();
+  const s = useVardren();
   const Icon = typeIcon[e.kind];
   const pending = e.status === "On camera" || e.status === "Awaiting upload";
   return (
@@ -70,7 +70,7 @@ export function EvidenceCard({ e, onUnlink, onPick, pickLabel, linkedAt }: { e: 
 
 /** Tag an item to an incident: sets categories and retention, and records it in the chain of custody. */
 export function useTagEvidence() {
-  const s = useOpero();
+  const s = useVardren();
   return async (e: Evidence, incident: string, categories: string[]) => {
     await services.evidence.tag(e.ref, { incident, categories });
     s.setEvidence((xs) => xs.map((x) => (x.ref === e.ref ? { ...x, incident, categories, retention: retentionFor(categories) } : x)));
@@ -82,7 +82,7 @@ export function useTagEvidence() {
 
 /** Picker: the officer's recent evidence and camera uploads, items on the incident, or find by reference. */
 export function EvidencePicker({ open, onOpenChange, incidentRef, exclude = [], onPick, title = "Link evidence" }: { open: boolean; onOpenChange: (o: boolean) => void; incidentRef?: string; exclude?: string[]; onPick: (e: Evidence) => void; title?: string }) {
-  const s = useOpero();
+  const s = useVardren();
   const tag = useTagEvidence();
   const [q, setQ] = React.useState("");
   const [cat, setCat] = React.useState("All");
@@ -99,7 +99,7 @@ export function EvidencePicker({ open, onOpenChange, incidentRef, exclude = [], 
   };
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent side="bottom" title={title} description={incidentRef ? `Untagged items are tagged to ${incidentRef} when you link them.` : "Items stay in Opero Evidence. Linking records the reference."}>
+      <DrawerContent side="bottom" title={title} description={incidentRef ? `Untagged items are tagged to ${incidentRef} when you link them.` : "Items stay in Vardren Evidence. Linking records the reference."}>
         <div className="grid max-h-[65vh] gap-3 overflow-y-auto p-5">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by EVD reference or title" aria-label="Search evidence" />
           <Chips value={cat} onChange={setCat} options={["All", ...(incidentRef ? ["This incident"] : []), "Untagged", "Body-worn video", "CCTV", "Photograph"].map((c) => ({ id: c, label: c }))} />
@@ -113,7 +113,7 @@ export function EvidencePicker({ open, onOpenChange, incidentRef, exclude = [], 
 
 /** Evidence on an incident (by tag) or linked to a notebook entry. */
 export function EvidenceLinks({ recordRef, recordType, incidentRef }: { recordRef: string; recordType: "Incident" | "Notebook entry"; incidentRef?: string }) {
-  const s = useOpero();
+  const s = useVardren();
   const [open, setOpen] = React.useState(false);
   const [reqOpen, setReqOpen] = React.useState(false);
   const isInc = recordType === "Incident";
@@ -127,7 +127,7 @@ export function EvidenceLinks({ recordRef, recordType, incidentRef }: { recordRe
   return (
     <section className="grid min-w-0 gap-2">
       <SectionTitle action={<button onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-sm font-medium text-link"><Link2 className="size-4" /> Link</button>}>Evidence · {items.length}</SectionTitle>
-      {items.length === 0 && <button onClick={() => setOpen(true)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong p-3 text-left text-sm text-fg-secondary"><Tag className="size-5" /> Link body-worn video, photos or CCTV from Opero Evidence</button>}
+      {items.length === 0 && <button onClick={() => setOpen(true)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong p-3 text-left text-sm text-fg-secondary"><Tag className="size-5" /> Link body-worn video, photos or CCTV from Vardren Evidence</button>}
       {items.map((e) => { const l = links.find((x) => x.ref === e.ref); return <EvidenceCard key={e.ref} e={e} linkedAt={l} onUnlink={isInc ? undefined : () => { s.setEvidenceLinks((ls) => ls.filter((x) => x !== l)); s.custody(e.ref, `Unlinked from ${recordRef}`); toast({ title: "Unlinked", description: "The evidence itself is unchanged." }); }} />; })}
       {isInc && <Button variant="secondary" onClick={() => setReqOpen(true)}><Send /> Request footage from a store or witness</Button>}
       <EvidencePicker open={open} onOpenChange={setOpen} incidentRef={incidentRef} exclude={items.map((e) => e.ref)} onPick={link} />
@@ -136,16 +136,16 @@ export function EvidenceLinks({ recordRef, recordType, incidentRef }: { recordRe
   );
 }
 
-/** Secure upload link so a store, venue or member of the public can send CCTV or phone footage straight into Opero. */
+/** Secure upload link so a store, venue or member of the public can send CCTV or phone footage straight into Vardren. */
 function RequestUploadDialog({ open, onOpenChange, incidentRef }: { open: boolean; onOpenChange: (o: boolean) => void; incidentRef: string }) {
-  const s = useOpero();
+  const s = useVardren();
   const [who, setWho] = React.useState("");
   const [contact, setContact] = React.useState("");
   const [what, setWhat] = React.useState("");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Request footage</DialogTitle><DialogDescription>Sends a secure upload link. Files go straight into Opero Evidence, hashed on arrival and tagged to {incidentRef}. The link expires after 7 days.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Request footage</DialogTitle><DialogDescription>Sends a secure upload link. Files go straight into Vardren Evidence, hashed on arrival and tagged to {incidentRef}. The link expires after 7 days.</DialogDescription></DialogHeader>
         <Field label="Who" required><Input value={who} onChange={(e) => setWho(e.target.value)} placeholder="e.g. Manager, Unit 9" /></Field>
         <Field label="Mobile or email" required><Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="07… or name@example.com" /></Field>
         <Field label="What to send" hint="Shown to them on the upload page."><Input value={what} onChange={(e) => setWhat(e.target.value)} placeholder="e.g. Till camera, 13:50 to 14:15" /></Field>
@@ -168,13 +168,13 @@ function RequestUploadDialog({ open, onOpenChange, incidentRef }: { open: boolea
 
 /** Body-worn video recorded this shift that has not been tagged yet. */
 export function useUntaggedBwv() {
-  const s = useOpero();
+  const s = useVardren();
   return s.evidence.filter((e) => e.owner === D.me.name && e.kind === "bwv" && !e.incident);
 }
 
 /** Tag dialog: pick incident and categories. Used from the shift folder and the viewer. */
 export function TagDialog({ e, onClose }: { e: Evidence | null; onClose: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const tag = useTagEvidence();
   const incs = s.incidents.filter((i) => i.siteId === s.siteId && i.status !== "closed");
   const [inc, setInc] = React.useState<string | null>(null);
@@ -199,17 +199,17 @@ export function TagDialog({ e, onClose }: { e: Evidence | null; onClose: () => v
 /* ================= Screens ================= */
 
 export function EvidenceList() {
-  const s = useOpero();
+  const s = useVardren();
   const [cat, setCat] = React.useState("Mine");
   const [q, setQ] = React.useState("");
   const list = s.evidence
     .filter((e) => cat === "All" || (cat === "Mine" ? e.owner === D.me.name : cat === "Untagged" ? !e.incident : cat === "Shared" ? (e.shares ?? []).some((x) => !x.revoked) : typeLabel[e.kind] === cat))
     .filter((e) => !q.trim() || `${e.ref} ${e.title} ${e.incident}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => (b.recordedOn ?? "").localeCompare(a.recordedOn ?? ""));
-  if (!s.can("evidence")) return <><ScreenHeader title="Opero Evidence" /><Body><p className="text-sm text-fg-muted">Digital evidence is limited to authorised roles.</p></Body></>;
+  if (!s.can("evidence")) return <><ScreenHeader title="Vardren Evidence" /><Body><p className="text-sm text-fg-muted">Digital evidence is limited to authorised roles.</p></Body></>;
   return (
     <>
-      <ScreenHeader title="Opero Evidence" subtitle={`${s.evidence.length} items · originals hashed and never altered`} actions={<Button size="sm" onClick={() => s.nav.push("evidence-new")}><Plus /> Add</Button>} />
+      <ScreenHeader title="Vardren Evidence" subtitle={`${s.evidence.length} items · originals hashed and never altered`} actions={<Button size="sm" onClick={() => s.nav.push("evidence-new")}><Plus /> Add</Button>} />
       <Body>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search EVD reference, title or incident" aria-label="Search evidence" />
         <Chips value={cat} onChange={setCat} options={["Mine", "All", "Untagged", "Body-worn video", "CCTV", "Photograph", "Shared"].map((c) => ({ id: c, label: c }))} />
@@ -219,9 +219,9 @@ export function EvidenceList() {
   );
 }
 
-/** Opero's own evidence viewer: playback, details, chain of custody, redaction and police sharing. */
+/** Vardren's own evidence viewer: playback, details, chain of custody, redaction and police sharing. */
 export function EvidenceItem() {
-  const s = useOpero();
+  const s = useVardren();
   const e = s.evidence.find((x) => x.id === s.screen.params?.id);
   const [previewUrl, setPreviewUrl] = React.useState<string>();
   const [verifying, setVerifying] = React.useState(false);
@@ -302,7 +302,7 @@ export function EvidenceItem() {
           </TabsContent>
           <TabsContent value="sharing" className="grid gap-2">
             {e.copy === "working" && <label className="flex items-start gap-2 rounded-md border border-border p-3 text-sm"><input type="checkbox" checked={reviewed} onChange={(event)=>setReviewed(event.target.checked)}/>I reviewed this complete working copy and confirmed that it is ready for disclosure.</label>}
-            {(e.shares ?? []).length === 0 && <p className="text-sm text-fg-muted">Not shared. Only Opero users with evidence access can see it.</p>}
+            {(e.shares ?? []).length === 0 && <p className="text-sm text-fg-muted">Not shared. Only Vardren users with evidence access can see it.</p>}
             {(e.shares ?? []).map((x) => (
               <div key={x.id} className={cn("grid gap-1 rounded-lg border p-3 text-sm", x.revoked ? "border-border opacity-60" : "border-primary/40")}>
                 <p className="flex items-center justify-between gap-2"><span className="font-semibold">{x.to}</span><Badge tone={x.revoked ? "neutral" : x.pending ? "warning" : "success"}>{x.revoked ? "Revoked" : x.pending ? "Awaiting approval" : "Active"}</Badge></p>
@@ -338,7 +338,7 @@ export function EvidenceItem() {
 }
 
 function ShareDialog({ e, open, onOpenChange }: { e: Evidence; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const copies = [e, ...s.evidence.filter((x) => x.derivedFrom === e.ref)];
   const [copy, setCopy] = React.useState(e.ref);
   const [force, setForce] = React.useState("Police Scotland");
@@ -384,7 +384,7 @@ function ShareDialog({ e, open, onOpenChange }: { e: Evidence; open: boolean; on
 }
 
 export function EvidenceNew() {
-  const s = useOpero();
+  const s = useVardren();
   const incident = s.screen.params?.incident ?? "";
   const [kind, setKind] = React.useState<Evidence["kind"]>("photo");
   const [title, setTitle] = React.useState("");

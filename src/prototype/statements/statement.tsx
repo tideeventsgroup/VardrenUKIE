@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/checkbox";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { toast } from "@/components/ui/toast";
 import { SignaturePad } from "../forms/widgets";
-import { useOpero, D, nextRef } from "../store";
+import { useVardren, D, nextRef } from "../store";
 import { LEGAL_REVIEW_NOTE } from "@/config/jurisdictions";
 import { EvidencePicker } from "../evidence/vault";
 import type { Evidence } from "@/services/mock/data/ops";
@@ -67,7 +67,7 @@ function paginate(text: string): string[] {
 }
 
 export function StatementFlow({ kind, incidentRef, partyId, taskId, continuationOf, draftRef, onExit }: { kind: Kind; incidentRef?: string; partyId?: string; taskId?: string; continuationOf?: string; draftRef?: string; onExit: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const inc = s.incidents.find((i) => i.ref === incidentRef);
   const site = D.sites.find((x) => x.id === inc?.siteId) ?? s.site;
   const J = s.jurisdictionFor(site.id);
@@ -161,7 +161,7 @@ export function StatementFlow({ kind, incidentRef, partyId, taskId, continuation
     const byMe = kind === "officer" && e.owner === D.me.name;
     const desc = e.kind === "bwv" ? `body-worn video recorded by ${byMe ? "me" : e.owner ?? "the officer"} on ${longDate(at)} from ${hm(at)} hours`
       : e.kind === "cctv" ? `CCTV footage titled "${e.title}"` : `${e.title.charAt(0).toLowerCase()}${e.title.slice(1)}`;
-    append(scots ? `I can identify ${desc}, held in Opero Evidence as ${e.ref}, labelled ${label}.` : `I produce ${desc}, held in Opero Evidence as ${e.ref}, as exhibit ${label}.`);
+    append(scots ? `I can identify ${desc}, held in Vardren Evidence as ${e.ref}, labelled ${label}.` : `I produce ${desc}, held in Vardren Evidence as ${e.ref}, as exhibit ${label}.`);
   };
 
   const canNext = (() => {
@@ -353,7 +353,7 @@ export function StatementFlow({ kind, incidentRef, partyId, taskId, continuation
             <p className="flex items-center gap-1.5 text-xs font-medium text-fg-muted"><Lock className="size-3.5" /> Contact details are included in this restricted statement record.</p>
             <Field label="Address"><Input value={w.address} onChange={(e) => setW({ ...w, address: e.target.value })} /></Field>
             <Field label="Phone"><Input value={w.phone} onChange={(e) => setW({ ...w, phone: e.target.value })} /></Field>
-            {remote && <Field label={dataSource === "api" ? "Witness email (optional)" : "Email for the approval link"} required={dataSource === "mock"} hint={dataSource === "api" ? "Opero prepares a private link for you to share. It does not send an email." : "The witness gets a secure link and a reference to sign or reject the statement."}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={cn(!email && "border-warning bg-warning-subtle/60")} /></Field>}
+            {remote && <Field label={dataSource === "api" ? "Witness email (optional)" : "Email for the approval link"} required={dataSource === "mock"} hint={dataSource === "api" ? "Vardren prepares a private link for you to share. It does not send an email." : "The witness gets a secure link and a reference to sign or reject the statement."}><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className={cn(!email && "border-warning bg-warning-subtle/60")} /></Field>}
           </div>
           <Field label="Interpreter" hint="Leave blank if not needed."><Input value={interpreter} onChange={(e) => setInterpreter(e.target.value)} placeholder="Language and interpreter name" /></Field>
           <Field label="Needs or support">
@@ -407,9 +407,9 @@ export function StatementFlow({ kind, incidentRef, partyId, taskId, continuation
         </>}
 
         {step === "exhibits" && <>
-          <p className="text-xs text-fg-muted">{J.exhibitTerm}s come from Opero Evidence: body-worn video, CCTV, photos and uploads. Labels use the maker&apos;s initials ({inits}) and a number.</p>
+          <p className="text-xs text-fg-muted">{J.exhibitTerm}s come from Vardren Evidence: body-worn video, CCTV, photos and uploads. Labels use the maker&apos;s initials ({inits}) and a number.</p>
           {exhibits.length > 0 && <ul className="divide-y divide-border rounded-lg border border-border bg-surface">{exhibits.map((x) => <li key={x.id} className="flex items-center gap-3 px-3.5 py-2.5 text-sm"><span className="rounded bg-brand px-1.5 py-0.5 font-mono text-xs font-semibold text-white dark:bg-primary">{x.label}</span><span className="flex-1">{x.title}<span className="block"><Ref>{x.ref}</Ref></span></span><button aria-label="Remove" onClick={() => setExhibits(exhibits.filter((e) => e.id !== x.id))}><X className="size-4 text-fg-muted" /></button></li>)}</ul>}
-          <Button variant="secondary" onClick={() => setSheet("exhibit")}><Plus /> Add from Opero Evidence</Button>
+          <Button variant="secondary" onClick={() => setSheet("exhibit")}><Plus /> Add from Vardren Evidence</Button>
           {exhibits.length === 0 && <p className="text-sm text-fg-muted">No exhibits. You can continue without any.</p>}
         </>}
 

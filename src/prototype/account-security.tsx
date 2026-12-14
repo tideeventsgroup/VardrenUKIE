@@ -23,7 +23,7 @@ export function AccountSecurity() {
   };
   return <section className="grid gap-3 rounded-lg border border-border bg-surface p-4">
     <h2 className="font-semibold">Account security</h2>
-    <p className="text-sm text-fg-secondary">Passwords and revocable sessions are managed by this Opero server.</p>
+    <p className="text-sm text-fg-secondary">Passwords and revocable sessions are managed by this Vardren server.</p>
     <Field label="Current password"><Input type="password" value={password} onChange={(event)=>setPassword(event.target.value)} autoComplete="current-password"/></Field>
     <Field label="New password" hint="At least 12 characters"><Input type="password" value={newPassword} onChange={(event)=>setNewPassword(event.target.value)} autoComplete="new-password"/></Field>
     <Button variant="secondary" loading={busy} disabled={!password||newPassword.length<12} onClick={()=>run(async()=>{

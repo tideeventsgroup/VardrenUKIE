@@ -1,6 +1,6 @@
 "use client";
 /**
- * Opero Records: one record per person, vehicle, location, organisation and item of property, linked to
+ * Vardren Records: one record per person, vehicle, location, organisation and item of property, linked to
  * every incident, notebook entry, statement and evidence item it appears in. Modelled on the POLE records
  * in NEC Connect and Niche RMS, adapted for security companies (no custody, charging or court workflows).
  */
@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { RestrictedState } from "@/components/patterns/states";
 import { toast } from "@/components/ui/toast";
-import { useOpero, D, R } from "../store";
+import { useVardren, D, R } from "../store";
 import type { MasterRecord, MasterKind, Role, Flag } from "@/services/mock/data/records";
 import type * as RT from "@/services/mock/data/records";
 import { Body, ScreenHeader, SectionTitle, Group, KV, Chips } from "../mobile/kit";
@@ -36,7 +36,7 @@ const ROLES_FOR: Record<MasterKind, Role[]> = {
 
 /** Restricted records (people and vehicles) need the records.persons capability, like police record-level security. */
 export function useCanSee() {
-  const s = useOpero();
+  const s = useVardren();
   return (r: MasterRecord) => r.access === "standard" || s.can("records.persons");
 }
 
@@ -50,7 +50,7 @@ export function FlagChips({ r, max = 3 }: { r: MasterRecord; max?: number }) {
   return <span className="flex flex-wrap gap-1">{fs.slice(0, max).map((f) => <Badge key={f.id} tone={f.tone === "critical" ? "critical" : f.tone === "warning" ? "warning" : "info"}>{f.label}</Badge>)}{fs.length > max && <Badge tone="outline">+{fs.length - max}</Badge>}</span>;
 }
 
-/** One line for a record anywhere in Opero, with its warning flags. */
+/** One line for a record anywhere in Vardren, with its warning flags. */
 export function RecordRow({ r, role, onClick, right }: { r: MasterRecord; role?: string; onClick?: () => void; right?: React.ReactNode }) {
   const canSee = useCanSee()(r);
   const Icon = kindIcon[r.kind];
@@ -74,7 +74,7 @@ export function RecordRow({ r, role, onClick, right }: { r: MasterRecord; role?:
 const kindChips: { id: "all" | MasterKind; label: string }[] = [{ id: "all", label: "All" }, { id: "person", label: "People" }, { id: "vehicle", label: "Vehicles" }, { id: "location", label: "Locations" }, { id: "organisation", label: "Organisations" }, { id: "property", label: "Property" }];
 
 export function RecordsSearch() {
-  const s = useOpero();
+  const s = useVardren();
   const p = s.screen.params ?? {};
   const initial = (p.kind as MasterKind | undefined) ?? (p.appId === "persons" ? "person" : p.appId === "vehicles" ? "vehicle" : "all");
   const [kind, setKind] = React.useState<"all" | MasterKind>(initial);
@@ -89,7 +89,7 @@ export function RecordsSearch() {
     .sort((a, b) => b.score - a.score || b.r.involvements.length - a.r.involvements.length);
   return (
     <>
-      <ScreenHeader title="Opero Records" subtitle="One record per person, vehicle, place and item" actions={<Button size="sm" onClick={() => s.nav.push("record-new", { kind: kind === "all" ? "person" : kind, name: q })}><Plus /> New</Button>} />
+      <ScreenHeader title="Vardren Records" subtitle="One record per person, vehicle, place and item" actions={<Button size="sm" onClick={() => s.nav.push("record-new", { kind: kind === "all" ? "person" : kind, name: q })}><Plus /> New</Button>} />
       <Body>
         <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" placeholder="Name, reg, place, description or ref" aria-label="Search records" /></div>
         <Chips value={kind} onChange={setKind} options={kindChips.map((c) => ({ ...c, count: s.records.filter((r) => !r.mergedInto && (c.id === "all" || r.kind === c.id)).length }))} />
@@ -99,7 +99,7 @@ export function RecordsSearch() {
         </div>
         {list.length ? <Group>{list.map(({ r, score }) => <RecordRow key={r.ref} r={r} onClick={() => s.nav.push("record", { ref: r.ref })} right={score === 1 && q.trim() ? <Badge tone="neutral" className="shrink-0">Sounds like</Badge> : undefined} />)}</Group>
           : <p className="text-sm text-fg-muted">No records match. Check the spelling, or create a new record.</p>}
-        <button onClick={() => s.nav.push("record-new", { kind: kind === "all" ? "person" : kind, name: q })} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong p-3 text-left text-sm text-fg-secondary"><Plus className="size-5" /> Not found? Create a new record. Opero checks for duplicates first.</button>
+        <button onClick={() => s.nav.push("record-new", { kind: kind === "all" ? "person" : kind, name: q })} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong p-3 text-left text-sm text-fg-secondary"><Plus className="size-5" /> Not found? Create a new record. Vardren checks for duplicates first.</button>
         {!s.can("records.persons") && <p className="text-xs text-fg-muted">Some people and vehicle records are restricted to retail crime officers and supervisors. You can see that they exist, but not who they are.</p>}
       </Body>
     </>
@@ -111,7 +111,7 @@ export function RecordsSearch() {
 const eventIcon = { Incident: AlertTriangle, "Notebook entry": NotebookPen, Statement: FileSignature, Evidence: FolderLock, Exclusion: Ban, Intelligence: Radar } as const;
 
 export function RecordView() {
-  const s = useOpero();
+  const s = useVardren();
   const r = s.recordBy(s.screen.params?.ref ?? "");
   const canSee = useCanSee();
   const [flagOpen, setFlagOpen] = React.useState(false);
@@ -187,7 +187,7 @@ export function RecordView() {
 }
 
 function FlagDialog({ r, open, onOpenChange }: { r: MasterRecord; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [type, setType] = React.useState(R.FLAG_TYPES[0].label);
   const [note, setNote] = React.useState("");
   const [months, setMonths] = React.useState("6");
@@ -216,7 +216,7 @@ function FlagDialog({ r, open, onOpenChange }: { r: MasterRecord; open: boolean;
 }
 
 function LinkDialog({ r, open, onOpenChange }: { r: MasterRecord; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const incs = s.incidents.filter((i) => i.siteId === s.siteId);
   const [inc, setInc] = React.useState<string | null>(null);
   const [role, setRole] = React.useState<Role>(ROLES_FOR[r.kind][0]);
@@ -235,7 +235,7 @@ function LinkDialog({ r, open, onOpenChange }: { r: MasterRecord; open: boolean;
   );
 }
 
-function linkRecord(s: ReturnType<typeof useOpero>, ref: string, eventRef: string, role: Role, recordType: "Incident" | "Notebook entry" = "Incident") {
+function linkRecord(s: ReturnType<typeof useVardren>, ref: string, eventRef: string, role: Role, recordType: "Incident" | "Notebook entry" = "Incident") {
   const ev = recordType === "Incident" ? s.incidents.find((i) => i.ref === eventRef)?.title : s.notebook.find((n) => n.ref === eventRef)?.text.slice(0, 60);
   s.setRecords((xs) => xs.map((x) => (x.ref === ref ? { ...x, involvements: [...x.involvements, { recordRef: eventRef, recordType, role, at: nowIso(), summary: ev ?? eventRef }] } : x)));
   s.log(`Linked to ${eventRef} as ${role}`, ref);
@@ -245,7 +245,7 @@ function linkRecord(s: ReturnType<typeof useOpero>, ref: string, eventRef: strin
 }
 
 function MergeDialog({ keep, drop, onClose }: { keep: MasterRecord; drop: MasterRecord | null; onClose: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   return (
     <Dialog open={!!drop} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
@@ -269,7 +269,7 @@ function MergeDialog({ keep, drop, onClose }: { keep: MasterRecord; drop: Master
 /* ================= Property ================= */
 
 function PropertyPanel({ r }: { r: MasterRecord }) {
-  const s = useOpero();
+  const s = useVardren();
   const p = r.property!;
   const [action, setAction] = React.useState<null | "Returned to owner" | "Handed to police" | "Checked out" | "In store" | "Disposed">(null);
   const [who, setWho] = React.useState("");
@@ -307,7 +307,7 @@ function PropertyPanel({ r }: { r: MasterRecord }) {
 }
 
 export function PropertyStore() {
-  const s = useOpero();
+  const s = useVardren();
   const [st, setSt] = React.useState("Held");
   const items = s.records.filter((r) => r.kind === "property" && !r.mergedInto).filter((r) => st === "All" || (st === "Held" ? r.property?.status === "In store" || r.property?.status === "Checked out" : r.property?.status !== "In store" && r.property?.status !== "Checked out"));
   return (
@@ -325,7 +325,7 @@ export function PropertyStore() {
 /* ================= New record with duplicate check ================= */
 
 export function RecordNew() {
-  const s = useOpero();
+  const s = useVardren();
   const p = s.screen.params ?? {};
   const [kind, setKind] = React.useState<MasterKind>((p.kind as MasterKind) || "person");
   const [a, setA] = React.useState(p.name ?? "");
@@ -355,7 +355,7 @@ export function RecordNew() {
       id: `r-${ref.toLowerCase()}`, ref, kind, title, subtitle: kind === "property" ? `${ptype} · ${b}` : b || "No description yet",
       fields: [[labels[kind][0].replace(/ \(.*/, ""), a], [labels[kind][1], b || "—"], ...(c ? [[labels[kind][2], c] as [string, string]] : [])],
       flags: [], involvements: incident ? [{ recordRef: incident, recordType: (p.recordType as "Incident" | "Notebook entry") || "Incident", role, at: nowIso(), summary: s.incidents.find((i) => i.ref === incident)?.title ?? incident }] : [],
-      associates: [], info: kind === "person" && /unidentified/i.test(a) ? "observed" : "reported", source: s.site.name || "Opero", review: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10),
+      associates: [], info: kind === "person" && /unidentified/i.test(a) ? "observed" : "reported", source: s.site.name || "Vardren", review: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10),
       access: kind === "person" && (role === "Subject" || /unidentified/i.test(a)) || kind === "vehicle" ? "restricted" : "standard", created: nowIso(),
       property: kind === "property" ? { status: "In store", storage: c || "Security control room", txns: [{ at: nowIso(), action: `${ptype} booked in: ${b || "location not given"}`, by: D.me.name, signedBy: D.me.name }] } : undefined,
     };
@@ -390,7 +390,7 @@ export function RecordNew() {
 /* ================= Records on an incident or notebook entry ================= */
 
 export function InvolvedRecords({ eventRef, recordType = "Incident" }: { eventRef: string; recordType?: "Incident" | "Notebook entry" }) {
-  const s = useOpero();
+  const s = useVardren();
   const inv = s.involvedIn(eventRef);
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
@@ -405,7 +405,7 @@ export function InvolvedRecords({ eventRef, recordType = "Incident" }: { eventRe
       {inv.length ? <Group>{inv.map(({ record, role }) => <RecordRow key={record.ref + role} r={record} role={role} onClick={() => s.nav.push("record", { ref: record.ref })} />)}</Group>
         : <button onClick={() => setOpen(true)} className="flex items-center gap-3 rounded-lg border border-dashed border-border-strong p-3 text-left text-sm text-fg-secondary"><UsersRound className="size-5" /> Link the people, vehicles, places and property involved</button>}
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent side="bottom" title="Add to this record" description="Search Opero Records first. Create a new record only if it is not there.">
+        <DrawerContent side="bottom" title="Add to this record" description="Search Vardren Records first. Create a new record only if it is not there.">
           <div className="grid max-h-[65vh] gap-3 overflow-y-auto p-5">
             <Chips value={kind} onChange={(k) => { setKind(k); setRole(ROLES_FOR[k][0]); }} options={kindChips.filter((x) => x.id !== "all").map((x) => ({ id: x.id as MasterKind, label: x.label }))} />
             <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, reg, place or ref" aria-label="Search records to link" />
@@ -423,7 +423,7 @@ export function InvolvedRecords({ eventRef, recordType = "Incident" }: { eventRe
 /* ================= Supervisor review ================= */
 
 export function ReviewQueue() {
-  const s = useOpero();
+  const s = useVardren();
   const [returning, setReturning] = React.useState<string | null>(null);
   const [note, setNote] = React.useState("");
   if (!s.can("ops.supervise")) return <><ScreenHeader title="Review queue" /><Body><RestrictedState reason="Only supervisors review and approve records." /></Body></>;
@@ -435,7 +435,7 @@ export function ReviewQueue() {
     const made = rv.recordType === "Incident" ? (R.TRIGGERS[inc?.sub ?? ""] ?? R.TRIGGERS.default) : [];
     s.setReviews((xs) => xs.map((r) => (r.id === id ? { ...r, state: "approved" } : r)));
     if (inc) s.setIncidents((xs) => xs.map((i) => (i.id === inc.id ? { ...i, state: "approved" } : i)));
-    if (made.length) s.setTasks((ts) => [...made.map((t, k) => ({ id: `tt-${Date.now()}-${k}`, title: `${t} (${rv.recordRef})`, due: new Date(Date.now() + 4 * 36e5).toISOString(), priority: "routine" as const, done: false, from: "Opero (on approval)", site: rv.siteId })), ...ts]);
+    if (made.length) s.setTasks((ts) => [...made.map((t, k) => ({ id: `tt-${Date.now()}-${k}`, title: `${t} (${rv.recordRef})`, due: new Date(Date.now() + 4 * 36e5).toISOString(), priority: "routine" as const, done: false, from: "Vardren (on approval)", site: rv.siteId })), ...ts]);
     s.log("Approved", rv.recordRef);
     toast({ tone: "success", title: "Approved", description: made.length ? `${made.length} follow-up tasks were created.` : `${rv.recordRef} is approved.` });
   };
@@ -476,7 +476,7 @@ export function ReviewQueue() {
 /* ================= Problems ================= */
 
 export function Problems() {
-  const s = useOpero();
+  const s = useVardren();
   return (
     <>
       <ScreenHeader title="Problems" subtitle="Repeat issues with a plan to fix them" />
@@ -495,7 +495,7 @@ export function Problems() {
 }
 
 export function ProblemView() {
-  const s = useOpero();
+  const s = useVardren();
   const p = s.problems.find((x) => x.id === s.screen.params?.id);
   const [txt, setTxt] = React.useState("");
   if (!p) return null;

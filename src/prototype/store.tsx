@@ -29,7 +29,7 @@ export type Surface = "hub" | "auth" | "mobile" | "command" | "portal" | "manage
 export type PortalSection = "Overview" | "Incidents" | "Intelligence" | "Communications" | "Daily occurrence" | "Control" | "Records" | "Insights" | "Codes" | "Administration";
 export type Screen = { name: string; params?: Record<string, string> };
 export type Submission = { id: string; ref: string; templateId: string; title: string; at: string; values: Record<string, unknown>; state: "draft" | "queued" | "submitted" | "awaiting-approval" | "returned" | "handed-over"; siteId?: string; incidentRef?: string; note?: string };
-/** A link from a notebook entry or statement to an item in Opero Evidence. Incidents link by tagging. */
+/** A link from a notebook entry or statement to an item in Vardren Evidence. Incidents link by tagging. */
 export type EvidenceLink = { ref: string; recordRef: string; recordType: "Notebook entry" | "Statement"; at: string; by: string; exhibit?: string };
 export type SyncItem = { id: string; ref: string; label: string; state: "queued" | "syncing" | "failed" | "conflict" };
 
@@ -107,7 +107,7 @@ function useStoreState() {
     if (dataSource === "api") void services.evidence.recordAction(ref, action).catch((error) => toast({ tone: "critical", title: "Custody event not saved", description: error instanceof Error ? error.message : "Try again." }));
     setEvidence((xs) => xs.map((x) => (x.ref === ref ? { ...x, custody: [...x.custody, { at: now(), who, action }] } : x)));
   };
-  // Opero Records (people, vehicles, locations, organisations, property), problems and supervisor reviews
+  // Vardren Records (people, vehicles, locations, organisations, property), problems and supervisor reviews
   const [records, setRecords, replaceRecords] = useOperationalCollection<R.MasterRecord>("records", R.records.map((r) => ({ ...r, flags: [...r.flags], involvements: [...r.involvements], associates: [...r.associates], property: r.property && { ...r.property, txns: [...r.property.txns] } })), dataSource === "api" ? backendIdentity : null);
   const [problems, setProblems, replaceProblems] = useOperationalCollection("problems", R.problems, dataSource === "api" ? backendIdentity : null);
   const [reviews, setReviews, replaceReviews] = useOperationalCollection("reviews", R.reviews, dataSource === "api" ? backendIdentity : null);
@@ -246,15 +246,15 @@ function useStoreState() {
     if (dataSource === "api") {
       if (!online) {
         await persistOperationalWrites();
-        toast({ tone: "warning", title: "Saved on this device", description: ref + " is queued and has not been received by Opero." });
+        toast({ tone: "warning", title: "Saved on this device", description: ref + " is queued and has not been received by Vardren." });
         return "queued" as const;
       }
       await flushOperationalWrites();
-      toast({ tone: "success", title: `${label} submitted`, description: `${ref} received by Opero.` });
+      toast({ tone: "success", title: `${label} submitted`, description: `${ref} received by Vardren.` });
       return "submitted" as const;
     }
     if (online) {
-      toast({ tone: "success", title: `${label} submitted`, description: `${ref} received by Opero.` });
+      toast({ tone: "success", title: `${label} submitted`, description: `${ref} received by Vardren.` });
       return "submitted" as const;
     }
     setSync((s) => [{ id: ref, ref, label, state: "queued" }, ...s]);
@@ -281,7 +281,7 @@ function useStoreState() {
       setSubmissions((xs) => xs.map((x) => (x.state === "queued" ? { ...x, state: "submitted" } : x)));
       setIncidents((xs) => xs.map((x) => (x.sync === "queued" ? { ...x, sync: "synced" } : x)));
       setLastSync(new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
-      toast({ tone: "success", title: "Synced", description: "Queued records were received by Opero." });
+      toast({ tone: "success", title: "Synced", description: "Queued records were received by Vardren." });
     }, 1200);
   };
 
@@ -316,13 +316,13 @@ function useStoreState() {
 
 export type Store = ReturnType<typeof useStoreState>;
 const Ctx = React.createContext<Store | null>(null);
-export function OperoStore({ children }: { children: React.ReactNode }) {
+export function VardrenStore({ children }: { children: React.ReactNode }) {
   const s = useStoreState();
   return <Ctx.Provider value={s}>{children}</Ctx.Provider>;
 }
-export function useOpero() {
+export function useVardren() {
   const c = React.useContext(Ctx);
-  if (!c) throw new Error("useOpero outside OperoStore");
+  if (!c) throw new Error("useVardren outside VardrenStore");
   return c;
 }
 export { D, R };

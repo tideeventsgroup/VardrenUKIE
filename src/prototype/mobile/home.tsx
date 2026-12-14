@@ -21,14 +21,14 @@ import { services, dataSource } from "@/services";
 import { toast } from "@/components/ui/toast";
 import { AccountSecurity } from "../account-security";
 import { useChatUnread } from "../chat/use-unread";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { EndShiftDialog } from "./shift";
 import { Body, SectionTitle, Group, ListRow, ScreenHeader, Chips, KV } from "./kit";
 
 /* ================= HOME ================= */
 export function Home() {
   const liveUnread = useChatUnread();
-  const s = useOpero();
+  const s = useVardren();
   const mySiteIncidents = s.incidents.filter((i) => i.siteId === s.siteId && i.status !== "closed");
   const alerts = s.intel.filter((x) => x.status === "approved" && x.kind !== "Site information");
   const [endOpen, setEndOpen] = React.useState(false);
@@ -130,7 +130,7 @@ export function Home() {
 }
 
 function DutyToggle() {
-  const s = useOpero();
+  const s = useVardren();
   const map = { "on-duty": ["On duty", "success"], "on-break": ["On break", "warning"], assisting: ["Assisting", "info"], "off-duty": ["Off duty", "neutral"] } as const;
   return (
     <Select value={s.duty} onValueChange={(v) => s.setDuty(v as never)}>
@@ -141,7 +141,7 @@ function DutyToggle() {
 }
 
 export function AppTiles({ ids, editing, onToggle }: { ids: string[]; editing?: boolean; onToggle?: (id: string) => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const counts: Record<string, number> = { tasks: s.tasks.filter((t) => !t.done).length, briefings: s.briefings.filter((b) => !b.read).length, intel: 1, comms: 3, medical: s.medical.filter((m) => m.status === "awaiting").length };
   return (
     <ul className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border">
@@ -166,7 +166,7 @@ export function AppTiles({ ids, editing, onToggle }: { ids: string[]; editing?: 
 
 /* ================= LAUNCHER ================= */
 export function Launcher() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const [edit, setEdit] = React.useState(false);
   const groups = Object.keys(groupNames) as AppGroup[];
@@ -213,7 +213,7 @@ export function Launcher() {
 const cats = ["All", "Persons", "Vehicles", "Records", "Incidents", "Exclusions", "Intelligence", "Notebook", "Evidence", "Documents"] as const;
 type Cat = (typeof cats)[number];
 export function SearchScreen() {
-  const s = useOpero();
+  const s = useVardren();
   const [q, setQ] = React.useState("");
   const [cat, setCat] = React.useState<Cat>("All");
   const [range, setRange] = React.useState("30d");
@@ -232,7 +232,7 @@ export function SearchScreen() {
   const filtered = q.trim().length < 2 ? [] : results.filter((r) => (cat === "All" || r.type === cat) && `${r.ref} ${r.title} ${r.meta}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <ScreenHeader title="Operational search" subtitle="Opero records only. No access to police databases." back={false} />
+      <ScreenHeader title="Operational search" subtitle="Vardren records only. No access to police databases." back={false} />
       <Body>
         <SearchField value={q} onValueChange={setQ} placeholder="Name, registration, reference, keyword" aria-label="Search operational records" autoFocus />
         <Chips value={cat} onChange={setCat} options={cats.map((c) => ({ id: c, label: c }))} />
@@ -271,7 +271,7 @@ export function SearchScreen() {
 
 /* ================= ACTIVITY ================= */
 export function Activity() {
-  const s = useOpero();
+  const s = useVardren();
   const [conflict, setConflict] = React.useState<string | null>(null);
   const drafts = [...s.notebook.filter((n) => n.state === "draft").map((n) => ({ ref: n.ref, label: "Notebook entry", go: () => s.nav.push("notebook-entry", { id: n.id }) })), ...s.submissions.filter((x) => x.state === "draft").map((x) => ({ ref: x.ref, label: x.title, go: () => s.nav.push("app", {appId:x.templateId,ref:x.ref}) }))];
   return (
@@ -280,7 +280,7 @@ export function Activity() {
       <Body>
         <section className="grid gap-2">
           <SectionTitle action={<Button size="sm" variant="secondary" onClick={s.flushSync}><RefreshCw /> Sync now</Button>}>Waiting to sync ({s.sync.length})</SectionTitle>
-          {s.sync.length === 0 ? <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-3 text-sm text-success-text"><Check className="size-4" /> Everything on this device has been received by Opero.</div> : (
+          {s.sync.length === 0 ? <div className="flex items-center gap-2 rounded-lg border border-border bg-surface p-3 text-sm text-success-text"><Check className="size-4" /> Everything on this device has been received by Vardren.</div> : (
             <Group>
               {s.sync.map((x) => (
                 <ListRow key={x.id} icon={x.state === "conflict" ? GitMerge : x.state === "failed" ? AlertCircle : Clock3} tone={x.state === "conflict" || x.state === "failed" ? "warning" : undefined}
@@ -290,7 +290,7 @@ export function Activity() {
               ))}
             </Group>
           )}
-          <p className="text-xs text-fg-muted">{dataSource === "api" ? "Queued items are encrypted on this device. Failed or conflicting changes need attention before they can be received by Opero." : "Items here are saved on this device and have not been received by Opero yet."}</p>
+          <p className="text-xs text-fg-muted">{dataSource === "api" ? "Queued items are encrypted on this device. Failed or conflicting changes need attention before they can be received by Vardren." : "Items here are saved on this device and have not been received by Vardren yet."}</p>
         </section>
         <section className="grid gap-2">
           <SectionTitle>Drafts ({drafts.length})</SectionTitle>
@@ -307,7 +307,7 @@ export function Activity() {
 }
 
 function ConflictDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const s = useOpero();
+  const s = useVardren();
   const [pick, setPick] = React.useState<"mine" | "server" | "both">("both");
   const [busy, setBusy] = React.useState(false);
   const pending = s.pendingWrites.find((item) => item.collection === id);
@@ -323,11 +323,11 @@ function ConflictDialog({ id, onClose }: { id: string | null; onClose: () => voi
         <div className="grid gap-2">
           {(dataSource === "api" ? [
             { id: "mine", t: "This device", b: JSON.stringify(local, null, 2) },
-            { id: "server", t: "Opero server", b: JSON.stringify(remote, null, 2) },
+            { id: "server", t: "Vardren server", b: JSON.stringify(remote, null, 2) },
             { id: "both", t: "Keep local copy for review", b: "Retain the server version and save your local version as a separate draft where this record supports it." },
           ] : [
             { id: "mine", t: "This device · 15:41", b: "…the manager stated the male left via the east exit at approximately 14:10." },
-            { id: "server", t: "Opero (P. Sandhu) · 15:52", b: "…the manager stated the male left via the east exit at approximately 14:11, carrying a black holdall." },
+            { id: "server", t: "Vardren (P. Sandhu) · 15:52", b: "…the manager stated the male left via the east exit at approximately 14:11, carrying a black holdall." },
             { id: "both", t: "Keep both as separate versions", b: "Your version is saved as an amendment for supervisor review." },
           ]).map((o) => (
             <button key={o.id} onClick={() => setPick(o.id as never)} aria-pressed={pick === o.id} className={cn("rounded-md border p-3 text-left text-sm", pick === o.id ? "border-primary bg-primary-subtle" : "border-border")}>
@@ -354,7 +354,7 @@ function ConflictDialog({ id, onClose }: { id: string | null; onClose: () => voi
 
 /* ================= PROFILE ================= */
 export function Profile() {
-  const s = useOpero();
+  const s = useVardren();
   const { theme, toggle } = useTheme();
   return (
     <>
@@ -379,20 +379,20 @@ export function Profile() {
           {s.can("admin")&&<ListRow icon={ShieldCheck} title="Administration" onClick={()=>{s.setPortalSection("Administration");s.setSurface("portal");}}/>}
           <ListRow icon={theme === "dark" ? Sun : Moon} title={theme === "dark" ? "Light mode" : "Dark mode"} onClick={toggle} />
           <ListRow icon={Building2} title={`Change ${s.terms.site.toLowerCase()}`} meta={s.site.name} onClick={() => s.setSurface("auth")} />
-          <ListRow icon={ShieldCheck} title="Privacy and data use" meta="How Opero uses your information" onClick={() => s.nav.push("documents")} />
+          <ListRow icon={ShieldCheck} title="Privacy and data use" meta="How Vardren uses your information" onClick={() => s.nav.push("documents")} />
           <ListRow icon={Lock} title="Lock session" onClick={async () => {
             if (dataSource === "mock") { s.setLocked(true); return; }
             try { await s.flushWrites(); } catch { /* unsynced changes stay queued on this device */ }
-            window.dispatchEvent(new Event("opero:lock"));
+            window.dispatchEvent(new Event("vardren:lock"));
           }} />
-          {dataSource === "api" && <ListRow icon={ShieldCheck} title="Set or change PIN" meta="Six digits to unlock this device" onClick={() => window.dispatchEvent(new Event("opero:set-pin"))} />}
+          {dataSource === "api" && <ListRow icon={ShieldCheck} title="Set or change PIN" meta="Six digits to unlock this device" onClick={() => window.dispatchEvent(new Event("vardren:set-pin"))} />}
           <ListRow icon={LogOut} title="Sign out" meta={s.sync.length ? `${s.sync.length} items not yet synced will stay on this device` : undefined} onClick={async () => {
             if (dataSource === "mock") { s.setSurface("auth"); return; }
             try { await s.flushWrites(); await services.session.signOut(); window.location.reload(); }
             catch (error) { toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."}); }
           }} />
         </Group>
-        <p className="text-center text-xs text-fg-muted">Opero Mobile</p>
+        <p className="text-center text-xs text-fg-muted">Vardren Mobile</p>
       </Body>
     </>
   );

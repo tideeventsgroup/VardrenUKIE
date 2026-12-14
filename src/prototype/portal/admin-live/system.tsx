@@ -24,7 +24,7 @@ export function BrandingSettings(){
       <Field label="Accent colour"><Input type="color" value={branding.accent} onChange={(event)=>update((value)=>({...value,branding:{...value.branding,accent:event.target.value}}))}/></Field>
       <label className="flex items-center justify-between gap-3 text-sm">Show organisation name on mobile header<Switch checked={branding.showOrganizationName} onCheckedChange={(enabled)=>update((value)=>({...value,branding:{...value.branding,showOrganizationName:enabled}}))}/></label>
     </Card>
-    <Card title="Preview"><div className="rounded-lg border border-border p-4"><div className="flex items-center gap-3 border-b pb-3" style={{borderColor:branding.accent}}>{branding.logo&&<img src={branding.logo} alt="Organisation logo" className="max-h-12 max-w-32 object-contain"/>}<span className="font-semibold">{snapshot.organization.name}</span></div><p className="mt-4 text-sm text-fg-secondary">Powered by Opero</p><span className="mt-3 inline-block rounded-md px-3 py-2 text-sm text-white" style={{backgroundColor:branding.accent}}>Organisation accent</span></div></Card>
+    <Card title="Preview"><div className="rounded-lg border border-border p-4"><div className="flex items-center gap-3 border-b pb-3" style={{borderColor:branding.accent}}>{branding.logo&&<img src={branding.logo} alt="Organisation logo" className="max-h-12 max-w-32 object-contain"/>}<span className="font-semibold">{snapshot.organization.name}</span></div><p className="mt-4 text-sm text-fg-secondary">Powered by Vardren</p><span className="mt-3 inline-block rounded-md px-3 py-2 text-sm text-white" style={{backgroundColor:branding.accent}}>Organisation accent</span></div></Card>
   </div>;
 }
 
@@ -76,7 +76,7 @@ export function AuditSettings(){
       const cell=(value:unknown)=>{let text=String(value??"");if(/^[=+@-]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"';};
       const rows=[["Time","Actor","Action","Type","Reference","Reason"],...items.map((item)=>[item.occurred_at,item.actor_id??"System or external recipient",item.action,item.record_type,item.record_id,item.reason??""])];
       const url=URL.createObjectURL(new Blob([rows.map((row)=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
-      const link=document.createElement("a");link.href=url;link.download="opero-audit.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      const link=document.createElement("a");link.href=url;link.download="vardren-audit.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }}>Export CSV</Button></div>
     {error&&<p role="alert" className="text-sm text-critical-text">{error}</p>}
     <DataTable rows={items} pageSize={20} columns={[{key:"time",header:"Time",cell:(item)=>new Date(item.occurred_at).toLocaleString("en-GB")},{key:"actor",header:"Actor",cell:(item)=><span className="font-mono text-xs">{item.actor_id??"System / external"}</span>},{key:"action",header:"Action",cell:(item)=>item.action},{key:"reference",header:"Record",cell:(item)=>item.record_id},{key:"reason",header:"Reason",cell:(item)=>item.reason??"—"}]}/>

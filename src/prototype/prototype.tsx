@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { roles } from "@/config/roles";
 import { environments } from "@/config/environments";
 import { jurisdictions, type JurisdictionId } from "@/config/jurisdictions";
-import { OperoStore, useOpero, type Surface } from "./store";
+import { VardrenStore, useVardren, type Surface } from "./store";
 import { ChatAlerts } from "./communications/chat-alerts";
 import { MobileApp } from "./mobile/shell";
 import { AuthFlow } from "./auth";
@@ -23,20 +23,20 @@ import { persistOperationalWrites } from "./operational-collection";
 
 export function Prototype() {
   return (
-    <OperoStore>
+    <VardrenStore>
       <Frame />
       <Toaster />
-    </OperoStore>
+    </VardrenStore>
   );
 }
 
 function Frame() {
-  const s = useOpero();
+  const s = useVardren();
   const setSurface = s.setSurface;
   React.useEffect(() => {
     if (new URLSearchParams(window.location.search).get("auth") === "update-password") setSurface("auth");
   }, [setSurface]);
-  React.useEffect(()=>{const expired=()=>{void persistOperationalWrites().catch(()=>toast({tone:"critical",title:"Pending changes could not be saved",description:"Keep this device open and retry sync after signing in."}));s.prepareWorkspace();s.setBackendIdentity(null);s.setBackendUser(null);s.setSurface("auth");};window.addEventListener("opero:session-expired",expired);return()=>window.removeEventListener("opero:session-expired",expired);},[s.prepareWorkspace,s.setBackendIdentity,s.setBackendUser,s.setSurface]);
+  React.useEffect(()=>{const expired=()=>{void persistOperationalWrites().catch(()=>toast({tone:"critical",title:"Pending changes could not be saved",description:"Keep this device open and retry sync after signing in."}));s.prepareWorkspace();s.setBackendIdentity(null);s.setBackendUser(null);s.setSurface("auth");};window.addEventListener("vardren:session-expired",expired);return()=>window.removeEventListener("vardren:session-expired",expired);},[s.prepareWorkspace,s.setBackendIdentity,s.setBackendUser,s.setSurface]);
   const go = (id: Surface | "admin") => {
     if (dataSource === "api" && !s.backendUser && id !== "auth") { s.setSurface("auth"); return; }
     if (dataSource === "api" && ((id === "manage" && !(s.can("admin") || s.can("ops.supervise") || s.can("command"))) || (id === "admin" && !s.can("admin")) || (id === "command" && !s.can("command")) || (id === "portal" && !s.can("reports") && !s.can("admin")))) {

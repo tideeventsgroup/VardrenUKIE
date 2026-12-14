@@ -24,7 +24,7 @@ Deno.serve(async (request: Request) => {
   if (!body || typeof body !== "object" || Array.isArray(body)) return reply(400, { error: "Invalid request." });
   const admin = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  if (body.action === "issue") return reply(403, { error: "Issue approval links through the Opero application." });
+  if (body.action === "issue") return reply(403, { error: "Issue approval links through the Vardren application." });
 
   if (typeof body.token !== "string" || !/^[0-9a-f]{64}$/.test(body.token)) return reply(404, { error: "This approval link is unavailable." });
   const tokenHash = await digest(body.token);

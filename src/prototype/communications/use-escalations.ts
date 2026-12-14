@@ -3,7 +3,7 @@ import * as React from "react";
 import { escalationKind, escalationState, type EscalationState } from "@/domain/escalation";
 import { isEvent } from "@/domain/message-thread";
 import type { Channel, Message } from "@/services/mock/data/ops";
-import { useOpero, D } from "../store";
+import { useVardren, D } from "../store";
 import { expectedNames, usePeople } from "./people";
 
 /** Re-renders on an interval so elapsed times and escalation levels stay current. */
@@ -15,9 +15,9 @@ export function useNow(intervalMs = 10_000) {
 
 export type OpenEscalation = { message: Message; channel: Channel; state: EscalationState };
 
-/** Every message that is still waiting for a response, worst first. Runs on whichever devices have Opero open. */
+/** Every message that is still waiting for a response, worst first. Runs on whichever devices have Vardren open. */
 export function useEscalations(): OpenEscalation[] {
-  const s = useOpero();
+  const s = useVardren();
   const people = usePeople();
   const now = useNow();
   const canSupervise = s.can("ops.supervise") || s.can("command");

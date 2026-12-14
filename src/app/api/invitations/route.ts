@@ -14,7 +14,7 @@ export async function POST(request:Request){
     if(!invite||invite.accepted_at||invite.revoked_at||Date.parse(invite.expires_at)<=Date.now())throw new HttpError(404,"This invitation has expired or is unavailable.");
     if(body.action==="view"){
       const {data:org}=await db.from("organizations").select("name").eq("id",invite.organization_id).single();
-      return Response.json({result:{organization:org?.name??"Opero",email:invite.email,role:invite.role_id}},{headers:{"Cache-Control":"no-store"}});
+      return Response.json({result:{organization:org?.name??"Vardren",email:invite.email,role:invite.role_id}},{headers:{"Cache-Control":"no-store"}});
     }
     const {user}=await requireLocalUser(request.headers);
     if(user.email.toLowerCase()!==invite.email.toLowerCase())throw new HttpError(403,"Sign in using the invited email address.");
