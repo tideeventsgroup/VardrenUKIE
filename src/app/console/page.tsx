@@ -3,6 +3,6 @@ import { PlatformConsole } from "@/prototype/platform/console";
 
 export const metadata: Metadata = { title: "Opero · Platform Console", robots: { index: false, follow: false } };
 
-export default function PlatformPage() {
+export default function ConsolePage() {
   return <PlatformConsole />;
 }
