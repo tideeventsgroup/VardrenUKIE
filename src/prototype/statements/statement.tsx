@@ -32,16 +32,7 @@ type Sig = { data: string; at: string; by: string } | null;
 type Party = { id: string; surname: string; forenames: string; dob: string; occupation: string; address: string; phone: string; role: "Witness" | "Victim" };
 
 /** People already recorded against an incident (enter once). */
-export const knownParties: Record<string, Party[]> = {
-  "INC-QGT-2026-04821": [
-    { id: "w-lyons", surname: "Lyons", forenames: "Sarah Jane", dob: "1988-03-14", occupation: "Store manager, Unit 14 (pharmacy)", address: "Held in restricted contact record", phone: "07700 900456", role: "Witness" },
-    { id: "w-ahmed", surname: "Ahmed", forenames: "Bilal", dob: "2001-07-02", occupation: "Sales assistant, Unit 14", address: "Held in restricted contact record", phone: "07700 900311", role: "Witness" },
-  ],
-  "INC-RVA-2026-00412": [
-    { id: "w-bryce", surname: "Bryce", forenames: "Kirsty", dob: "2002-05-19", occupation: "Student", address: "Held in restricted contact record", phone: "07700 900789", role: "Victim" },
-    { id: "w-achebe", surname: "Achebe", forenames: "Tom", dob: "1995-11-30", occupation: "Event steward, Riverside Arena", address: "Meridian Events (staff)", phone: "Via event control", role: "Witness" },
-  ],
-};
+export const knownParties: Record<string, Party[]> = {};
 
 const nowIso = () => new Date().toISOString();
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
@@ -88,7 +79,7 @@ export function StatementFlow({ kind, incidentRef, partyId, taskId, continuation
   const [ref] = React.useState(() => draft?.ref ?? nextRef(`STM-${site.code}`));
   const [startedAt] = React.useState(() => draft?.at ?? nowIso());
   const officer = `${D.me.name} (${D.me.collar})`;
-  const parties = dataSource === "mock" && incidentRef ? knownParties[incidentRef] ?? [] : [];
+  const parties = incidentRef ? knownParties[incidentRef] ?? [] : [];
   const savedPeople = s.can("records.persons") ? s.records.filter((record) => record.kind === "person" && !record.mergedInto) : [];
   const [personQuery, setPersonQuery] = React.useState("");
   const toParty = (record: (typeof s.records)[number]): Party => {

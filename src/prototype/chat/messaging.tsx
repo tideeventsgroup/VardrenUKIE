@@ -1,13 +1,11 @@
 "use client";
 import * as React from "react";
-import { dataSource } from "@/services";
-import { ChatWorkspace } from "../communications/chat-workspace";
 import { ChatApp } from "./chat-app";
 
-/** The live workspace uses the new messaging. The offline demo data keeps the old screen, which only ever reads sample data. */
+/** Company messaging. */
 export function Messaging({ compact = false, className, initialId, initialIncident, onExit }: { compact?: boolean; className?: string; initialId?: string; initialIncident?: string; onExit?: () => void }) {
-  if (dataSource === "api") return <ChatApp compact={compact} className={className} initialIncident={initialIncident} onExit={onExit} />;
-  return <ChatWorkspace compact={compact} className={className} initialId={initialId} onExit={onExit} />;
+  void initialId;
+  return <ChatApp compact={compact} className={className} initialIncident={initialIncident} onExit={onExit} />;
 }
 
 const incidentKey = "opero.chat.incident";

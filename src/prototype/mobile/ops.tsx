@@ -235,17 +235,6 @@ export function SiteInfo() {
           <KV k="Client" v={s.site.client} />
           <KV k={s.terms.zone + "s"} v={s.site.zones.join(", ")} />
         </Group>
-        <SectionTitle>Key contacts</SectionTitle>
-        <Group>
-          <ListRow icon={Radio} title={`${s.terms.control}`} meta="Radio channel 1 · ext 2200" right={<Button size="icon-sm" variant="ghost" aria-label="Call"><Phone /></Button>} />
-          <ListRow icon={User} title="Duty supervisor: Priya Sandhu" meta="Q-SUP · 07700 900123" right={<Button size="icon-sm" variant="ghost" aria-label="Call"><Phone /></Button>} />
-          <ListRow icon={Building2} title="Centre management" meta="0141 496 0000 (fictional)" right={<Button size="icon-sm" variant="ghost" aria-label="Call"><Phone /></Button>} />
-        </Group>
-        <SectionTitle>Access and keys</SectionTitle>
-        <Group>
-          <ListRow icon={KeyRound} title="Key set 2 (service doors)" meta="Signed out to D. Reid 07:02" />
-          <ListRow icon={MapPin} title="Rendezvous point" meta="Car park L1, pay station A" />
-        </Group>
         <Button variant="secondary" onClick={() => s.nav.push("documents")}><FileText /> Assignment instructions and procedures</Button>
       </Body>
     </>

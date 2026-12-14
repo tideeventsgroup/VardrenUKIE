@@ -43,7 +43,6 @@ export function ClientLinks({ channel }: { channel: Channel }) {
     <section className="grid gap-2">
       <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-muted"><Building2 className="size-3.5" />Client page</h3>
       <p className="text-xs text-fg-muted">Give your client a private page for this channel. They see only the updates you choose with &ldquo;Show on client page&rdquo;, and can send you requests that count towards your response times.</p>
-      {dataSource !== "api" && <p className="rounded-md bg-surface-sunken p-2 text-xs text-fg-muted">Client pages work on the live service, not in demo mode.</p>}
       <Input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Who is it for? e.g. Centre management" maxLength={120} aria-label="Who is the client link for" />
       <div className="flex gap-2">
         <select value={days} onChange={(event) => setDays(Number(event.target.value))} aria-label="Link lasts" className="h-10 flex-1 rounded-md border border-border bg-surface px-2 text-sm"><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option></select>

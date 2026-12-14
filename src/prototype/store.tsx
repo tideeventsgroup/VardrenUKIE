@@ -101,9 +101,7 @@ function useStoreState() {
   },[preferences,publishedBrand]);
   const [jurisdictionBySite, setJurisdictionBySite] = React.useState<Record<string, JurisdictionId>>(() => Object.fromEntries(D.sites.map((x) => [x.id, x.jurisdiction])));
   const [evidence, setEvidence] = React.useState<Evidence[]>(() => dataSource === "api" ? [] : D.evidence.map((x) => ({ ...x, custody: [...x.custody], categories: [...(x.categories ?? [])], shares: [...(x.shares ?? [])] })));
-  const [evidenceLinks, setEvidenceLinks, replaceEvidenceLinks] = useOperationalCollection<EvidenceLink>("evidenceLinks", [
-    { ref: "EVD-QGT-0101", recordRef: "NB-4417-0095", recordType: "Notebook entry", at: "2026-12-05T14:33:00Z", by: "Daniel Reid" },
-  ], dataSource === "api" ? backendIdentity : null);
+  const [evidenceLinks, setEvidenceLinks, replaceEvidenceLinks] = useOperationalCollection<EvidenceLink>("evidenceLinks", [], dataSource === "api" ? backendIdentity : null);
   /** Append to an item's chain of custody. */
   const custody = (ref: string, action: string, who = D.me.name) => {
     if (dataSource === "api") void services.evidence.recordAction(ref, action).catch((error) => toast({ tone: "critical", title: "Custody event not saved", description: error instanceof Error ? error.message : "Try again." }));
@@ -214,7 +212,7 @@ function useStoreState() {
   const role = roleById(roleId);
   const env = envById(envId);
   const terms = termsFor(env, termOverrides);
-  const site = D.sites.find((s) => s.id === siteId) ?? D.sites[0];
+  const site = D.sites.find((s) => s.id === siteId) ?? D.sites[0] ?? D.emptySite;
   const jurisdictionFor = (siteId: string) => jurisdictions[jurisdictionBySite[siteId] ?? "scotland"];
   const jurisdiction = jurisdictionFor(siteId);
   const can = React.useCallback((c?: Capability) => !c || (dataSource === "api"

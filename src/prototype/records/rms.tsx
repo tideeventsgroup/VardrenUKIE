@@ -355,7 +355,7 @@ export function RecordNew() {
       id: `r-${ref.toLowerCase()}`, ref, kind, title, subtitle: kind === "property" ? `${ptype} · ${b}` : b || "No description yet",
       fields: [[labels[kind][0].replace(/ \(.*/, ""), a], [labels[kind][1], b || "—"], ...(c ? [[labels[kind][2], c] as [string, string]] : [])],
       flags: [], involvements: incident ? [{ recordRef: incident, recordType: (p.recordType as "Incident" | "Notebook entry") || "Incident", role, at: nowIso(), summary: s.incidents.find((i) => i.ref === incident)?.title ?? incident }] : [],
-      associates: [], info: kind === "person" && /unidentified/i.test(a) ? "observed" : "reported", source: `Meridian Security · ${s.site.name}`, review: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10),
+      associates: [], info: kind === "person" && /unidentified/i.test(a) ? "observed" : "reported", source: s.site.name || "Opero", review: new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10),
       access: kind === "person" && (role === "Subject" || /unidentified/i.test(a)) || kind === "vehicle" ? "restricted" : "standard", created: nowIso(),
       property: kind === "property" ? { status: "In store", storage: c || "Security control room", txns: [{ at: nowIso(), action: `${ptype} booked in: ${b || "location not given"}`, by: D.me.name, signedBy: D.me.name }] } : undefined,
     };

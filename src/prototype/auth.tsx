@@ -259,8 +259,6 @@ export function AuthFlow() {
             <Input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="h-14 text-center font-mono text-2xl tracking-[0.5em]" placeholder="······" aria-label="Verification code" />
             <Button size="lg" block loading={busy} disabled={code.length < 6} onClick={verifyCode}>Verify</Button>
             <div className="grid gap-2 text-sm">
-              {dataSource === "mock" && <button className="inline-flex items-center justify-center gap-2 font-medium text-link" onClick={() => wait("device")}><Fingerprint className="size-4" /> Use passkey or biometrics</button>}
-              {dataSource === "mock" && <button className="font-medium text-fg-muted" onClick={() => setCode("482913")}>Fill a demo code</button>}
             </div>
           </>}
 
@@ -344,7 +342,7 @@ export function AuthFlow() {
             <DialogFooter><Button onClick={() => setRecoveryCodes([])}>I have saved my codes</Button></DialogFooter>
           </DialogContent>
         </Dialog>
-        <p className="px-6 pb-6 text-center text-xs text-fg-muted">{dataSource === "api" ? "Opero · secure access for authorised personnel" : "Prototype · fictional demonstration data"}</p>
+        <p className="px-6 pb-6 text-center text-xs text-fg-muted">Opero · secure access for authorised personnel</p>
       </main>
     </div>
   );

@@ -1,8 +1,8 @@
 /**
  * Service contracts. The UI depends ONLY on these interfaces.
- * - services/mock/*: in-memory fictional demonstration data.
+ * - services/mock/data: shared types and empty working lists (no sample data).
  * - services/api/*: server-backed workspace operations.
- * The API is the default; mock mode is for demonstration only.
+ * The API is the only data source.
  */
 import type { EmergencyAlertReceipt, Officer, Shift, Site } from "@/domain/types";
 import type { Evidence } from "./mock/data/ops";
