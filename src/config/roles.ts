@@ -14,14 +14,29 @@ export type Capability =
   | "medical.review"    // clinical review and audit
   | "command"           // control room / dispatch
   | "reports"
-  | "admin";
+  | "admin"
+  // People, workforce and business applications. Sensitive HR data has its own permissions; no administrator receives them automatically.
+  | "hr.directory"      // see colleagues' basic details
+  | "hr.manage"         // employee records, contracts, leave, absence, onboarding
+  | "hr.cases"          // disciplinary, grievance and capability cases (restricted)
+  | "hr.health"         // occupational health records (restricted)
+  | "hr.sensitive"      // pay, bank and tax details (restricted)
+  | "workforce.read"    // see rosters and attendance for assigned sites
+  | "workforce.manage"  // build rosters, approve timesheets, swaps and overtime
+  | "compliance.read" | "compliance.manage"
+  | "recruitment"
+  | "payroll.manage"
+  | "clients.read" | "clients.manage"
+  | "assets.manage"
+  | "patrols.manage"
+  | "documents.manage";
 
 export type Qualification = "SIA Security Guarding" | "SIA Door Supervision" | "SIA CCTV" | "First Aid at Work" | "FREC 3" | "FREC 4" | "Registered Paramedic" | "Registered Nurse" | "NEBOSH" | "None";
 
 export type RoleId =
   | "security-officer" | "retail-crime-officer" | "door-supervisor" | "mobile-response" | "event-steward" | "event-security"
   | "first-aider" | "medical-responder" | "paramedic" | "control-operator" | "dispatcher" | "supervisor" | "ops-manager"
-  | "clinical-lead" | "org-admin" | "operations-director" | "regional-manager" | "site-manager" | "intelligence-reviewer" | "investigator";
+  | "clinical-lead" | "hr-manager" | "scheduler" | "payroll-officer" | "recruiter" | "compliance-officer" | "org-admin" | "operations-director" | "regional-manager" | "site-manager" | "intelligence-reviewer" | "investigator";
 
 export type Role = { id: RoleId; name: string; caps: Capability[]; qualifications: Qualification[]; surface: "mobile" | "command" | "portal" };
 
@@ -36,17 +51,22 @@ export const roles: Role[] = [
   { id: "first-aider", name: "First Aider", caps: ["ops.core", "medical.firstaid", "safety", "events"], qualifications: ["First Aid at Work"], surface: "mobile" },
   { id: "medical-responder", name: "Medical Responder", caps: ["ops.core", "medical.firstaid", "medical.clinical", "safety", "events"], qualifications: ["FREC 4"], surface: "mobile" },
   { id: "paramedic", name: "Paramedic", caps: ["ops.core", "medical.firstaid", "medical.clinical", "medical.medication", "safety", "events"], qualifications: ["Registered Paramedic"], surface: "mobile" },
-  { id: "control-operator", name: "Control Room Operator", caps: ["ops.core", "command", "intel.read", "safety", "events"], qualifications: ["SIA CCTV"], surface: "command" },
-  { id: "dispatcher", name: "Dispatcher", caps: ["ops.core", "command", "events", "safety"], qualifications: ["None"], surface: "command" },
-  { id: "supervisor", name: "Supervisor", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "medical.firstaid", "reports"], qualifications: ["SIA Security Guarding", "First Aid at Work"], surface: "mobile" },
-  { id: "ops-manager", name: "Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["SIA Security Guarding", "NEBOSH"], surface: "portal" },
+  { id: "control-operator", name: "Control Room Operator", caps: ["ops.core", "command", "intel.read", "safety", "events", "workforce.read", "patrols.manage"], qualifications: ["SIA CCTV"], surface: "command" },
+  { id: "dispatcher", name: "Dispatcher", caps: ["ops.core", "command", "events", "safety", "workforce.read", "patrols.manage"], qualifications: ["None"], surface: "command" },
+  { id: "supervisor", name: "Supervisor", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "medical.firstaid", "reports", "hr.directory", "workforce.read", "compliance.read", "clients.read", "patrols.manage"], qualifications: ["SIA Security Guarding", "First Aid at Work"], surface: "mobile" },
+  { id: "ops-manager", name: "Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports", "hr.directory", "workforce.read", "workforce.manage", "compliance.read", "clients.read", "clients.manage", "patrols.manage", "assets.manage", "documents.manage"], qualifications: ["SIA Security Guarding", "NEBOSH"], surface: "portal" },
   { id: "clinical-lead", name: "Clinical Lead", caps: ["ops.core", "medical.firstaid", "medical.clinical", "medical.medication", "medical.review", "events", "reports"], qualifications: ["Registered Paramedic"], surface: "mobile" },
-  { id: "operations-director", name: "Operations Director", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["None"], surface: "portal" },
-  { id: "regional-manager", name: "Regional Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports"], qualifications: ["None"], surface: "portal" },
-  { id: "site-manager", name: "Site Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "records.persons", "evidence", "events", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "operations-director", name: "Operations Director", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports", "hr.directory", "hr.manage", "workforce.read", "workforce.manage", "compliance.read", "compliance.manage", "clients.read", "clients.manage", "patrols.manage", "assets.manage", "documents.manage", "recruitment"], qualifications: ["None"], surface: "portal" },
+  { id: "regional-manager", name: "Regional Operations Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "intel.approve", "records.persons", "evidence", "events", "command", "reports", "hr.directory", "workforce.read", "workforce.manage", "compliance.read", "clients.read", "clients.manage", "patrols.manage", "assets.manage", "documents.manage"], qualifications: ["None"], surface: "portal" },
+  { id: "site-manager", name: "Site Manager", caps: [...core, "ops.supervise", "security.ops", "intel.read", "intel.write", "records.persons", "evidence", "events", "reports", "hr.directory", "workforce.read", "compliance.read", "clients.read", "patrols.manage", "assets.manage"], qualifications: ["None"], surface: "portal" },
   { id: "intelligence-reviewer", name: "Intelligence Reviewer", caps: ["ops.core", "intel.read", "intel.write", "intel.approve", "records.persons", "reports"], qualifications: ["None"], surface: "portal" },
   { id: "investigator", name: "Investigator", caps: [...core, "ops.supervise", "intel.read", "intel.write", "records.persons", "evidence", "reports"], qualifications: ["None"], surface: "portal" },
-  { id: "org-admin", name: "Organisation Administrator", caps: ["ops.core", "admin", "reports", "ops.supervise"], qualifications: ["None"], surface: "portal" },
+  { id: "hr-manager", name: "HR Manager", caps: ["ops.core", "hr.directory", "hr.manage", "hr.cases", "hr.health", "hr.sensitive", "compliance.read", "compliance.manage", "recruitment", "workforce.read", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "scheduler", name: "Scheduler", caps: ["ops.core", "hr.directory", "workforce.read", "workforce.manage", "compliance.read", "clients.read", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "payroll-officer", name: "Payroll Officer", caps: ["ops.core", "hr.directory", "workforce.read", "payroll.manage", "hr.sensitive", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "recruiter", name: "Recruiter", caps: ["ops.core", "hr.directory", "recruitment", "compliance.read", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "compliance-officer", name: "Compliance Officer", caps: ["ops.core", "hr.directory", "compliance.read", "compliance.manage", "reports"], qualifications: ["None"], surface: "portal" },
+  { id: "org-admin", name: "Organisation Administrator", caps: ["ops.core", "admin", "reports", "ops.supervise", "hr.directory", "hr.manage", "workforce.read", "workforce.manage", "compliance.read", "compliance.manage", "recruitment", "payroll.manage", "clients.read", "clients.manage", "assets.manage", "patrols.manage", "documents.manage"], qualifications: ["None"], surface: "portal" },
 ];
 export const roleById = (id: RoleId) => roles.find((r) => r.id === id)!;
 export const can = (role: Role, cap: Capability) => role.caps.includes(cap);
