@@ -1,4 +1,5 @@
 "use client";
+import { brandPdfOptions } from "./brand-pdf";
 import * as React from "react";
 import { Download, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,9 +66,9 @@ export function Documents() {
     setPdfBusy(true);
     try{
       const logoUrl=s.preferences?.branding.logo || "/brand/opero-wordmark.png";
-      const [{createDocumentPdf},response,logoResponse]=await Promise.all([import("./pdf"),fetch("/fonts/opero-poppins.woff"),fetch(logoUrl)]);
-      if(!response.ok||!logoResponse.ok)throw new Error("The document font or logo could not be loaded.");
-      const bytes=await createDocumentPdf({title:doc.title,reference:doc.ref,status:doc.status,updatedAt:doc.updatedAt,updatedBy:doc.updatedBy,content:doc.content,organizationName:D.ORG.name,logoPng:new Uint8Array(await logoResponse.arrayBuffer()),accent:s.preferences?.branding.accent},new Uint8Array(await response.arrayBuffer()));
+      const [{createDocumentPdf},response]=await Promise.all([import("./pdf"),fetch("/fonts/opero-poppins.woff")]);
+      if(!response.ok)throw new Error("The document font could not be loaded.");
+      const bytes=await createDocumentPdf({title:doc.title,reference:doc.ref,status:doc.status,updatedAt:doc.updatedAt,updatedBy:doc.updatedBy,content:doc.content,...(await brandPdfOptions({logoUrl,accent:s.preferences?.branding.accent,organizationName:D.ORG.name}))},new Uint8Array(await response.arrayBuffer()));
       const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));
       const link=document.createElement("a");link.href=url;link.download=`${doc.ref.replace(/[^a-z0-9-]/gi,"-")}.pdf`;link.click();URL.revokeObjectURL(url);
     }catch(error){toast({tone:"critical",title:"PDF could not be created",description:error instanceof Error?error.message:"Try downloading the text version."});}

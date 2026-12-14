@@ -7,6 +7,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/toast";
 import { PwaProvider } from "@/components/providers/pwa";
+import { BrandRuntime } from "@/components/brand/brand-runtime";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full">
         <ThemeProvider>
           <PwaProvider>
+            <BrandRuntime />
             {children}
             <Toaster />
           </PwaProvider>

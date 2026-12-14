@@ -1,4 +1,6 @@
 "use client";
+import { useBrand } from "@/lib/brand-store";
+import type { LabelKey } from "@/domain/brand";
 import * as React from "react";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
@@ -26,6 +28,8 @@ export function useDeskNavigate() {
 
 /** Persistent graphite sidebar: collapsible groups, icon-only mode, search entry point. */
 export function DesktopSidebar({ visible, onSearch }: { visible: readonly PortalSection[]; onSearch: () => void }) {
+  const brand = useBrand();
+  const navName = (entry: DeskEntry) => (navLabelKey[entry.id] && brand?.labels?.[navLabelKey[entry.id]]?.trim()) || entry.name;
   const s = useOpero();
   const go = useDeskNavigate();
   const [collapsed, setCollapsed] = React.useState(false);
@@ -52,7 +56,7 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
   return (
     <aside aria-label="Opero Desktop" className={cn("hidden shrink-0 flex-col border-r border-nav-border bg-nav text-nav-foreground transition-[width] duration-150 md:flex", collapsed ? "w-14" : "w-60")}>
       <div className={cn("flex h-12 items-center border-b border-nav-border", collapsed ? "justify-center" : "justify-between px-3")}>
-        {!collapsed && <Wordmark tone="reverse" height={18} />}
+        {!collapsed && <Wordmark tenant tone="reverse" height={18} />}
         <button type="button" onClick={toggleSidebar} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} className="grid size-8 place-items-center rounded-md text-nav-muted hover:bg-nav-hover hover:text-nav-foreground">{collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}</button>
       </div>
       <div className="p-2">
@@ -72,9 +76,9 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
                 {entries.map((entry) => {
                   const on = entry.id === activeEntry;
                   return (
-                    <li key={entry.id}><button type="button" onClick={() => go(entry)} title={entry.name} aria-current={on ? "page" : undefined}
+                    <li key={entry.id}><button type="button" onClick={() => go(entry)} title={navName(entry)} aria-current={on ? "page" : undefined}
                       className={cn("flex h-8 w-full items-center gap-2.5 rounded-md text-sm transition-colors focus-visible:outline-2 focus-visible:outline-focus", collapsed ? "justify-center" : "px-2", on ? "bg-nav-hover text-nav-foreground" : "text-nav-muted hover:bg-nav-hover hover:text-nav-foreground")}>
-                      <entry.icon className={cn("size-4 shrink-0", on && "text-nav-active")} aria-hidden />{!collapsed && <span className="truncate">{entry.name}</span>}
+                      <entry.icon className={cn("size-4 shrink-0", on && "text-nav-active")} aria-hidden />{!collapsed && <span className="truncate">{navName(entry)}</span>}
                     </button></li>
                   );
                 })}
@@ -86,3 +90,5 @@ export function DesktopSidebar({ visible, onSearch }: { visible: readonly Portal
     </aside>
   );
 }
+
+const navLabelKey: Record<string, LabelKey> = { incidents: "incidents", occurrence: "occurrenceBook", chat: "messages", control: "control", patrols: "patrol", welfare: "welfare", briefings: "briefing", intelligence: "intelligence", cases: "case", clients: "client" };

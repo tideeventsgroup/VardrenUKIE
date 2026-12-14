@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { Lock } from "lucide-react";
-import { Wordmark } from "@/components/brand/wordmark";
+import { useBrand } from "@/lib/brand-store";
+import { Wordmark, PoweredByOpero } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/components/ui/toast";
@@ -18,6 +19,7 @@ const IDLE_LOCK_MS = 5 * 60_000;
  * Events: opero:lock (lock now), opero:set-pin (open PIN setup), opero:locked (server says locked).
  */
 export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, onSwitchAccount }: { identity: string; organisation: string; onUnlocked: () => void; onSignOut: () => void; onSwitchAccount: () => void }) {
+  const pinMessage = useBrand()?.login.pinMessage ?? "";
   const [status, setStatus] = React.useState<Status | null>(null);
   const [locked, setLocked] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -110,13 +112,15 @@ export function SecureAccess({ identity, organisation, onUnlocked, onSignOut, on
       {locked && (
         <div role="dialog" aria-modal="true" aria-label="Device locked" className="fixed inset-0 z-[100] grid place-items-center overflow-y-auto bg-brand p-6 text-white">
           <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-lg bg-surface p-8 text-fg">
-            <Wordmark />
+            <Wordmark tenant />
             <div className="text-center">
               <Lock className="mx-auto mb-2 size-5 text-primary" />
               <p className="text-base font-semibold">{identity}</p>
               <p className="text-sm text-fg-muted">{organisation}</p>
+              {pinMessage ? <p className="mt-2 text-sm text-fg-secondary">{pinMessage}</p> : null}
             </div>
             <PinKeypad onComplete={unlock} busy={busy} error={error} />
+            <PoweredByOpero />
             <div className="flex w-full flex-col gap-2 text-sm">
               <button type="button" className="text-primary hover:underline" onClick={() => setForgot((value) => !value)}>Forgot PIN?</button>
               {forgot && <p className="text-fg-muted">Sign out and sign in again with your password and authenticator, then set a new PIN from the account menu.</p>}

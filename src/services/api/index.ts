@@ -136,7 +136,7 @@ export const apiServices: OperoServices = {
   },
   handovers: { accept: (reference) => rpc("handovers.accept",reference) },
   push: { async subscribe(subscription){await rpc("push.subscribe",subscription);}, async unsubscribe(endpoint){await rpc("push.unsubscribe",{endpoint});} },
-  references: { allocate: (type) => rpc("references.allocate",{type}), async link(from,to,relation="related"){await rpc("links.add",{from,to,relation});}, links: (reference) => rpc("links.list",{reference}) },
+  references: { allocate: (type, siteId) => rpc("references.allocate",{type,siteId}), async link(from,to,relation="related"){await rpc("links.add",{from,to,relation});}, links: (reference) => rpc("links.list",{reference}) },
   statements: {
     approvalStatus: (reference) => rpc("statements.approvalStatus", reference),
     async issueApproval(reference) {
@@ -170,3 +170,7 @@ export const apiServices: OperoServices = {
 export const chatCall = <T,>(action: string, input: unknown = null) => rpc<T>(action, input);
 export const chatUpload = (file: File, metadata: { channelId: string; requestId: string; visibility?: "internal" | "shared" }, identity: string) =>
   sendFile("/api/chat/attachment", file, { organizationId: identity.split("/")[0], expectedUserId: identity.split("/")[1], ...metadata }, identity.split("/")[0], "File could not be sent.");
+
+/** Logo upload for the Brand & Experience centre. Administrators only; the server checks the image bytes. */
+export const brandUpload = (file: File, kind: "logo-light" | "logo-dark" | "icon" | "favicon" | "client-logo") =>
+  sendFile("/api/brand/asset", file, { organizationId: selectedOrganization(), kind }, selectedOrganization(), "The logo could not be uploaded.") as Promise<{ id: string; url: string; width: number; height: number }>;

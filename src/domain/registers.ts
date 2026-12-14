@@ -86,7 +86,8 @@ export function registerProblem(original: RegisterRecord | null, next: RegisterR
   const kind = kindById(next.kind);
   if (!kind) return "Unknown record kind.";
   const parsed = parseReference(next.ref);
-  if (!parsed || parsed.type !== kind.prefix) return `A ${kind.label.toLowerCase()} needs a ${kind.prefix} reference.`;
+  const customRef = !parsed && /^[A-Za-z0-9][A-Za-z0-9/_.-]{3,59}$/.test(next.ref) && next.ref.split(/[-/_.]/).includes(kind.prefix);
+  if (!customRef && (!parsed || parsed.type !== kind.prefix)) return `A ${kind.label.toLowerCase()} needs a ${kind.prefix} reference.`;
   if (!kind.statuses.some((status) => status.code === next.status)) return "Choose a valid status.";
   for (const field of kind.fields) {
     const value = next.fields[field.key] ?? "";

@@ -371,7 +371,7 @@ function NewIncidentDialog({ open, onOpenChange, onCreate }: { open: boolean; on
           if(!site)return;
           setSaving(true);
           try {
-          const ref = dataSource === "api" ? await services.references.allocate("INC") : nextRef(`INC-${site.code}-${new Date().getFullYear()}`);
+          const ref = dataSource === "api" ? await services.references.allocate("INC", site.id) : nextRef(`INC-${site.code}-${new Date().getFullYear()}`);
           await onCreate({ id: ref, ref, category: cat, sub: D.incidentCategories[cat][0], title, priority: prio, siteId:site.id, zone, status: "open", state: "submitted", reportedAt: nowIso(), reportedBy: D.me.name, summary: title, assigned: [], linked: [], timeline: [{ at: nowIso(), text: "Created in Command", by: D.me.name }], discipline: disc });
           onOpenChange(false); setTitle(""); toast({ tone: "success", title: "Incident created", description: ref });
           } catch(error) {toast({tone:"critical",title:"Incident not created",description:error instanceof Error?error.message:"Please retry."});}

@@ -1,6 +1,7 @@
 import "server-only";
 import {notifyOrganization,pushUrgentMessage} from "./notifications";
 import { chatAction } from "./chat";
+import { brandAction } from "./brand";
 import {escalationKind} from "@/domain/escalation";
 import { randomBytes, createHash } from "node:crypto";
 import { accessAction } from "./secure-access";
@@ -23,6 +24,7 @@ import { documentSchema } from "@/domain/document";
 import { handoverEligibility } from "@/domain/handover";
 import { workspacePreferences } from "@/domain/admin";
 import { referencePrefixes, organisationCode, parseReference } from "@/domain/codes";
+import { looseReferencePattern } from "@/domain/brand";
 import { kindById, registerProblem, type RegisterRecord } from "@/domain/registers";
 
 const isSupervisorOrCommand = (ctx: Context) => can(ctx, "ops.supervise") || can(ctx, "command");
@@ -241,6 +243,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
   if (action === "session.bootstrap") return bootstrap(headers, organizationId);
   const ctx = await context(headers, organizationId);
   if (action.startsWith("chat.")) return chatAction(ctx, action, input);
+  if (action.startsWith("brand.")) return brandAction(ctx, action, input);
   switch (action) {
     case "settings.preferences":return {preferences:workspacePreferences(ctx.settings),officer:ctx.officer,sites:ctx.sites,organizationName:ctx.organization.name};
     case "session.currentOfficer": return ctx.officer;
@@ -264,10 +267,10 @@ export async function workspaceAction(headers: Headers, action: string, input: u
       const incident = incidentInput.parse(input);
       if(!ctx.settings.categories[incident.category])throw new HttpError(400,"Choose a configured incident category.");
       if (!ctx.sites.some((site) => site.id === incident.siteId)) throw new HttpError(403, "Choose a site in your organization.");
-      if (parseReference(incident.ref)) {
+      {
         const loose = ctx.db as unknown as { from(table: string): { select(cols: string): { eq(col: string, value: string): { eq(col: string, value: string): { maybeSingle(): Promise<{ data: { allocated_by: string } | null }> } } } } };
         const { data: registered } = await loose.from("record_registry").select("allocated_by").eq("organization_id", ctx.organization.id).eq("reference", incident.ref).maybeSingle();
-        if (!registered || registered.allocated_by !== ctx.user.id) throw new HttpError(400, "This reference was not issued to you. Create the incident again.");
+        if ((registered || parseReference(incident.ref)) && (!registered || registered.allocated_by !== ctx.user.id)) throw new HttpError(400, "This reference was not issued to you. Create the incident again.");
       }
       const value = { ...incident, reportedBy: ctx.officer.name, sync: "synced" };
       const { error } = await ctx.db.from("incidents").insert({
@@ -303,19 +306,23 @@ export async function workspaceAction(headers: Headers, action: string, input: u
     }
     case "references.allocate": {
       requireCapability(ctx,"ops.core");
-      const body=z.object({type:z.string().length(3)}).parse(input);
+      const body=z.object({type:z.string().length(3),siteId:z.uuid().optional()}).parse(input);
       if(!referencePrefixes.some((prefix)=>prefix.code===body.type))throw new HttpError(400,"Choose a supported record type.");
+      const refSite=body.siteId?ctx.sites.find((site)=>site.id===body.siteId):ctx.sites[0];
+      if(body.siteId&&!refSite)throw new HttpError(403,"Choose a site in your organization.");
       const loose=ctx.db as unknown as {rpc(name:string,args:Record<string,unknown>):Promise<{data:unknown;error:{message:string}|null}>};
-      const {data,error}=await loose.rpc("allocate_reference",{p_organization_id:ctx.organization.id,p_actor_id:ctx.user.id,p_type:body.type,p_org_code:organisationCode(ctx.organization.slug),p_year:new Date().getUTCFullYear()});
+      const {data,error}=await loose.rpc("allocate_reference_v2",{p_organization_id:ctx.organization.id,p_actor_id:ctx.user.id,p_type:body.type,p_default_org_code:organisationCode(ctx.organization.slug),p_year:new Date().getUTCFullYear(),p_site_code:refSite?.code??null});
       if(error||typeof data!=="string")throw new HttpError(409,"A reference could not be allocated. Retry.");
       await audit(ctx,"Reference allocated",body.type,data);
       return data;
     }
     case "links.add": {
       requireCapability(ctx,"ops.core");
-      const body=z.object({from:z.string().max(40),to:z.string().max(40),relation:z.string().regex(/^[a-z-]{2,40}$/).default("related")}).parse(input);
-      const a=parseReference(body.from),b=parseReference(body.to);
-      if(!a||!b)throw new HttpError(400,"Both records need a valid Opero reference.");
+      const body=z.object({from:z.string().max(60),to:z.string().max(60),relation:z.string().regex(/^[a-z-]{2,40}$/).default("related")}).parse(input);
+      if(!looseReferencePattern.test(body.from)||!looseReferencePattern.test(body.to))throw new HttpError(400,"Both records need a valid Opero reference.");
+      const registry=ctx.db as unknown as {from(table:string):{select(cols:string):{eq(col:string,value:string):{in(col:string,values:string[]):Promise<{data:{reference:string}[]|null}>}}}};
+      const {data:known}=await registry.from("record_registry").select("reference").eq("organization_id",ctx.organization.id).in("reference",[body.from,body.to]);
+      if(![body.from,body.to].every((reference)=>known?.some((row)=>row.reference===reference)))throw new HttpError(400,"Both references must be Opero references issued to your organization.");
       const loose=ctx.db as unknown as {from(table:string):{insert(row:Record<string,unknown>):Promise<{error:{code?:string;message:string}|null}>}};
       const {error}=await loose.from("record_links").insert({organization_id:ctx.organization.id,from_reference:body.from,to_reference:body.to,relation:body.relation,created_by:ctx.user.id});
       if(error&&error.code!=="23505")throw new HttpError(409,"The link could not be saved.");
@@ -324,8 +331,8 @@ export async function workspaceAction(headers: Headers, action: string, input: u
     }
     case "links.list": {
       requireCapability(ctx,"ops.core");
-      const body=z.object({reference:z.string().max(40)}).parse(input);
-      if(!parseReference(body.reference))throw new HttpError(400,"Enter a valid Opero reference.");
+      const body=z.object({reference:z.string().max(60)}).parse(input);
+      if(!looseReferencePattern.test(body.reference))throw new HttpError(400,"Enter a valid Opero reference.");
       const loose=ctx.db as unknown as {from(table:string):{select(cols:string):{eq(col:string,value:string):{or(filter:string):{limit(count:number):Promise<{data:Record<string,string>[]|null;error:{message:string}|null}>}}}}};
       const {data,error}=await loose.from("record_links").select("from_reference,to_reference,relation,created_at").eq("organization_id",ctx.organization.id).or(`from_reference.eq.${body.reference},to_reference.eq.${body.reference}`).limit(200);
       if(error)throw new HttpError(409,"Links could not be loaded.");

@@ -1,4 +1,5 @@
 "use client";
+import { brandPdfOptions } from "../documents/brand-pdf";
 import { nameOfKey } from "./people";
 import * as React from "react";
 import { Clock, Download, FileText, ShieldCheck, TriangleAlert, Users } from "lucide-react";
@@ -49,9 +50,9 @@ export function ResponseReport() {
       const lines = [`Period: ${label}, to ${stamp(new Date(to).toISOString())}`, "", `Requests that needed a response: ${total.total}`, `Answered: ${total.answered} (${pct(total.answered, total.total)})`, `Unanswered: ${total.unanswered}`, `Answered within target: ${total.withinTarget} of ${total.timed} timed (${pct(total.withinTarget, total.timed)})`, `Median first response: ${time(total.medianSec)}`, `90th percentile: ${time(total.p90Sec)}`, `Fastest: ${time(total.fastestSec)}`, "",
         "Targets for first response: " + (Object.keys(kindLabels) as EscalationKind[]).map((kind) => `${kindLabels[kind]} ${formatElapsed(escalationSteps[kind][0])}`).join(", "), "", "By type", ...kinds.map((item) => `  ${kindLabels[item.kind]}: ${item.total} sent, ${pct(item.answered, item.total)} answered, median ${time(item.medianSec)}, within target ${pct(item.withinTarget, item.timed)}`), "", "By channel", ...byChannel.map((item) => `  ${item.name}: ${item.total} sent, ${pct(item.answered, item.total)} answered, median ${time(item.medianSec)}, within target ${pct(item.withinTarget, item.timed)}`), "",
         untimed ? `${untimed} older acknowledgement${untimed === 1 ? " has" : "s have"} no recorded time and are left out of the timings.` : "", "Times are measured from when a message was sent to the first acknowledgement by someone other than the sender. Every figure is calculated from the stored message record."].filter((line, index, all) => line !== "" || all[index - 1] !== "");
-      const [{ createDocumentPdf }, font, logo] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff"), fetch(s.preferences?.branding.logo || "/brand/opero-wordmark.png")]);
-      if (!font.ok || !logo.ok) throw new Error("The document font or logo could not be loaded.");
-      const bytes = await createDocumentPdf({ title: "Communications response report", reference: "RESP-" + new Date().toISOString().slice(0, 10), status: "report", updatedAt: new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(D.me.name), content: pdfSafe(lines.join("\n")), organizationName: pdfSafe(D.ORG.name), logoPng: new Uint8Array(await logo.arrayBuffer()), accent: s.preferences?.branding.accent }, new Uint8Array(await font.arrayBuffer()));
+      const [{ createDocumentPdf }, font] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff")]);
+      if (!font.ok) throw new Error("The document font could not be loaded.");
+      const bytes = await createDocumentPdf({ title: "Communications response report", reference: "RESP-" + new Date().toISOString().slice(0, 10), status: "report", updatedAt: new Date().toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(D.me.name), content: pdfSafe(lines.join("\n")), ...(await brandPdfOptions({ logoUrl: s.preferences?.branding.logo || "/brand/opero-wordmark.png", accent: s.preferences?.branding.accent, organizationName: pdfSafe(D.ORG.name) })) }, new Uint8Array(await font.arrayBuffer()));
       saveBlob(bytes, `response-report-${days}d.pdf`, "application/pdf");
       s.log("Response report exported", label, `${rows.length} messages`);
     } catch (error) { toast({ tone: "critical", title: "Report not created", description: error instanceof Error ? error.message : "Try again." }); }
