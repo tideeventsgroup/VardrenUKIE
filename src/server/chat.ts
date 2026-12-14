@@ -29,7 +29,7 @@ function ensureEnabled(ctx: Context) {
 async function staffReader(ctx: Context, channel: ChatChannelRow): Promise<StaffReader & { memberRole?: string }> {
   let isMember = false, memberRole: string | undefined;
   if (channel.access === "members") {
-    const { data, error } = await dbOf(ctx).from("chat_members").select("role").eq("channel_id", channel.id).eq("user_id", ctx.user.id).is("left_at", null).maybeSingle();
+    const { data, error } = await dbOf(ctx).from("chat_members").select("role").eq("organization_id", ctx.organization.id).eq("channel_id", channel.id).eq("user_id", ctx.user.id).is("left_at", null).maybeSingle();
     fail(error);
     isMember = Boolean(data); memberRole = data?.role;
   }
@@ -52,7 +52,7 @@ const leadRoles = ["admin", "supervisor", "controller"];
 export async function audienceOf(db: Db, organizationId: string, channel: ChatChannelRow): Promise<string[]> {
   const out = new Set<string>();
   if (channel.access === "members") {
-    const { data, error } = await db.from("chat_members").select("user_id").eq("channel_id", channel.id).eq("member_kind", "staff").is("left_at", null);
+    const { data, error } = await db.from("chat_members").select("user_id").eq("organization_id", organizationId).eq("channel_id", channel.id).eq("member_kind", "staff").is("left_at", null);
     fail(error);
     for (const row of (data ?? []) as { user_id: string }[]) out.add(row.user_id);
     if (channel.kind !== "client") return [...out];
@@ -67,8 +67,8 @@ export async function audienceOf(db: Db, organizationId: string, channel: ChatCh
   return [...out];
 }
 
-export async function clientAudienceOf(db: Db, channelId: string): Promise<string[]> {
-  const { data, error } = await db.from("chat_members").select("client_id").eq("channel_id", channelId).eq("member_kind", "client").is("left_at", null);
+export async function clientAudienceOf(db: Db, organizationId: string, channelId: string): Promise<string[]> {
+  const { data, error } = await db.from("chat_members").select("client_id").eq("organization_id", organizationId).eq("channel_id", channelId).eq("member_kind", "client").is("left_at", null);
   fail(error);
   return ((data ?? []) as { client_id: string }[]).map((row) => row.client_id);
 }
@@ -76,7 +76,7 @@ export async function clientAudienceOf(db: Db, channelId: string): Promise<strin
 export async function notifyChannel(db: Db, organizationId: string, channel: ChatChannelRow, payload: { c: string; s: number; m?: string }, clientsToo: boolean) {
   try {
     const targets: Target[] = (await audienceOf(db, organizationId, channel)).map((userId) => ({ kind: "staff", id: userId }));
-    if (clientsToo) for (const clientId of await clientAudienceOf(db, channel.id)) targets.push({ kind: "client", id: clientId });
+    if (clientsToo) for (const clientId of await clientAudienceOf(db, channel.organization_id, channel.id)) targets.push({ kind: "client", id: clientId });
     await sendSignal(organizationId, targets, payload);
   } catch (error) { console.error("Chat signal failed", error instanceof Error ? error.message : "Unknown error"); }
 }
@@ -85,10 +85,10 @@ const audience = (ctx: Context, channel: ChatChannelRow) => audienceOf(dbOf(ctx)
 
 async function advanceRead(ctx: Context, channelId: string, seq: number) {
   const db = dbOf(ctx);
-  const { data, error } = await db.from("chat_reads").update({ read_seq: seq, updated_at: new Date().toISOString() }).eq("channel_id", channelId).eq("user_id", ctx.user.id).lt("read_seq", seq).select("read_seq");
+  const { data, error } = await db.from("chat_reads").update({ read_seq: seq, updated_at: new Date().toISOString() }).eq("organization_id", ctx.organization.id).eq("channel_id", channelId).eq("user_id", ctx.user.id).lt("read_seq", seq).select("read_seq");
   fail(error);
   if ((data ?? []).length) return;
-  const { error: insertError } = await db.from("chat_reads").insert({ channel_id: channelId, member_kind: "staff", user_id: ctx.user.id, read_seq: seq });
+  const { error: insertError } = await db.from("chat_reads").insert({ organization_id: ctx.organization.id, channel_id: channelId, member_kind: "staff", user_id: ctx.user.id, read_seq: seq });
   if (insertError && !/duplicate|unique/i.test(insertError.message)) fail(insertError);
 }
 
@@ -96,15 +96,16 @@ async function advanceRead(ctx: Context, channelId: string, seq: number) {
 export async function presentRows(db: Db, viewer: { kind: "staff" | "client"; id: string }, rows: MessageRow[]) {
   const staff = viewer.kind === "staff";
   const ids = rows.map((row) => row.id);
+  const orgId = rows[0]?.organization_id ?? "";
   const userIds = staff ? [...new Set(rows.flatMap((row) => [row.sender_user_id, ...row.mentions]).filter((value): value is string => Boolean(value)))] : [];
   const clientIds = [...new Set(rows.map((row) => row.sender_client_id).filter((value): value is string => Boolean(value)))];
   const empty = { data: [], error: null };
   const [people, clients, edits, reactions, pins] = await Promise.all([
     userIds.length ? db.from("profiles").select("id,full_name").in("id", userIds) : empty,
-    clientIds.length ? db.from("chat_clients").select("id,name").in("id", clientIds) : empty,
-    ids.length ? db.from("chat_message_revisions").select("message_id,revision,body").eq("change", "edit").in("message_id", ids).order("revision", { ascending: false }) : empty,
-    staff && ids.length ? db.from("chat_reactions").select("message_id,user_id,emoji").is("removed_at", null).in("message_id", ids) : empty,
-    ids.length ? db.from("chat_pins").select("message_id").is("unpinned_at", null).in("message_id", ids) : empty,
+    clientIds.length ? db.from("chat_clients").select("id,name").eq("organization_id", orgId).in("id", clientIds) : empty,
+    ids.length ? db.from("chat_message_revisions").select("message_id,revision,body").eq("organization_id", orgId).eq("change", "edit").in("message_id", ids).order("revision", { ascending: false }) : empty,
+    staff && ids.length ? db.from("chat_reactions").select("message_id,user_id,emoji").eq("organization_id", orgId).is("removed_at", null).in("message_id", ids) : empty,
+    ids.length ? db.from("chat_pins").select("message_id").eq("organization_id", orgId).is("unpinned_at", null).in("message_id", ids) : empty,
   ]) as { data: Record<string, string>[] | null; error: { message: string } | null }[];
   for (const part of [people, clients, edits, reactions, pins]) fail(part.error);
   const names = new Map((people.data ?? []).map((row) => [row.id, row.full_name]));
@@ -149,12 +150,12 @@ async function openMembersChannel(ctx: Context, spec: { reference: string; kind:
       channelId = (again as { id: string }).id;
     } else {
       channelId = (created as { id: string }).id;
-      const { error: memberError } = await db.from("chat_members").insert(spec.members.map((userId) => ({ channel_id: channelId, member_kind: "staff", user_id: userId, role: "member", notify: true })));
+      const { error: memberError } = await db.from("chat_members").insert(spec.members.map((userId) => ({ organization_id: ctx.organization.id, channel_id: channelId, member_kind: "staff", user_id: userId, role: "member", notify: true })));
       fail(memberError);
       await audit(ctx, spec.audit, "channel", channelId);
     }
   }
-  const mine = await db.from("chat_members").select("user_id").eq("channel_id", channelId).eq("user_id", ctx.user.id).is("left_at", null).maybeSingle();
+  const mine = await db.from("chat_members").select("user_id").eq("organization_id", ctx.organization.id).eq("channel_id", channelId).eq("user_id", ctx.user.id).is("left_at", null).maybeSingle();
   if (!(mine as { data: unknown }).data) throw new HttpError(409, "This conversation belongs to someone else.");
   return channelId;
 }
@@ -245,7 +246,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       requireLead(ctx);
       const { data, error } = await db.from("chat_clients").select("id,name,site_ids,expires_at,revoked_at,created_at").eq("organization_id", ctx.organization.id).order("created_at", { ascending: false });
       fail(error);
-      const { data: channels, error: channelError } = await db.from("chat_members").select("channel_id,client_id").eq("member_kind", "client").is("left_at", null);
+      const { data: channels, error: channelError } = await db.from("chat_members").select("channel_id,client_id").eq("organization_id", ctx.organization.id).eq("member_kind", "client").is("left_at", null);
       fail(channelError);
       const channelOf = new Map(((channels ?? []) as { channel_id: string; client_id: string }[]).map((row) => [row.client_id, row.channel_id]));
       return ((data ?? []) as { id: string; name: string; site_ids: string[]; expires_at: string | null; revoked_at: string | null; created_at: string }[]).map((row) => ({
@@ -267,7 +268,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const { data: channel, error: channelError } = await db.from("chat_channels").insert({ organization_id: ctx.organization.id, kind: "client", access: "members", posting: "all", name: body.name, restricted: false, created_by: ctx.user.id }).select("id").maybeSingle();
       fail(channelError, "The client channel could not be created. Try again.");
       const channelId = (channel as { id: string }).id;
-      const { error: memberError } = await db.from("chat_members").insert({ channel_id: channelId, member_kind: "client", client_id: clientId, role: "member", notify: true });
+      const { error: memberError } = await db.from("chat_members").insert({ organization_id: ctx.organization.id, channel_id: channelId, member_kind: "client", client_id: clientId, role: "member", notify: true });
       fail(memberError);
       await audit(ctx, "Client chat link issued", "client", clientId);
       return { clientId, channelId, token, expires };
@@ -304,7 +305,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       requireLead(ctx);
       const body = z.object({ channelId: id, on: z.boolean() }).parse(input);
       const { channel } = await readableChannel(ctx, body.channelId);
-      const { error } = await db.from("chat_channels").update({ legal_hold: body.on }).eq("id", channel.id);
+      const { error } = await db.from("chat_channels").update({ legal_hold: body.on }).eq("organization_id", ctx.organization.id).eq("id", channel.id);
       fail(error);
       await audit(ctx, body.on ? "Channel placed on hold" : "Channel hold released", "channel", channel.id);
       return null;
@@ -322,7 +323,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       await requireStepUp(ctx.user.id, ctx.sessionId);
       const body = z.object({ channelId: id }).parse(input);
       const { channel } = await readableChannel(ctx, body.channelId);
-      const { data, error } = await db.from("chat_messages").select("*").eq("channel_id", channel.id).order("seq", { ascending: true }).limit(20000);
+      const { data, error } = await db.from("chat_messages").select("*").eq("organization_id", ctx.organization.id).eq("channel_id", channel.id).order("seq", { ascending: true }).limit(20000);
       fail(error);
       const rows = (data ?? []) as MessageRow[];
       const chain = await verifyChain(db, channel);
@@ -334,8 +335,8 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
     case "chat.channels": {
       const [{ data: channels, error }, { data: memberships, error: memberError }, { data: reads, error: readError }] = await Promise.all([
         db.from("chat_channels").select("*").eq("organization_id", ctx.organization.id).is("archived_at", null).order("created_at"),
-        db.from("chat_members").select("channel_id,role").eq("user_id", ctx.user.id).is("left_at", null),
-        db.from("chat_reads").select("channel_id,read_seq").eq("user_id", ctx.user.id),
+        db.from("chat_members").select("channel_id,role").eq("organization_id", ctx.organization.id).eq("user_id", ctx.user.id).is("left_at", null),
+        db.from("chat_reads").select("channel_id,read_seq").eq("organization_id", ctx.organization.id).eq("user_id", ctx.user.id),
       ]);
       fail(error); fail(memberError); fail(readError);
       const memberOf = new Map(((memberships ?? []) as { channel_id: string; role: string }[]).map((row) => [row.channel_id, row.role]));
@@ -344,7 +345,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const directIds = ((channels ?? []) as ChatChannelRow[]).filter((channel) => channel.kind === "direct" && memberOf.has(channel.id)).map((channel) => channel.id);
       const peerName = new Map<string, string>();
       if (directIds.length) {
-        const { data: peers, error: peerError } = await db.from("chat_members").select("channel_id,user_id").in("channel_id", directIds).neq("user_id", ctx.user.id);
+        const { data: peers, error: peerError } = await db.from("chat_members").select("channel_id,user_id").eq("organization_id", ctx.organization.id).in("channel_id", directIds).neq("user_id", ctx.user.id);
         fail(peerError);
         const userIds = [...new Set(((peers ?? []) as { user_id: string }[]).map((row) => row.user_id))];
         const { data: profiles, error: profileError } = userIds.length ? await db.from("profiles").select("id,full_name").in("id", userIds) : { data: [], error: null };
@@ -367,7 +368,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
     case "chat.since": {
       const body = z.object({ channelId: id, afterSeq: z.number().int().min(0).optional(), beforeSeq: z.number().int().min(1).optional(), limit: z.number().int().min(1).max(200).default(100) }).parse(input);
       const { channel } = await readableChannel(ctx, body.channelId);
-      let query = db.from("chat_messages").select("*").eq("channel_id", channel.id);
+      let query = db.from("chat_messages").select("*").eq("organization_id", ctx.organization.id).eq("channel_id", channel.id);
       const forward = body.afterSeq !== undefined;
       if (forward) query = query.gt("seq", body.afterSeq).order("seq", { ascending: true });
       else query = (body.beforeSeq ? query.lt("seq", body.beforeSeq) : query).order("seq", { ascending: false });
@@ -436,7 +437,7 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const body = z.object({ messageId: id, emoji: z.string().min(1).max(16), on: z.boolean() }).parse(input);
       const { message, channel } = await requireMessage(ctx, body.messageId);
       if (message.withdrawn_at) throw new HttpError(409, "This message was withdrawn.");
-      const { error } = await db.from("chat_reactions").upsert({ message_id: message.id, user_id: ctx.user.id, emoji: body.emoji, created_at: new Date().toISOString(), removed_at: body.on ? null : new Date().toISOString() }, { onConflict: "message_id,user_id,emoji" });
+      const { error } = await db.from("chat_reactions").upsert({ organization_id: ctx.organization.id, message_id: message.id, user_id: ctx.user.id, emoji: body.emoji, created_at: new Date().toISOString(), removed_at: body.on ? null : new Date().toISOString() }, { onConflict: "message_id,user_id,emoji" });
       fail(error);
       await notify(ctx, channel, { c: channel.id, s: channel.last_seq, m: message.id }, { clientsToo: false });
       return null;
@@ -447,13 +448,13 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const { message, channel } = await requireMessage(ctx, body.messageId);
       if (message.sender_user_id !== ctx.user.id) throw new HttpError(403, "You can only edit your own messages.");
       if (message.kind !== "message" || message.file || message.withdrawn_at) throw new HttpError(409, "This message cannot be edited.");
-      const { data: last, error: lastError } = await db.from("chat_message_revisions").select("revision").eq("message_id", message.id).order("revision", { ascending: false }).limit(1);
+      const { data: last, error: lastError } = await db.from("chat_message_revisions").select("revision").eq("organization_id", ctx.organization.id).eq("message_id", message.id).order("revision", { ascending: false }).limit(1);
       fail(lastError);
       const revision = ((last ?? [])[0]?.revision ?? 0) + 1;
       const now = new Date().toISOString();
-      const { error } = await db.from("chat_message_revisions").insert({ message_id: message.id, revision, change: "edit", body: body.body, changed_by: ctx.user.id, changed_at: now });
+      const { error } = await db.from("chat_message_revisions").insert({ organization_id: ctx.organization.id, message_id: message.id, revision, change: "edit", body: body.body, changed_by: ctx.user.id, changed_at: now });
       fail(error, "The edit could not be saved. Try again.");
-      const { error: updateError } = await db.from("chat_messages").update({ edited_at: now, edit_count: revision }).eq("id", message.id);
+      const { error: updateError } = await db.from("chat_messages").update({ edited_at: now, edit_count: revision }).eq("organization_id", ctx.organization.id).eq("id", message.id);
       fail(updateError);
       await audit(ctx, "Message edited", "message", message.id);
       await notify(ctx, channel, { c: channel.id, s: channel.last_seq, m: message.id }, { clientsToo: message.visibility === "shared" });
@@ -465,12 +466,12 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const { message, channel } = await requireMessage(ctx, body.messageId);
       if (message.sender_user_id !== ctx.user.id) throw new HttpError(403, "You can only withdraw your own messages.");
       if (message.kind === "alert" || message.withdrawn_at) throw new HttpError(409, "This message stays on the record.");
-      const { data: last, error: lastError } = await db.from("chat_message_revisions").select("revision").eq("message_id", message.id).order("revision", { ascending: false }).limit(1);
+      const { data: last, error: lastError } = await db.from("chat_message_revisions").select("revision").eq("organization_id", ctx.organization.id).eq("message_id", message.id).order("revision", { ascending: false }).limit(1);
       fail(lastError);
       const now = new Date().toISOString();
-      const { error } = await db.from("chat_message_revisions").insert({ message_id: message.id, revision: ((last ?? [])[0]?.revision ?? 0) + 1, change: "withdraw", body: null, changed_by: ctx.user.id, changed_at: now });
+      const { error } = await db.from("chat_message_revisions").insert({ organization_id: ctx.organization.id, message_id: message.id, revision: ((last ?? [])[0]?.revision ?? 0) + 1, change: "withdraw", body: null, changed_by: ctx.user.id, changed_at: now });
       fail(error);
-      const { error: updateError } = await db.from("chat_messages").update({ withdrawn_at: now }).eq("id", message.id);
+      const { error: updateError } = await db.from("chat_messages").update({ withdrawn_at: now }).eq("organization_id", ctx.organization.id).eq("id", message.id);
       fail(updateError);
       await audit(ctx, "Message withdrawn", "message", message.id);
       await notify(ctx, channel, { c: channel.id, s: channel.last_seq, m: message.id }, { clientsToo: message.visibility === "shared" });
@@ -482,11 +483,11 @@ export async function chatAction(ctx: Context, action: string, input: unknown): 
       const body = z.object({ messageId: id, on: z.boolean() }).parse(input);
       const { message, channel } = await requireMessage(ctx, body.messageId);
       if (action === "chat.pin") {
-        const { error } = await db.from("chat_pins").upsert({ channel_id: channel.id, message_id: message.id, pinned_by: ctx.user.id, pinned_at: new Date().toISOString(), unpinned_at: body.on ? null : new Date().toISOString() }, { onConflict: "channel_id,message_id" });
+        const { error } = await db.from("chat_pins").upsert({ organization_id: ctx.organization.id, channel_id: channel.id, message_id: message.id, pinned_by: ctx.user.id, pinned_at: new Date().toISOString(), unpinned_at: body.on ? null : new Date().toISOString() }, { onConflict: "channel_id,message_id" });
         fail(error);
       } else {
         if (message.sender_kind === "client") throw new HttpError(409, "Client messages are always visible to the client.");
-        const { error } = await db.from("chat_messages").update({ visibility: body.on ? "shared" : "internal" }).eq("id", message.id);
+        const { error } = await db.from("chat_messages").update({ visibility: body.on ? "shared" : "internal" }).eq("organization_id", ctx.organization.id).eq("id", message.id);
         fail(error);
       }
       await audit(ctx, action === "chat.pin" ? (body.on ? "Message pinned" : "Message unpinned") : (body.on ? "Message shared with client" : "Message unshared"), "message", message.id);

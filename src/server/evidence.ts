@@ -106,12 +106,14 @@ export async function evidenceAction(ctx: Context, action: string, input: unknow
     case "evidence.recordAction": await custody(ctx,item,"Officer note: " + z.string().min(2).max(2000).parse(body.action)); return null;
     case "evidence.previewUrl": {
       if (!item.storage_path) throw new HttpError(404,"This item has no uploaded file.");
+      if (!item.storage_path.startsWith(ctx.organization.id + "/") || item.storage_path.includes("..")) throw new HttpError(404,"This item has no uploaded file.");
       const {data,error}=await ctx.db.storage.from("opero-evidence").createSignedUrl(item.storage_path,300);
       if (error || !data) throw new Error("Could not open the evidence file.");
       await custody(ctx,item,"Original file opened"); return data.signedUrl;
     }
     case "evidence.verifyIntegrity": {
       if (!item.storage_path || !item.sha256) throw new HttpError(404,"No original file and hash are available.");
+      if (!item.storage_path.startsWith(ctx.organization.id + "/") || item.storage_path.includes("..")) throw new HttpError(404,"No original file and hash are available.");
       const {data,error}=await ctx.db.storage.from("opero-evidence").download(item.storage_path);
       if (error || !data) throw new Error("Could not download the original file for verification.");
       const hash=createHash("sha256").update(Buffer.from(await data.arrayBuffer())).digest("hex");
