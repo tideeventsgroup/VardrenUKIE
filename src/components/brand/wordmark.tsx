@@ -42,3 +42,9 @@ export function Wordmark({
   if (tone === "auto") return text("text-fg");
   return text(tone === "reverse" ? "text-white" : "text-[#19191D]");
 }
+
+export function PoweredByVardren({ className }: { className?: string }) {
+  const brand = useBrand();
+  if (!brand || (!brand.appName && !brand.logos.light && !brand.logos.dark) || !brand.showPoweredByVardren) return null;
+  return <p className={cn("text-2xs text-fg-muted", className)}>Powered by Vardren</p>;
+}
