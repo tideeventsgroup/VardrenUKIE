@@ -1,22 +1,26 @@
 "use client";
 import { useBrand } from "@/lib/brand-store";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
+/** Width over height of the supplied Vardren artwork. */
+const RATIO = 2141 / 753;
+
 /**
- * Vardren wordmark, set in Geist with a Vardren-purple full stop.
+ * Official Vardren wordmark. Supplied artwork, never redrawn.
  * `tone="reverse"` uses the white variant for navy/dark surfaces
- * (white letters, purple dot unchanged).
+ * (white lettering; the gradient V and full stop are unchanged).
  */
 export function Wordmark({
   height = 24,
   tone = "default",
   className,
+  priority,
   tenant = false,
 }: {
   height?: number;
   tone?: "default" | "reverse" | "auto";
   className?: string;
-  /** Accepted for compatibility; text needs no preloading. */
   priority?: boolean;
   /** Application surfaces pass tenant to show the organisation's own brand. Marketing and design-system pages never do. */
   tenant?: boolean;
@@ -34,13 +38,16 @@ export function Wordmark({
     }
     return <span className={cn("font-semibold tracking-tight", tone === "reverse" ? "text-white" : "text-fg", className)} style={{ fontSize: Math.max(14, Math.round(height * 0.9)), lineHeight: 1 }}>{brand.appName}</span>;
   }
-  const text = (extra: string) => (
-    <span aria-label="Vardren" role="img" className={cn("inline-flex items-baseline font-semibold tracking-tight", extra, className)} style={{ fontFamily: "'Geist Variable', 'Geist', ui-sans-serif, sans-serif", fontSize: Math.round(height * 0.95), lineHeight: 1, height }}>
-      vardren<span style={{ color: "#635BDF" }}>.</span>
-    </span>
-  );
-  if (tone === "auto") return text("text-fg");
-  return text(tone === "reverse" ? "text-white" : "text-[#19191D]");
+  const width = Math.round(height * RATIO);
+  if (tone === "auto") {
+    return (
+      <span className={cn("inline-flex", className)} style={{ height }}>
+        <Image src="/brand/vardren-wordmark.png" alt="Vardren" width={width} height={height} priority={priority} className="dark:hidden" />
+        <Image src="/brand/vardren-wordmark-reverse.png" alt="Vardren" width={width} height={height} priority={priority} className="hidden dark:block" />
+      </span>
+    );
+  }
+  return <Image src={tone === "reverse" ? "/brand/vardren-wordmark-reverse.png" : "/brand/vardren-wordmark.png"} alt="Vardren" width={width} height={height} priority={priority} className={className} />;
 }
 
 export function PoweredByVardren({ className }: { className?: string }) {
