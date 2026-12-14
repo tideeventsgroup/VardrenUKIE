@@ -183,7 +183,7 @@ async function create(ctx: Context, raw: unknown) {
   const { data: row, error } = await db.from("suite_records").insert({ organization_id: ctx.organization.id, collection: col.id, reference, status: col.initial, sensitivity: col.sensitivity, employee_id: employeeId, site_id: siteId, owner_id: ctx.user.id, created_by: ctx.user.id, data }).select("*").single();
   fail(error);
   await snapshot(ctx, row as RecordRow, "Created");
-  await audit(ctx, `${col.label} created`, `suite:${col.id}`, reference);
+  await audit(ctx, `${col.label} created`, `suite:${col.id}`, String(reference));
   return payload(col, row as RecordRow);
 }
 
@@ -422,8 +422,8 @@ async function assertManager(ctx: Context, managerId: string | null, selfId: str
   let cursor: string | null = managerId;
   for (let depth = 0; cursor && depth < 30; depth += 1) {
     if (cursor === selfId) throw new HttpError(400, "That would make the reporting line loop back on itself.");
-    const { data } = await dbOf(ctx).from("employees").select("line_manager_id").eq("organization_id", ctx.organization.id).eq("id", cursor).maybeSingle();
-    cursor = (data?.line_manager_id as string | null | undefined) ?? null;
+    const { data: parent }: { data: { line_manager_id: string | null } | null } = await dbOf(ctx).from("employees").select("line_manager_id").eq("organization_id", ctx.organization.id).eq("id", cursor).maybeSingle();
+    cursor = parent?.line_manager_id ?? null;
   }
 }
 
