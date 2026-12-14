@@ -1,0 +1,18 @@
+/**
+ * A company's own address: /<company-name>. The company comes from the address alone, never from anything the browser remembers,
+ * so two companies can never share a page, a brand or a sign-in. Everything that is not a company is reserved here.
+ */
+export const reservedAddresses = new Set([
+  "api", "auth", "client", "invite", "design-system", "prototype", "statement", "contact", "platform", "security", "app", "admin", "login", "signin", "sign-in",
+  "signup", "sign-up", "logout", "www", "help", "support", "status", "docs", "blog", "pricing", "about", "legal", "privacy", "terms", "static", "assets", "_next", "o", "opero",
+]);
+const pattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const isCompanyAddress = (value: string | null | undefined): value is string => !!value && value.length >= 2 && value.length <= 63 && pattern.test(value) && !reservedAddresses.has(value);
+
+/** The company named by a page address: /<company> (or /<company>/...), otherwise the explicit ?org= link used by older links. */
+export function companyFromLocation(pathname: string, search: string): string | null {
+  const first = pathname.split("/").filter(Boolean)[0] ?? "";
+  if (isCompanyAddress(first)) return first;
+  const param = new URLSearchParams(search).get("org");
+  return isCompanyAddress(param) ? param : null;
+}

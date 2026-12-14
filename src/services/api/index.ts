@@ -3,6 +3,7 @@ import { requestStepUp } from "@/lib/step-up";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
 import { clearSignedInBrand } from "@/lib/brand-store";
+import { companyFromLocation } from "@/domain/tenant-address";
 import { directUploadThreshold, stageFile } from "@/lib/staged-upload";
 
 /** Sends a file as multipart when small, or via direct storage upload when too big for a function body. */
@@ -50,6 +51,13 @@ export const accessCall = <T,>(action: "access.status" | "access.setPin" | "acce
 async function finishSignIn(email: string, organizationId?: string): Promise<WorkspaceSession> {
   const organizations = await rpc<{ id: string; name: string; slug: string }[]>("session.organizations");
   let chosen = organizationId ?? (organizations.length === 1 ? organizations[0].id : undefined);
+  // On a company address (/acme) the workspace is that company and nothing else: no picker, and no silent fallback to another company.
+  const company = typeof window === "undefined" ? null : companyFromLocation(window.location.pathname, window.location.search);
+  if (company && organizations.length) {
+    const match = organizations.find((item) => item.slug === company);
+    if (!match) throw new Error("This account does not have access to that company.");
+    chosen = match.id;
+  }
   const raw = localStorage.getItem("opero.pending-organization-setup");
   if (!organizations.length && raw) {
     let setup: { email: string; name: string; slug: string; siteName: string; siteCode: string };

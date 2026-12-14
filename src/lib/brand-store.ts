@@ -21,7 +21,7 @@ const safe = <T,>(fn: () => T, fallback: T): T => { try { return fn(); } catch {
 export function setBrand(brand: PublicBrand | null, slug: string | null) {
   signedInSlug = slug;
   state = { brand, slug };
-  if (slug) safe(() => { if (brand) localStorage.setItem(cacheKey(slug), JSON.stringify(brand)); else localStorage.removeItem(cacheKey(slug)); localStorage.setItem("opero.brand.org", slug); }, undefined);
+  if (slug) safe(() => { if (brand) localStorage.setItem(cacheKey(slug), JSON.stringify(brand)); else localStorage.removeItem(cacheKey(slug)); }, undefined);
   emit();
 }
 /** First paint: use the last brand this browser saw for the slug, then refresh from the server. */
@@ -38,7 +38,7 @@ export async function loadPublicBrand(slug: string) {
   const body = (await response.json()) as { brand: PublicBrand | null };
   if (signedInSlug) return; // a signed-in session already has its own organisation's brand; never overwrite it with another slug's
   state = { brand: body.brand, slug };
-  safe(() => { if (body.brand) localStorage.setItem(cacheKey(slug), JSON.stringify(body.brand)); else localStorage.removeItem(cacheKey(slug)); localStorage.setItem("opero.brand.org", slug); }, undefined);
+  safe(() => { if (body.brand) localStorage.setItem(cacheKey(slug), JSON.stringify(body.brand)); else localStorage.removeItem(cacheKey(slug)); }, undefined);
   emit();
 }
 /** Sign-out or switching organisation: forget the signed-in brand so the next person never sees the previous organisation's look. */
@@ -47,7 +47,6 @@ export function clearSignedInBrand() {
   state = { brand: null, slug: null };
   emit();
 }
-export const lastBrandSlug = () => safe(() => localStorage.getItem("opero.brand.org"), null);
 
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const useBrand = () => React.useSyncExternalStore(subscribe, () => state.brand, () => null);
