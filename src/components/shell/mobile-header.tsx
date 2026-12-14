@@ -23,10 +23,10 @@ export function MobileHeader({ site, connectivity, unread, officer, duty, onSite
   const ConnIcon = connectivity === "offline" ? WifiOff : connectivity === "syncing" ? RefreshCw : Wifi;
   const d = dutyLabel[duty];
   return (
-    <header className={cn("bg-nav pt-[env(safe-area-inset-top)] text-nav-foreground", className)}>
+    <header className={cn("glass border-b border-border pt-[env(safe-area-inset-top)] text-nav-foreground", className)}>
       <div className="flex h-12 items-center gap-2 px-3">
         {logo&&<img src={logo} alt="Organisation logo" className="max-h-7 max-w-16 object-contain"/>}
-        <Wordmark tenant tone="reverse" height={18} />
+        <Wordmark tenant tone="auto" height={18} />
         {organizationName&&<span className="truncate text-xs text-nav-muted">{organizationName}</span>}
         <div className="ml-auto flex items-center">
           <span
@@ -41,7 +41,7 @@ export function MobileHeader({ site, connectivity, unread, officer, duty, onSite
             {unread > 0 && <span className="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-bold">{unread > 9 ? "9+" : unread}</span>}
           </button>
           <button onClick={onProfile} className="relative ml-0.5 grid size-10 place-items-center rounded-md hover:bg-nav-hover" aria-label={`${officer}, ${d.label}`}>
-            <Avatar name={officer} size={30} className="bg-navy-700 text-white" />
+            <Avatar name={officer} size={30} className="bg-surface-hover text-fg" />
             <span className={cn("absolute bottom-1.5 right-1.5 size-2.5 rounded-full ring-2 ring-nav", d.dot)} />
           </button>
         </div>

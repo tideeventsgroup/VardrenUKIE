@@ -181,18 +181,19 @@ export function AuthFlow() {
 
   return (
     <div onClickCapture={()=>{authInteraction.current=true;}} onChangeCapture={()=>{authInteraction.current=true;}} className="grid h-full overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-navy p-10 text-white lg:flex">
-        <Wordmark tenant tone="reverse" height={36} />
+      <aside className="glow-top relative hidden flex-col justify-between overflow-hidden border-r border-border bg-background p-10 text-fg lg:flex">
+        <div aria-hidden className="grid-fade pointer-events-none absolute inset-0 opacity-70" />
+        <div className="relative z-10"><Wordmark tenant tone="auto" height={30} /></div>
         <div className="relative z-10 grid gap-4">
-          {loginBrand?.login.headline ? <p className="font-brand text-4xl font-extrabold leading-tight tracking-tight">{loginBrand.login.headline}</p> : <p className="font-brand text-4xl font-extrabold leading-tight tracking-tight">Empowering<br />the frontline.</p>}
-          <p className="max-w-sm text-nav-muted">{loginBrand?.login.message || "One platform for officers, stewards, responders and control rooms. Built for the shift, not the desk."}</p>
+          {loginBrand?.login.headline ? <p className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em] text-fg">{loginBrand.login.headline}</p> : <p className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em] text-fg">Empowering<br />the frontline.</p>}
+          <p className="max-w-sm text-fg-muted">{loginBrand?.login.message || "One platform for officers, stewards, responders and control rooms. Built for the shift, not the desk."}</p>
           <PoweredByOpero className="text-nav-muted" />
         </div>
         <div className="relative z-10 grid gap-2 text-sm text-nav-muted">
-          <p className="flex items-center gap-2"><ShieldCheck className="size-4 text-light-blue" /> Access is restricted to authorised personnel of your organisation.</p>
-          <p className="flex items-center gap-2"><Lock className="size-4 text-light-blue" /> Every sign-in is recorded. Records you view are audited.</p>
+          <p className="flex items-center gap-2"><ShieldCheck className="size-4 text-primary" /> Access is restricted to authorised personnel of your organisation.</p>
+          <p className="flex items-center gap-2"><Lock className="size-4 text-primary" /> Every sign-in is recorded. Records you view are audited.</p>
         </div>
-        <svg aria-hidden className="absolute -right-24 bottom-24 size-[420px] text-navy-700" viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="100" cy="100" r="42" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="142" cy="100" r="6" fill="#2563EB" /></svg>
+        <svg aria-hidden className="absolute -right-24 bottom-24 size-[420px] text-border-strong" viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="100" cy="100" r="42" fill="none" stroke="currentColor" strokeWidth="1" /><circle cx="142" cy="100" r="6" fill="#2563EB" /></svg>
       </aside>
 
       <main className="flex min-h-full flex-col bg-background">
@@ -205,7 +206,7 @@ export function AuthFlow() {
             <div className="grid gap-2">
               {(dataSource === "api" ? availableOrganizations.map((item) => ({ id: item.id, name: item.name, meta: item.slug })) : [{ id: "meridian", name: D.ORG.name, meta: "meridian.opero.app" }, { id: "harbour", name: "Harbour Point Facilities", meta: "harbourpoint.opero.app" }]).map((o) => (
                 <button key={o.id} onClick={() => setOrg(o.id)} className={cn("flex items-center gap-3 rounded-lg border p-3 text-left", org === o.id ? "border-primary bg-primary-subtle/50" : "border-border bg-surface")}>
-                  <span className="grid size-10 place-items-center rounded-md bg-navy font-brand text-sm font-extrabold text-white">{o.name[0]}</span>
+                  <span className="grid size-10 place-items-center rounded-md bg-primary text-sm font-semibold text-primary-foreground">{o.name[0]}</span>
                   <span className="flex-1"><span className="block text-sm font-semibold">{o.name}</span><span className="font-mono text-xs text-fg-muted">{o.meta}</span></span>
                   {org === o.id && <Check className="size-5 text-primary" />}
                 </button>

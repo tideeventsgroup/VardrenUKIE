@@ -108,3 +108,38 @@ test("a company's address decides its brand and its workspace; nothing remembere
   for (const folder of folders) assert.match(address, new RegExp(`"${folder}"`), `route /${folder} is not reserved`);
 });
 test("new organisations cannot take a reserved or invalid company address", () => { assert.match(readFileSync(join(root, "src/server/workspace.ts"), "utf8"), /isCompanyAddress\(body\.slug\)/); });
+
+test("the Platform Console is narrow: admin-only, step-up on every change, audited, counts only, and suspension is enforced", () => {
+  const platform = readFileSync(join(root, "src/server/platform.ts"), "utf8");
+  assert.match(platform, /PLATFORM_ADMIN_EMAILS/);
+  assert.match(platform, /throw new HttpError\(404, "Not found\."\)/);
+  assert.match(platform, /twoFactorEnabled/);
+  for (const action of ["createCompany", "setPlan", "suspend", "restore"]) {
+    const start = platform.indexOf(`case "platform.${action}"`);
+    const body = platform.slice(start, platform.indexOf("case ", start + 10));
+    assert.match(body, /await write\(\)/, `${action} must need a fresh PIN`);
+    assert.match(body, /await record\(db, admin/, `${action} must be audited`);
+  }
+  // It may count a company's data but never read its records, people or messages.
+  for (const table of ["incidents", "chat_messages", "notebook_entries", "evidence_items", "profiles", "form_submissions"]) assert.doesNotMatch(platform, new RegExp(`from\\("${table}"\\)`), table);
+  const sql = readFileSync(join(root, "supabase/migrations/20261214030000_platform_console.sql"), "utf8");
+  assert.match(sql, /platform_audit_immutable/);
+  assert.doesNotMatch(sql, /grant [^;]*to (anon|authenticated|public)/i);
+  const context = readFileSync(join(root, "src/server/context.ts"), "utf8");
+  assert.match(context, /organization\.suspended_at\) throw new HttpError\(403/);
+  assert.match(readFileSync(join(root, "src/app/api/client-chat/route.ts"), "utf8"), /suspended_at/);
+  assert.match(readFileSync(join(root, "src/domain/tenant-address.ts"), "utf8"), /"platform"/);
+});
+
+test("remote support is one-time, short, single-person, labelled and ends by itself", () => {
+  const platform = readFileSync(join(root, "src/server/platform.ts"), "utf8");
+  assert.match(platform, /randomInt/); assert.match(platform, /code_hash: createHash\("sha256"\)/);
+  assert.match(platform, /\.is\("redeemed_at", null\)\.is\("revoked_at", null\)/);       // single use, decided by one atomic update
+  assert.match(platform, /twoFactorEnabled/);                                            // redeemer needs two-step sign-in
+  assert.match(platform, /already belongs to that company/);                              // never overlays a real member
+  const context = readFileSync(join(root, "src/server/context.ts"), "utf8");
+  assert.match(context, /SUPPORT_ENDED/); assert.match(context, /\[Opero support\]/);
+  const sql = readFileSync(join(root, "supabase/migrations/20261214040000_support_access.sql"), "utf8");
+  assert.match(sql, /session_minutes between 15 and 240/); assert.doesNotMatch(sql, /grant [^;]*to (anon|authenticated|public)/i);
+  assert.doesNotMatch(readFileSync(join(root, "src/server/platform.ts"), "utf8"), /password|pin\s*=\s*["'0-9]/i);
+});

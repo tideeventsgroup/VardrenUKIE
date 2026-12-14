@@ -20,14 +20,14 @@ export function TopNav({ active, onChange, org = "Northgate Retail Group", user 
   const { theme, toggle } = useTheme();
   const pwa = useInstall();
   return (
-    <header className={cn("border-b border-border bg-surface text-fg", className)}>
-      <div className="flex h-14 items-center gap-3 px-3">
+    <header className={cn("glass sticky top-0 z-30 border-b border-border text-fg", className)}>
+      <div className="flex h-12 items-center gap-2 px-3">
         <Wordmark tenant tone="auto" height={18} className={rail ? "md:hidden" : undefined} />
         {operational?<span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted md:inline-flex">{org}</span>:<button className="hidden items-center gap-1.5 whitespace-nowrap rounded-md border border-border px-2 py-1 text-xs text-fg-muted hover:text-fg md:inline-flex">{org}<ChevronDown className="size-3.5"/></button>}
         {slot}
-        <button onClick={onSearch} className="ml-auto hidden h-8 w-72 items-center gap-2 rounded-md bg-surface-sunken ring-1 ring-border px-2.5 text-sm text-fg-muted hover:text-fg lg:flex">
+        <button onClick={onSearch} className="ml-auto hidden h-8 w-80 items-center gap-2 rounded-lg bg-surface-sunken px-2.5 text-sm text-fg-muted ring-1 ring-border transition-colors hover:text-fg hover:ring-border-strong lg:flex">
           <Search className="size-4" /> Search records and references
-          <kbd className="ml-auto rounded border border-border px-1.5 font-mono text-2xs">⌘K</kbd>
+          <kbd className="ml-auto rounded-md border border-border bg-surface px-1.5 font-mono text-2xs text-fg-muted">⌘K</kbd>
         </button>
         <div className="ml-auto flex items-center gap-0.5 lg:ml-0">
           <button onClick={toggle} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} className="grid size-9 place-items-center rounded-md text-fg-muted hover:bg-surface-hover hover:text-fg">
@@ -93,13 +93,13 @@ export function PortalRail({ active, sections, onChange, badges = {} }: { active
 /** Bottom tab bar for phones: the same six sections as the desktop rail, within thumb reach. */
 export function PortalBottomBar({ active, sections, onChange, badges = {} }: { active: PortalSection; sections: readonly PortalSection[]; onChange: (s: PortalSection) => void; badges?: Partial<Record<PortalSection, number>> }) {
   return (
-    <nav aria-label="Portal sections" className="flex shrink-0 overflow-x-auto border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] md:hidden">
+    <nav aria-label="Portal sections" className="glass flex shrink-0 overflow-x-auto border-t border-border pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] md:hidden">
       {sections.map((section) => {
         const Icon = railIcons[section]; const on = active === section; const badge = badges[section];
         return (
           <button key={section} type="button" onClick={() => onChange(section)} aria-current={on ? "page" : undefined}
             className={cn("relative flex min-h-14 min-w-[4.5rem] flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-2xs font-medium", on ? "text-primary" : "text-fg-muted")}>
-            {on && <span className="absolute inset-x-3 top-0 h-0.5 rounded-b-full bg-primary" />}
+            {on && <span className="absolute inset-x-4 top-0 h-px bg-primary shadow-[0_0_12px_var(--primary)]" />}
             <Icon className="size-5" /><span className="max-w-full truncate">{section === "Daily occurrence" ? "Occurrence" : section === "Communications" ? "Chat" : section === "Administration" ? "Admin" : section === "Codes" ? "Codes" : section}</span>
             {badge ? <span className="absolute right-1/4 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-2xs font-semibold text-white">{badge > 99 ? "99+" : badge}</span> : null}
           </button>
