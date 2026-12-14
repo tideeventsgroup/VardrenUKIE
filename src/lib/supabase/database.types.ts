@@ -906,6 +906,9 @@ export type Database = {
           id: string
           name: string
           slug: string
+          suspended_at: string | null
+          suspended_by: string | null
+          suspended_reason: string | null
         }
         ComputedFields: never
         Insert: {
@@ -914,6 +917,9 @@ export type Database = {
           id?: string
           name: string
           slug: string
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
         }
         Update: {
           created_at?: string
@@ -921,6 +927,9 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
+          suspended_at?: string | null
+          suspended_by?: string | null
+          suspended_reason?: string | null
         }
         Relationships: [
           {

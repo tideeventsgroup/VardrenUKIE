@@ -15,7 +15,7 @@ import { isSessionLocked } from "./secure-access";
  *  - It manages companies (create, plan, suspend, restore) and shows usage COUNTS. It never returns a company's records, messages, people or files.
  *  - Every change needs a fresh PIN confirmation and is written to an audit trail that cannot be edited.
  */
-type Db = ReturnType<typeof database>;
+type Db = import("./chat").Db;
 export type PlatformAdmin = { id: string; email: string; sessionId: string };
 
 const allowed = () => (process.env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
@@ -40,7 +40,7 @@ const planSchema = z.enum(plans as unknown as [string, ...string[]]);
 
 export async function platformAction(headers: Headers, action: string, input: unknown): Promise<unknown> {
   const admin = await requirePlatformAdmin(headers);
-  const db = database();
+  const db = database() as unknown as Db;
   const write = async () => requireStepUp(admin.id, admin.sessionId);
   const load = async (id: string) => {
     const { data } = await db.from("organizations").select("id,name,slug,suspended_at").eq("id", id).maybeSingle();
@@ -51,7 +51,7 @@ export async function platformAction(headers: Headers, action: string, input: un
     case "platform.overview": {
       const started = Date.now();
       const [{ data: companies, error }, { data: audit, error: auditError }] = await Promise.all([
-        (db as unknown as { rpc(name: string): Promise<{ data: unknown[] | null; error: unknown }> }).rpc("platform_company_overview"),
+        db.rpc("platform_company_overview", {}) as PromiseLike<{ data: unknown[] | null; error: unknown }>,
         db.from("platform_audit").select("id,at,actor_email,action,organization_name,detail").order("at", { ascending: false }).limit(40),
       ]);
       if (error || auditError) throw new Error("The overview could not be loaded.");
@@ -63,7 +63,7 @@ export async function platformAction(headers: Headers, action: string, input: un
       await write();
       const body = z.object({ name: z.string().trim().min(2).max(120), slug: z.string().trim().toLowerCase(), plan: planSchema.default("standard"), adminEmail: z.email().max(254).optional() }).parse(input);
       if (!isCompanyAddress(body.slug)) throw new HttpError(400, "That company address is reserved or not valid. Use 2 to 63 letters, numbers and hyphens.");
-      const { data: created, error } = await db.from("organizations").insert({ name: body.name, slug: body.slug }).select("id,name,slug").single();
+      const { data: created, error } = await db.from("organizations").insert({ name: body.name, slug: body.slug, created_by: admin.id }).select("id,name,slug").single();
       if (error || !created) throw new HttpError(409, "A company with that address already exists.");
       const row = created as { id: string; name: string; slug: string };
       const { error: planError } = await db.from("tenant_entitlements").upsert({ organization_id: row.id, plan: body.plan, updated_by: admin.id }, { onConflict: "organization_id" });
