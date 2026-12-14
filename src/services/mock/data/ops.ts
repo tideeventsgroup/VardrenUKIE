@@ -110,4 +110,4 @@ export const notifications: Notification[] = [];
 export type Audit = { at: string; who: string; action: string; record: string; reason?: string };
 export const audit: Audit[] = [];
 
-export const documents = [];
+export const documents: { id: string; title: string; kind: string; updated: string; size: string; site: string }[] = [];
