@@ -1,3 +1,4 @@
+import { brandPdfOptions } from "../documents/brand-pdf";
 import { buildTranscript, canonical, pdfSafe, sha256Hex } from "@/domain/transcript";
 import type { Thread } from "@/domain/message-thread";
 import type { Message } from "@/services/mock/data/ops";
@@ -9,11 +10,11 @@ export async function conversationRecordPdf(input: { channelId: string; channelN
   const hash = await sha256Hex(canonical(raw));
   const exportedAt = new Date().toISOString();
   const content = buildTranscript({ organisation: input.organisation, channel: pdfSafe(input.channelName), scope: input.scope, exportedBy: pdfSafe(input.exportedBy), exportedAt, items: input.thread.items.map((item) => (item.ack ? { ...item, ack: { ...item.ack, by: item.ack.by.map(nameOfKey), at: Object.fromEntries(Object.entries(item.ack.at ?? {}).map(([key, value]) => [nameOfKey(key), value])) } } : item)), rawRecords: raw, hash });
-  const [{ createDocumentPdf }, font, logo] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff"), fetch(input.logoUrl)]);
-  if (!font.ok || !logo.ok) throw new Error("The document font or logo could not be loaded.");
+  const [{ createDocumentPdf }, font] = await Promise.all([import("../documents/pdf"), fetch("/fonts/opero-poppins.woff")]);
+  if (!font.ok) throw new Error("The document font could not be loaded.");
   const bytes = await createDocumentPdf({
     title: "Conversation record: " + pdfSafe(input.channelName), reference: "REC-" + hash.slice(0, 12).toUpperCase(), status: "export", updatedAt: new Date(exportedAt).toLocaleString("en-GB", { timeZone: "Europe/London" }), updatedBy: pdfSafe(input.exportedBy),
-    content, organizationName: pdfSafe(input.organisation), logoPng: new Uint8Array(await logo.arrayBuffer()), accent: input.accent,
+    content, ...(await brandPdfOptions({ logoUrl: input.logoUrl, accent: input.accent, organizationName: pdfSafe(input.organisation) })),
   }, new Uint8Array(await font.arrayBuffer()));
   return { bytes, hash, count: raw.length };
 }

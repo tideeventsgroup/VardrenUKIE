@@ -26,7 +26,7 @@ export function MobileHeader({ site, connectivity, unread, officer, duty, onSite
     <header className={cn("bg-nav pt-[env(safe-area-inset-top)] text-nav-foreground", className)}>
       <div className="flex h-12 items-center gap-2 px-3">
         {logo&&<img src={logo} alt="Organisation logo" className="max-h-7 max-w-16 object-contain"/>}
-        <Wordmark tone="reverse" height={18} />
+        <Wordmark tenant tone="reverse" height={18} />
         {organizationName&&<span className="truncate text-xs text-nav-muted">{organizationName}</span>}
         <div className="ml-auto flex items-center">
           <span

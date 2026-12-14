@@ -91,7 +91,7 @@ function LockScreen() {
   };
   return (
     <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-nav p-6 text-nav-foreground" role="dialog" aria-label="Session locked">
-      <Wordmark tone="reverse" height={28} />
+      <Wordmark tenant tone="reverse" height={28} />
       <div className="grid justify-items-center gap-1 text-center">
         <Lock className="size-6 text-nav-muted" />
         <p className="text-lg font-semibold">Session locked</p>

@@ -1,0 +1,27 @@
+"use client";
+import * as React from "react";
+import { useBrand, brandCss, brandName, loadPublicBrand, lastBrandSlug } from "@/lib/brand-store";
+
+/** Applies the current brand to the page: colours, font, tab title and favicon. Renders nothing. Marketing pages are never branded. */
+export function BrandRuntime() {
+  const brand = useBrand();
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const slug = params.get("org") ?? lastBrandSlug();
+    if (slug && !location.pathname.startsWith("/design-system")) void loadPublicBrand(slug);
+  }, []);
+  React.useEffect(() => {
+    let element = document.getElementById("opero-brand-css") as HTMLStyleElement | null;
+    if (!brand) { element?.remove(); return; }
+    if (!element) { element = document.createElement("style"); element.id = "opero-brand-css"; document.head.appendChild(element); }
+    element.textContent = brandCss(brand);
+    const original = document.title;
+    const name = brandName(brand);
+    if (brand.appName) document.title = original.replace(/Opero/g, name);
+    const icon = brand.logos.favicon || brand.logos.icon;
+    let link = document.querySelector<HTMLLinkElement>("link[data-opero-brand-icon]");
+    if (icon) { if (!link) { link = document.createElement("link"); link.rel = "icon"; link.setAttribute("data-opero-brand-icon", "1"); document.head.appendChild(link); } link.href = icon; } else link?.remove();
+    return () => { document.title = original; };
+  }, [brand]);
+  return null;
+}

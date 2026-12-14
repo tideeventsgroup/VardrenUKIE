@@ -7,6 +7,7 @@ import { useOpero } from "../../store";
 import { AdminProvider } from "./provider";
 import { OrganizationSettings,TerminologySettings,PermissionsSettings,CategoriesSettings,NotificationsSettings,ApprovalsSettings,RetentionSettings,FormsSettings } from "./configuration";
 import { SitesSettings,UsersSettings,ChannelsSettings,DevicesSettings } from "./directories";
+import { BrandExperience } from "./brand-experience";
 import { BrandingSettings,IntegrationsSettings,SecuritySettings,AuditSettings } from "./system";
 
 const sections=[
@@ -16,7 +17,7 @@ const sections=[
   ["forms","Forms",ClipboardList,FormsSettings],["categories","Incident categories",Tags,CategoriesSettings],
   ["notifications","Notification rules",BellRing,NotificationsSettings],["approvals","Approval workflows",GitBranch,ApprovalsSettings],
   ["retention","Retention and legal holds",Archive,RetentionSettings],["audit","Audit log",ScrollText,AuditSettings],
-  ["integrations","Integrations",Plug,IntegrationsSettings],["branding","Branding",Palette,BrandingSettings],["security","Security",Lock,SecuritySettings],
+  ["integrations","Integrations",Plug,IntegrationsSettings],["brand","Brand and experience",Palette,BrandExperience],["branding","Logo and accent (legacy)",Palette,BrandingSettings],["security","Security",Lock,SecuritySettings],
 ] as const;
 export function LiveAdministration(){
   const s=useOpero();

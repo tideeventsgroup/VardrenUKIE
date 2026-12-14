@@ -2,7 +2,8 @@
 import * as React from "react";
 import { Building2, KeyRound, ShieldCheck, Smartphone, MapPin, ArrowLeft, Check, Mail, Fingerprint, Lock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Wordmark } from "@/components/brand/wordmark";
+import { Wordmark, PoweredByOpero } from "@/components/brand/wordmark";
+import { useBrand } from "@/lib/brand-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -18,6 +19,7 @@ import { useOpero, D } from "./store";
 type Step = "org" | "credentials" | "mfa" | "device" | "site" | "recover" | "recover-sent" | "recover-update" | "signup" | "signup-sent" | "locked";
 
 export function AuthFlow() {
+  const loginBrand = useBrand();
   const s = useOpero();
   type LoginResult = WorkspaceSession;
   const [step, setStep] = React.useState<Step>(dataSource === "api" ? "credentials" : "org");
@@ -180,10 +182,11 @@ export function AuthFlow() {
   return (
     <div onClickCapture={()=>{authInteraction.current=true;}} onChangeCapture={()=>{authInteraction.current=true;}} className="grid h-full overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-navy p-10 text-white lg:flex">
-        <Wordmark tone="reverse" height={36} />
+        <Wordmark tenant tone="reverse" height={36} />
         <div className="relative z-10 grid gap-4">
-          <p className="font-brand text-4xl font-extrabold leading-tight tracking-tight">Empowering<br />the frontline.</p>
-          <p className="max-w-sm text-nav-muted">One platform for officers, stewards, responders and control rooms. Built for the shift, not the desk.</p>
+          {loginBrand?.login.headline ? <p className="font-brand text-4xl font-extrabold leading-tight tracking-tight">{loginBrand.login.headline}</p> : <p className="font-brand text-4xl font-extrabold leading-tight tracking-tight">Empowering<br />the frontline.</p>}
+          <p className="max-w-sm text-nav-muted">{loginBrand?.login.message || "One platform for officers, stewards, responders and control rooms. Built for the shift, not the desk."}</p>
+          <PoweredByOpero className="text-nav-muted" />
         </div>
         <div className="relative z-10 grid gap-2 text-sm text-nav-muted">
           <p className="flex items-center gap-2"><ShieldCheck className="size-4 text-light-blue" /> Access is restricted to authorised personnel of your organisation.</p>
@@ -193,7 +196,7 @@ export function AuthFlow() {
       </aside>
 
       <main className="flex min-h-full flex-col bg-background">
-        <div className="flex items-center justify-between p-5 lg:hidden"><Wordmark tone="auto" height={26} /></div>
+        <div className="flex items-center justify-between p-5 lg:hidden"><Wordmark tenant tone="auto" height={26} /></div>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 pb-10 lg:max-w-md">
           {progress >= 0 && <div className="flex gap-1.5" aria-label={`Step ${progress + 1} of 5`}>{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn("h-1 flex-1 rounded-full", i <= progress ? "bg-primary" : "bg-border")} />)}</div>}
 

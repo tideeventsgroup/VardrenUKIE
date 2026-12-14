@@ -32,7 +32,7 @@ export function Launcher({ go }: { go: Go }) {
   return (
     <main className="grid h-full place-items-center overflow-y-auto bg-background p-4">
       <div className="grid w-full max-w-md gap-6">
-        <Wordmark tone="auto" height={28} />
+        <Wordmark tenant tone="auto" height={28} />
         <div>
           <h1 className="text-lg font-semibold">{firstName ? `Welcome, ${firstName}` : "Welcome"}</h1>
           <p className="text-sm text-fg-secondary">{s.role.name} · {s.site.name}</p>
