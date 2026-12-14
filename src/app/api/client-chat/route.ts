@@ -30,10 +30,10 @@ export async function POST(request: Request) {
     const { data: client, error } = await db.from("chat_clients").select("id,organization_id,name,expires_at,revoked_at").eq("token_hash", tokenHash).maybeSingle();
     const found = client as { id: string; organization_id: string; name: string; expires_at: string | null; revoked_at: string | null } | null;
     if (error || !found || found.revoked_at || (found.expires_at && Date.parse(found.expires_at) <= Date.now())) throw unavailable();
-    const { data: membership } = await db.from("chat_members").select("channel_id").eq("client_id", found.id).eq("member_kind", "client").is("left_at", null).maybeSingle();
+    const { data: membership } = await db.from("chat_members").select("channel_id").eq("organization_id", found.organization_id).eq("client_id", found.id).eq("member_kind", "client").is("left_at", null).maybeSingle();
     const channelId = (membership as { channel_id: string } | null)?.channel_id;
     if (!channelId) throw unavailable();
-    const { data: channelRow } = await db.from("chat_channels").select("*").eq("id", channelId).maybeSingle();
+    const { data: channelRow } = await db.from("chat_channels").select("*").eq("organization_id", found.organization_id).eq("id", channelId).maybeSingle();
     const channel = channelRow as ChatChannelRow | null;
     if (!channel || channel.archived_at) throw unavailable();
     const viewer = { kind: "client" as const, id: found.id };
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const query = db.from("chat_messages").select("*").eq("channel_id", channel.id).eq("visibility", "shared");
+    const query = db.from("chat_messages").select("*").eq("organization_id", found.organization_id).eq("channel_id", channel.id).eq("visibility", "shared");
     const { data: rows, error: loadError } = body.afterSeq !== undefined
       ? await query.gt("seq", body.afterSeq).order("seq", { ascending: true }).limit(200)
       : await query.order("seq", { ascending: false }).limit(100);

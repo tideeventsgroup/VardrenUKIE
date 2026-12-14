@@ -14,7 +14,7 @@ async function brandAppName(db: unknown, organizationId: string) {
   } catch { return "Opero"; }
 }
 
-type Loose = { from(table: string): { select(cols: string): { eq(col: string, value: string): { in(col: string, values: string[]): Promise<{ data: { endpoint: string; p256dh: string; auth: string }[] | null }> } }; delete(): { eq(col: string, value: string): Promise<unknown> } } };
+type Loose = { from(table: string): { select(cols: string): { eq(col: string, value: string): { in(col: string, values: string[]): Promise<{ data: { endpoint: string; p256dh: string; auth: string }[] | null }> } }; delete(): { eq(col: string, value: string): { eq(col: string, value: string): Promise<unknown> } } } };
 
 /** Sends a generic alert to every registered device of the given users. The text never contains record content. */
 export async function sendPush(db: unknown, organizationId: string, userIds: string[], title: string, urgent: boolean) {
@@ -30,7 +30,7 @@ export async function sendPush(db: unknown, organizationId: string, userIds: str
       await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, JSON.stringify({ title, body: `Open ${appName} to review.`, urgent }), { TTL: 3600, urgency: urgent ? "high" : "normal" });
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;
-      if (status === 404 || status === 410) await loose.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+      if (status === 404 || status === 410) await loose.from("push_subscriptions").delete().eq("endpoint", row.endpoint).eq("organization_id", organizationId);
     }
   }));
 }

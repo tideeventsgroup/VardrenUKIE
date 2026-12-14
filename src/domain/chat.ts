@@ -3,7 +3,7 @@
  * read, who may post and what each kind of reader is shown.
  */
 export type ChatChannelRow = {
-  id: string; kind: string; access: "members" | "organisation" | "site"; posting: "all" | "supervisors";
+  id: string; organization_id: string; kind: string; access: "members" | "organisation" | "site"; posting: "all" | "supervisors";
   name: string; site_id: string | null; restricted: boolean; archived_at: string | null; last_seq: number;
 };
 
@@ -28,7 +28,7 @@ export function staffMayPost(channel: Pick<ChatChannelRow, "access" | "posting" 
 }
 
 export type MessageRow = {
-  id: string; seq: number; created_at: string; kind: string; priority: string; body: string; reply_to: string | null; mentions: string[];
+  id: string; organization_id: string; seq: number; created_at: string; kind: string; priority: string; body: string; reply_to: string | null; mentions: string[];
   file: unknown; visibility: "internal" | "shared"; sender_kind: "staff" | "client" | "system"; sender_user_id: string | null;
   sender_client_id: string | null; sender_label: string | null; edited_at: string | null; edit_count: number; withdrawn_at: string | null;
 };
