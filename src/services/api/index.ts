@@ -2,6 +2,8 @@ import type { OperoServices, WorkspaceSession } from "../contracts";
 import { requestStepUp } from "@/lib/step-up";
 import { OrganizationSelectionRequired, SyncConflictError, MfaEnrollmentRequired } from "../contracts";
 import { authClient } from "@/lib/local-auth/client";
+import { clearSignedInBrand } from "@/lib/brand-store";
+import { companyFromLocation } from "@/domain/tenant-address";
 import { directUploadThreshold, stageFile } from "@/lib/staged-upload";
 
 /** Sends a file as multipart when small, or via direct storage upload when too big for a function body. */
@@ -49,19 +51,27 @@ export const accessCall = <T,>(action: "access.status" | "access.setPin" | "acce
 async function finishSignIn(email: string, organizationId?: string): Promise<WorkspaceSession> {
   const organizations = await rpc<{ id: string; name: string; slug: string }[]>("session.organizations");
   let chosen = organizationId ?? (organizations.length === 1 ? organizations[0].id : undefined);
+  // On a company address (/acme) the workspace is that company and nothing else: no picker, and no silent fallback to another company.
+  const company = typeof window === "undefined" ? null : companyFromLocation(window.location.pathname, window.location.search);
+  if (company && organizations.length) {
+    const match = organizations.find((item) => item.slug === company);
+    if (!match) throw new Error("This account does not have access to that company.");
+    chosen = match.id;
+  }
   const raw = localStorage.getItem("opero.pending-organization-setup");
   if (!organizations.length && raw) {
     let setup: { email: string; name: string; slug: string; siteName: string; siteCode: string };
     try { setup = JSON.parse(raw); } catch { localStorage.removeItem("opero.pending-organization-setup"); throw new Error("Please start organization setup again."); }
     if (setup.email === email.trim().toLowerCase()) {
       chosen = await rpc<string>("session.createOrganization", { name: setup.name, slug: setup.slug });
+      if (sessionStorage.getItem(selectionKey) !== chosen) clearSignedInBrand();
       sessionStorage.setItem(selectionKey, chosen);
       await rpc("session.createSite", { name: setup.siteName, code: setup.siteCode });
       localStorage.removeItem("opero.pending-organization-setup");
     }
   }
   if (!chosen && organizations.length > 1) throw new OrganizationSelectionRequired(organizations);
-  if (chosen) sessionStorage.setItem(selectionKey, chosen);
+  if (chosen) { if (sessionStorage.getItem(selectionKey) !== chosen) clearSignedInBrand(); sessionStorage.setItem(selectionKey, chosen); }
   else sessionStorage.removeItem(selectionKey);
   return rpc<WorkspaceSession>("session.bootstrap");
 }
@@ -104,6 +114,7 @@ export const apiServices: OperoServices = {
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message ?? "Sign-out failed.");
       sessionStorage.removeItem(selectionKey);
+      clearSignedInBrand();
     },
     async resetPassword(email, recovery) {
       if (!recovery) throw new Error("Use one of your saved account recovery codes.");

@@ -78,3 +78,33 @@ test("realtime topics are bound to the organisation by a server secret", () => {
   const signal = readFileSync(join(root, "src/server/chat-signal.ts"), "utf8");
   assert.match(signal, /\$\{organizationId\}:\$\{target\.kind\}:\$\{target\.id\}/);
 });
+
+test("a public brand lookup never replaces the signed-in organisation's brand, and sign-out or an organisation change clears it", () => {
+  const store = readFileSync(join(root, "src/lib/brand-store.ts"), "utf8");
+  assert.match(store, /if \(signedInSlug\) return;[^\n]*\n[^\n]*state = \{ brand: body\.brand/);
+  assert.match(store, /export function clearSignedInBrand/);
+  const api = readFileSync(join(root, "src/services/api/index.ts"), "utf8");
+  assert.match(api, /signOut\(\)[\s\S]{0,300}clearSignedInBrand\(\)/);
+  assert.equal((api.match(/clearSignedInBrand\(\)/g) ?? []).length >= 3, true);
+});
+
+test("brand assets are served only from the owning organisation's folder", () => {
+  const route = readFileSync(join(root, "src/app/api/brand/asset/route.ts"), "utf8");
+  assert.match(route, /asset\.path\.startsWith\(asset\.organization_id \+ "\/brand\/"\)/);
+});
+
+test("a company's address decides its brand and its workspace; nothing remembered by the browser does", () => {
+  const address = readFileSync(join(root, "src/domain/tenant-address.ts"), "utf8");
+  for (const name of ["api", "prototype", "client", "invite", "auth", "statement", "design-system", "contact", "platform", "security"]) assert.match(address, new RegExp(`"${name}"`), `${name} must be reserved`);
+  assert.match(readFileSync(join(root, "src/app/[org]/page.tsx"), "utf8"), /if \(!isCompanyAddress\(org\)\) notFound\(\)/);
+  const runtime = readFileSync(join(root, "src/components/brand/brand-runtime.tsx"), "utf8");
+  assert.match(runtime, /companyFromLocation\(location\.pathname, location\.search\)/);
+  assert.doesNotMatch(runtime, /localStorage/);
+  assert.doesNotMatch(readFileSync(join(root, "src/lib/brand-store.ts"), "utf8"), /opero\.brand\.org/);
+  const api = readFileSync(join(root, "src/services/api/index.ts"), "utf8");
+  assert.match(api, /does not have access to that company/);
+  // Every top-level route folder must be reserved, otherwise a company could claim its name.
+  const folders = readdirSync(join(root, "src/app")).filter((name) => statSync(join(root, "src/app", name)).isDirectory() && !/^[(\[_]/.test(name));
+  for (const folder of folders) assert.match(address, new RegExp(`"${folder}"`), `route /${folder} is not reserved`);
+});
+test("new organisations cannot take a reserved or invalid company address", () => { assert.match(readFileSync(join(root, "src/server/workspace.ts"), "utf8"), /isCompanyAddress\(body\.slug\)/); });

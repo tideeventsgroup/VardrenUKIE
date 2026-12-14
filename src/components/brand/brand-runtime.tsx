@@ -1,14 +1,15 @@
 "use client";
 import * as React from "react";
-import { useBrand, brandCss, brandName, loadPublicBrand, lastBrandSlug } from "@/lib/brand-store";
+import { useBrand, brandCss, brandName, loadPublicBrand } from "@/lib/brand-store";
+import { companyFromLocation } from "@/domain/tenant-address";
 
 /** Applies the current brand to the page: colours, font, tab title and favicon. Renders nothing. Marketing pages are never branded. */
 export function BrandRuntime() {
   const brand = useBrand();
   React.useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const slug = params.get("org") ?? lastBrandSlug();
-    if (slug && !location.pathname.startsWith("/design-system")) void loadPublicBrand(slug);
+    // The company comes from the address only. Nothing the browser remembers from an earlier visit can choose a brand.
+    const slug = companyFromLocation(location.pathname, location.search);
+    if (slug) void loadPublicBrand(slug);
   }, []);
   React.useEffect(() => {
     let element = document.getElementById("opero-brand-css") as HTMLStyleElement | null;

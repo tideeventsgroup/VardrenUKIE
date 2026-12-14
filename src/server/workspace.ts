@@ -1,4 +1,5 @@
 import "server-only";
+import { isCompanyAddress } from "@/domain/tenant-address";
 import {notifyOrganization,pushUrgentMessage} from "./notifications";
 import { chatAction } from "./chat";
 import { brandAction } from "./brand";
@@ -228,6 +229,7 @@ export async function workspaceAction(headers: Headers, action: string, input: u
   if (action === "session.organizations") return organizations(headers);
   if (action === "session.createOrganization") {
     const body = z.object({ name: z.string().trim().min(2).max(120), slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(120) }).parse(input);
+    if (!isCompanyAddress(body.slug)) throw new HttpError(400, "That company name is reserved or not a valid web address. Use 2 to 63 letters, numbers and hyphens.");
     const { user } = await requireLocalUser(headers);
     await provisionIdentity(user);
     const db = database();
