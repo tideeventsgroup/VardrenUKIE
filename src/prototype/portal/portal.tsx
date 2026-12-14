@@ -92,11 +92,6 @@ const tip = { contentStyle: { background: "var(--surface)", border: "1px solid v
 const axis = { tick: { fontSize: 11, fill: "var(--text-muted)" }, stroke: "var(--border)" };
 
 /* ---------- Overview ---------- */
-const weekly = [
-  { d: "Mon", Security: 14, Medical: 4, Safety: 3 }, { d: "Tue", Security: 11, Medical: 2, Safety: 5 }, { d: "Wed", Security: 17, Medical: 3, Safety: 2 },
-  { d: "Thu", Security: 13, Medical: 5, Safety: 4 }, { d: "Fri", Security: 22, Medical: 9, Safety: 3 }, { d: "Sat", Security: 26, Medical: 14, Safety: 6 }, { d: "Sun", Security: 19, Medical: 8, Safety: 4 },
-];
-const response = [{ w: "W44", m: 6.1 }, { w: "W45", m: 5.8 }, { w: "W46", m: 5.2 }, { w: "W47", m: 4.9 }, { w: "W48", m: 4.6 }, { w: "W49", m: 4.4 }];
 
 function SecurityOverview(){
   const s=useOpero();
@@ -130,66 +125,7 @@ function SecurityOverview(){
   </Page>;
 }
 
-function Overview() {
-  const s = useOpero();
-  if(dataSource === "api")return <SecurityOverview/>;
-  const open = s.incidents.filter((i) => i.status !== "closed");
-  const kpis = [
-    { label: "Open incidents", v: open.length, d: `${open.filter((i) => i.priority === "critical").length} critical`, Icon: AlertTriangle },
-    { label: "Officers on duty", v: s.staff.filter((x) => x.status !== "off-duty").length, d: `${s.staff.filter((x) => x.status === "available").length} available`, Icon: Users },
-    { label: "Median response", v: "4m 24s", d: "−12s on last week", Icon: Clock },
-    { label: "Medical incidents tonight", v: s.medical.length, d: `${s.medical.filter((m) => m.ambulance).length} ambulance requests`, Icon: HeartPulse },
-  ];
-  return (
-    <Page title="Overview" sub={`${D.ORG.name} · all sites · Saturday 5 December 2026`} actions={<Button variant="secondary" onClick={() => toast({ title: "Report queued", description: "Daily operational summary (PDF) will be ready shortly." })}><Download /> Daily summary</Button>}>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map(({ label, v, d, Icon }) => (
-          <div key={label} className="grid gap-1.5 rounded-xl border border-border bg-surface p-4 shadow-xs sm:p-5">
-            <span className="flex items-center justify-between text-sm text-fg-secondary">{label}<span className="grid size-9 place-items-center rounded-lg bg-primary-subtle text-primary"><Icon className="size-4" /></span></span>
-            <span className="font-mono text-3xl font-semibold tabular">{v}</span><span className="text-xs text-fg-muted">{d}</span>
-          </div>
-        ))}
-      </div>
-      {s.staff.some((x) => x.status === "needs-assistance") && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-critical bg-critical-subtle p-3 text-sm">
-          <StatusDot tone="critical" pulse label="" /><span className="font-semibold">Welfare alert:</span>
-          {s.staff.filter((x) => x.status === "needs-assistance").map((x) => <span key={x.id}>{x.name} ({x.callsign}) needs assistance at {x.zone}</span>)}
-          <Button size="sm" variant="critical" className="ml-auto" onClick={() => s.setPortalSection("Incidents")}>Open incidents</Button>
-        </div>
-      )}
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Incidents by discipline, last 7 days" className="xl:col-span-2">
-          <div className="h-64"><ResponsiveContainer><BarChart data={weekly} margin={{ left: -20, right: 4 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" /><XAxis dataKey="d" {...axis} /><YAxis {...axis} allowDecimals={false} /><Tooltip {...tip} /><Legend wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="Security" stackId="a" fill="var(--chart-1)" /><Bar dataKey="Medical" stackId="a" fill="var(--chart-2)" /><Bar dataKey="Safety" stackId="a" fill="var(--chart-3)" radius={[3, 3, 0, 0]} />
-          </BarChart></ResponsiveContainer></div>
-        </Panel>
-        <Panel title="Median response time (minutes)">
-          <div className="h-64"><ResponsiveContainer><LineChart data={response} margin={{ left: -20, right: 8 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" /><XAxis dataKey="w" {...axis} /><YAxis {...axis} domain={[3, 7]} /><Tooltip {...tip} />
-            <Line dataKey="m" name="Minutes" stroke="var(--chart-1)" strokeWidth={2} dot={{ r: 3 }} />
-          </LineChart></ResponsiveContainer></div>
-        </Panel>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-3">
-        <Panel title="Site performance" className="xl:col-span-2">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-fg-muted"><tr><th className="py-1.5 font-medium">Site</th><th className="font-medium">Open</th><th className="font-medium">On duty</th><th className="font-medium">Patrol compliance</th><th className="font-medium">Reports overdue</th></tr></thead>
-            <tbody>{D.sites.map((x, i) => {
-              const pc = [96, 100, 91, 88, 100, 82][i];
-              return <tr key={x.id} className="border-t border-border"><td className="py-2 font-medium">{x.name}</td><td className="font-mono tabular">{s.incidents.filter((y) => y.siteId === x.id && y.status !== "closed").length}</td><td className="font-mono tabular">{s.staff.filter((y) => y.siteId === x.id).length}</td>
-                <td><span className="flex items-center gap-2"><span className="h-1.5 w-20 overflow-hidden rounded-full bg-neutral-subtle"><span className={cn("block h-full", pc < 90 ? "bg-warning" : "bg-success")} style={{ width: `${pc}%` }} /></span><span className="font-mono text-xs tabular">{pc}%</span></span></td>
-                <td className="font-mono tabular">{[0, 2, 0, 1, 0, 3][i]}</td></tr>;
-            })}</tbody>
-          </table>
-        </Panel>
-        <Panel title="Recent activity">
-          <ul className="grid gap-2.5 text-sm">{s.audit.slice(0, 7).map((a, i) => <li key={i} className="flex gap-2"><Timestamp iso={a.at} /><span className="min-w-0"><span className="font-medium">{a.who}</span> {a.action.toLowerCase()} <Ref>{a.record}</Ref></span></li>)}</ul>
-        </Panel>
-      </div>
-    </Page>
-  );
-}
+function Overview() { return <SecurityOverview />; }
 
 /* ---------- Incidents ---------- */
 function downloadCsv(name: string, rows: unknown[][]) {

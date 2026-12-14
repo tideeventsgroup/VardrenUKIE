@@ -331,40 +331,9 @@ export function EvidenceItem() {
         </Tabs>
       </Body>
       <TagDialog e={tagOpen ? e : null} onClose={() => setTagOpen(false)} />
-      {dataSource === "api" ? <RedactionDialog e={e} open={redactOpen} onOpenChange={setRedactOpen}/> : <DemoRedactDialog e={e} open={redactOpen} onOpenChange={setRedactOpen}/> }
+      <RedactionDialog e={e} open={redactOpen} onOpenChange={setRedactOpen}/>
       <ShareDialog e={e} open={shareOpen} onOpenChange={setShareOpen} />
     </>
-  );
-}
-
-function DemoRedactDialog({ e, open, onOpenChange }: { e: Evidence; open: boolean; onOpenChange: (o: boolean) => void }) {
-  const s = useOpero();
-  const opts = e.kind === "photo" ? ["Blur faces (automatic)", "Blur number plates (automatic)", "Blur an area by hand"] : ["Blur faces (automatic)", "Blur number plates (automatic)", "Blur screens and documents", "Mute audio", "Trim to the relevant part"];
-  const [sel, setSel] = React.useState<string[]>(["Blur faces (automatic)"]);
-  const [busy, setBusy] = React.useState(false);
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Create a redacted copy</DialogTitle><DialogDescription>The original {e.ref} is never changed. Redaction makes a new working copy that is linked back to it.</DialogDescription></DialogHeader>
-        <div className="grid gap-1.5">{opts.map((o) => { const on = sel.includes(o); return <label key={o} className="flex items-center justify-between rounded-md border border-border px-3 py-2 text-sm">{o}<Switch checked={on} onCheckedChange={(v) => setSel(v ? [...sel, o] : sel.filter((x) => x !== o))} /></label>; })}</div>
-        <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button disabled={!sel.length || busy} onClick={() => {
-            setBusy(true);
-            setTimeout(() => {
-              const n = s.evidence.filter((x) => x.derivedFrom === e.ref).length + 1;
-              const ref = `${e.ref}-W${n}`;
-              const at = new Date().toISOString();
-              s.setEvidence((xs) => [...xs, { ...e, id: ref, ref, copy: "working", title: `${e.title} (redacted)`, hash: undefined, derivedFrom: e.ref, categories: [...(e.categories ?? [])], shares: [], custody: [{ at, who: D.me.name, action: `Working copy created from ${e.ref}: ${sel.join(", ").toLowerCase()}` }] }]);
-              s.custody(e.ref, `Redacted working copy ${ref} created (original unchanged)`);
-              toast({ tone: "success", title: "Redacted copy ready", description: `${ref} has been created. The original is unchanged.` });
-              setBusy(false); onOpenChange(false);
-              s.nav.push("evidence-item", { id: ref });
-            }, 1200);
-          }}><EyeOff /> {busy ? "Redacting…" : "Create redacted copy"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

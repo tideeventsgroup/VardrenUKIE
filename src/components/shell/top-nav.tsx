@@ -13,7 +13,7 @@ export const portalNav = ["Overview", "Incidents", "Daily occurrence", "Intellig
 export type PortalSection = (typeof portalNav)[number];
 
 /** Compact horizontal top navigation for the desktop portal. No permanent sidebar. */
-export function TopNav({ active, onChange, org = "Northgate Retail Group", user = "Sarah Whitlock", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav, rail = false, slot }: {
+export function TopNav({ active, onChange, org = "", user = "", className, onProfile, onMobile, onSignOut, operational = false, unread = 0, onSearch, onNotifications, sections = portalNav, rail = false, slot }: {
   slot?: React.ReactNode;
   active: PortalSection; onChange?: (s: PortalSection) => void; org?: string; user?: string; className?: string; onProfile?:()=>void; onMobile?:()=>void; onSignOut?:()=>void; operational?:boolean; unread?:number; onSearch?:()=>void; onNotifications?:()=>void; sections?:readonly PortalSection[]; rail?:boolean;
 }) {

@@ -223,7 +223,7 @@ export function SearchScreen() {
   const results: R[] = [
     ...s.records.filter((r) => !r.mergedInto).map((r) => { const hide = r.access === "restricted" && !s.can("records.persons"); return { type: (r.kind === "person" ? "Persons" : r.kind === "vehicle" ? "Vehicles" : "Records") as Cat, ref: r.ref, title: hide ? `Restricted ${r.kind} record` : r.title, meta: hide ? "" : r.subtitle, source: r.source, info: r.info, restricted: r.access === "restricted", locked: hide, go: () => s.nav.push("record", { ref: r.ref }) }; }),
     ...s.incidents.map((i) => ({ type: "Incidents" as Cat, ref: i.ref, title: i.title, meta: `${i.category} · ${i.sub}`, source: D.sites.find((x) => x.id === i.siteId)!.name, go: () => s.nav.push("incident", { id: i.id }) })),
-    ...D.exclusions.map((e) => ({ type: "Exclusions" as Cat, ref: e.ref, title: e.subject, meta: `${e.status} · ${e.scope[0]}`, source: "Meridian Security", restricted: true, locked: !s.can("security.ops"), go: () => s.nav.push("exclusion", { id: e.id }) })),
+    ...D.exclusions.map((e) => ({ type: "Exclusions" as Cat, ref: e.ref, title: e.subject, meta: `${e.status} · ${e.scope[0]}`, source: s.site.client || "Exclusions register", restricted: true, locked: !s.can("security.ops"), go: () => s.nav.push("exclusion", { id: e.id }) })),
     ...s.intel.map((x) => ({ type: "Intelligence" as Cat, ref: x.ref, title: x.title, meta: `${x.kind} · grade ${x.grade}`, source: x.source, info: x.info, restricted: x.restricted, locked: !s.can("intel.read") || (x.restricted && !s.can("ops.supervise")), go: () => s.nav.push("intel-detail", { id: x.id }) })),
     ...s.notebook.map((n) => ({ type: "Notebook" as Cat, ref: n.ref, title: n.text, meta: n.category, source: "My notebook", go: () => s.nav.push("notebook-entry", { id: n.id }) })),
     ...s.evidence.map((e) => ({ type: "Evidence" as Cat, ref: e.ref, title: e.title, meta: e.copy === "original" ? "Original" : "Working copy", source: e.incident, restricted: true, locked: !s.can("evidence"), go: () => s.nav.push("evidence-item", { id: e.id }) })),
@@ -373,20 +373,7 @@ export function Profile() {
         </Group>
 
         {dataSource === "api" && <AccountSecurity />}
-        <section className="grid gap-2">
-          <SectionTitle>Demonstration controls</SectionTitle>
-          <div className="grid gap-3 rounded-lg border border-dashed border-primary/40 bg-primary-subtle/40 p-3">
-            <p className="text-xs text-fg-secondary">Switch role and environment to see how the launcher, terminology and permissions adapt.</p>
-            <label className="grid gap-1 text-sm font-medium">Role
-              <Select value={s.roleId} onValueChange={(v) => { s.setRoleId(v as never); s.setFavourites(null); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{roles.map((r) => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select>
-            </label>
-            <label className="grid gap-1 text-sm font-medium">Operational environment
-              <Select value={s.envId} onValueChange={(v) => { s.setEnvId(v as never); s.setFavourites(null); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{environments.map((e) => <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>)}</SelectContent></Select>
-            </label>
-            <label className="flex items-center justify-between text-sm"><span className="inline-flex items-center gap-2">{s.online ? <Wifi className="size-4" /> : <WifiOff className="size-4" />} Simulate connection</span><Switch checked={s.online} onCheckedChange={s.setOnline} /></label>
-          </div>
-        </section>
-
+        
         <Group>
           {(s.can("admin")||s.can("reports"))&&<ListRow icon={Building2} title="Desktop portal" onClick={()=>{s.setPortalSection("Overview");s.setSurface("portal");}}/>}
           {s.can("admin")&&<ListRow icon={ShieldCheck} title="Administration" onClick={()=>{s.setPortalSection("Administration");s.setSurface("portal");}}/>}
@@ -405,7 +392,7 @@ export function Profile() {
             catch (error) { toast({tone:"critical",title:"Sign-out failed",description:error instanceof Error?error.message:"Retry sync first."}); }
           }} />
         </Group>
-        <p className="text-center text-xs text-fg-muted">{dataSource === "api" ? "Opero Mobile" : "Opero Mobile 0.2 (prototype) · fictional data"}</p>
+        <p className="text-center text-xs text-fg-muted">Opero Mobile</p>
       </Body>
     </>
   );

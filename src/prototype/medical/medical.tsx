@@ -189,7 +189,7 @@ export type Eprf = {
 
 const T = (h: string) => `2026-12-05T${h}:00Z`;
 function seed(m?: MedicalIncident): Eprf {
-  const demo = m?.id === "md1";
+  const demo = false;
   const o = (at: string, rr: string, spo2: string, hr: string, sys: string, dia: string, e: string, v: string, mm: string, pain: string): Obs => ({ id: at, at: T(at), rr, spo2, hr, sys, dia, temp: "36.8", e, v, m: mm, bg: "", pain, avpu: "A" });
   return {
     times: { call: m?.reportedAt ?? nowIso(), arrival: demo ? T("21:45") : "", contact: demo ? T("21:46") : "", departure: "" },

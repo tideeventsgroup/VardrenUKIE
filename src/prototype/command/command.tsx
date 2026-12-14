@@ -52,7 +52,7 @@ export function CommandApp() {
     .filter((i) => prio === "all" || i.priority === prio)
     .sort((a, b) => pRank[a.priority] - pRank[b.priority] || b.reportedAt.localeCompare(a.reportedAt));
   const inc = s.incidents.find((i) => i.id === sel) ?? queue[0];
-  const site = D.sites.find((x) => x.id === inc?.siteId) ?? D.sites[0];
+  const site = D.sites.find((x) => x.id === inc?.siteId) ?? D.sites[0] ?? D.emptySite;
   const assistance = s.staff.filter((x) => x.status === "needs-assistance");
   const assigned = inc ? s.staff.filter((x) => inc.assigned.includes(x.name)) : [];
 
@@ -299,25 +299,7 @@ function ResourceBoard({ siteId, onAssign, canAssign }: { siteId: string; onAssi
 }
 
 function Comms({ incRef }: { incRef?: string }) {
-  if (dataSource === "api") return <div className="h-72 shrink-0 border-t border-border"><Messaging compact initialIncident={incRef} className="h-full rounded-none border-0" /></div>;
-  return <DemoComms incRef={incRef} />;
-}
-
-function DemoComms({ incRef }: { incRef?: string }) {
-  const s = useOpero();
-  const ch = D.channels.find((c) => !!incRef && c.incident === incRef) ?? (dataSource === "mock" ? D.channels.find((c) => c.id === "ch-rva") : undefined);
-  const msgs = ch ? s.messages.filter((m) => m.channel === ch.id && !isEvent(m)).slice(-6) : [];
-  const [t, setT] = React.useState("");
-  const send = () => { if(!ch || !t.trim())return; s.setMessages((m) => [...m, { id: crypto.randomUUID(), channel: ch.id, from: D.me.name, at: nowIso(), text: t.trim() }]); setT(""); };
-  return (
-    <div className="flex h-72 shrink-0 flex-col border-t border-border">
-      <p className="flex items-center gap-1.5 border-b border-border px-3 py-2 text-sm font-semibold"><Radio className="size-4" />{ch ? ch.name : "No communications channel available"}</p>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {msgs.map((m) => <div key={m.id} className="text-sm"><span className="font-medium">{m.from}</span> <Timestamp iso={m.at} className="text-2xs" /><p className="text-fg-secondary">{m.text}</p></div>)}
-      </div>
-      <div className="flex gap-1.5 border-t border-border p-2"><Input value={t} onChange={(e) => setT(e.target.value)} placeholder="Message" onKeyDown={(e) => { if (e.key === "Enter" && t) send(); }} /><Button size="icon" aria-label="Send" disabled={!t.trim()||!ch} onClick={send}><Send /></Button></div>
-    </div>
-  );
+  return <div className="h-72 shrink-0 border-t border-border"><Messaging compact initialIncident={incRef} className="h-full rounded-none border-0" /></div>;
 }
 
 function AssignDialog({ open, onOpenChange, onAssign, siteId, exclude }: { open: boolean; onOpenChange: (o: boolean) => void; onAssign: (p: Person) => void; siteId?: string; exclude: string[] }) {
@@ -349,7 +331,7 @@ function NewIncidentDialog({ open, onOpenChange, onCreate }: { open: boolean; on
   const [cat, setCat] = React.useState<Incident["category"]>("Security");
   const [prio, setPrio] = React.useState<Incident["priority"]>("urgent");
   const [siteId, setSiteId] = React.useState(s.siteId);
-  const site = D.sites.find((x) => x.id === siteId) ?? D.sites.find((x)=>x.id===s.siteId) ?? D.sites[0];
+  const site = D.sites.find((x) => x.id === siteId) ?? D.sites.find((x)=>x.id===s.siteId) ?? D.sites[0] ?? D.emptySite;
   const zones=site?.zones.length?site.zones:["General"];
   const [selectedZone, setZone] = React.useState("");
   const zone=zones.includes(selectedZone)?selectedZone:zones[0];
